@@ -114,8 +114,7 @@ public struct UpcomingDays: Equatable, Sendable {
         for item in items {
             switch item.kind {
             case .reminder(let reminder) where reminder.isInDomList: domToDos.append(.domToDo)
-            case .reminder(let reminder): others.append(.other)
-            case .event(let event): others.append(.other)
+            case .reminder, .event: others.append(.other)
             case .birthday: birthdays.append(.birthday)
             }
         }

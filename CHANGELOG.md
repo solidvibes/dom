@@ -12,6 +12,7 @@ One plain sentence per entry.
 - The folder list for a letter makes a new subfolder inside any folder: swipe right or long-press it, then New Subfolder.
 - The website's hero labels take turns without end, and How it works shows scan, named, filed and reminded one after another.
 - The sample letters and store pictures show a made-up American household, with dollars and US addresses.
+- Dom talks to Ollama only at 127.0.0.1 or ::1, never through the name localhost, which a changed hosts file could point elsewhere.
 - Dom on the Mac reads with Ollama when you have it, else with a free model it downloads and runs itself, so nobody has to install anything else.
 - Try with Sample Letters shows Dom with made-up letters before you choose your own folder, on iPhone and Mac.
 - Dom on the iPhone shows the folder your rules pick for a new letter right away, before the Mac reads it.

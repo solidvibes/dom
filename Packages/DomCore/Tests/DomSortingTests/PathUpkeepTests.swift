@@ -165,7 +165,7 @@ struct PathUpkeepTests {
         try JSONEncoder().encode(fields).write(to: h.folder.detailsURL(for: details.id))
         try move(("Inbox", Harness.sortedName), ("Apartment", Harness.sortedName))
 
-        try run()
+        _ = try run()
         let written = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: h.folder.detailsURL(for: details.id)))
         let changed = Set(written.keys.filter { written[$0] != fields[$0] })
         #expect(changed == ["folder", "state"])

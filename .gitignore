@@ -3,6 +3,8 @@ build/
 .build/
 Config/Local.xcconfig
 *.xcuserstate
+xcuserdata/
+.env
 DerivedData/
 .swiftpm/
 site/node_modules/

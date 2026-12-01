@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The newest Xcode on the xcode-27 image (macOS 27), as in Vesel.
+  # The newest Xcode on the xcode-27 image (macOS 27).
   XCODE: /Applications/Xcode_27.2.app
 
 jobs:
@@ -31,7 +31,7 @@ jobs:
           path: ~/Library/Caches/org.swift.swiftpm
           key: spm-${{ runner.os }}-${{ hashFiles('Packages/*/Package.swift') }}
       # The OCR tests need Apple's text-recognition model, which the CI virtual Mac cannot run.
-      - run: swift test --package-path Packages/DomCore --skip TextReaderTests
+      - run: swift test --package-path Packages/DomCore --skip TextReaderTests -Xswiftc -warnings-as-errors
       - name: Install XcodeGen 2.46.0 (checksum verified)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip

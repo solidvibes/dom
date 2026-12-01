@@ -311,7 +311,7 @@ struct TidierTests {
 
     @Test func aRuleCardMovesItsLettersWithoutALabelAndUndoPutsThemBack() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         let a = try t.companyLetter("A.pdf")
         let b = try t.companyLetter("B.pdf", addressee: nil, guessedAddressee: "Muster Atelier")
         let before = try #require(try t.f.store.read(a.id)).labels
@@ -346,7 +346,7 @@ struct TidierTests {
 
     @Test func aRuleGuessChangedAtTheTapMovesNothing() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         let a = try t.companyLetter("A.pdf")
         let suggestion = try #require(try t.suggestions().first)
         t.guesses[rule: a.id]?.to = TidyFixture.company
@@ -359,7 +359,7 @@ struct TidierTests {
 
     @Test func aRuleCardLeavesALetterWhoseNameIsTaken() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         try t.companyLetter("A.pdf")
         try t.f.makeFolder("Muster Atelier/Tax")
         try t.f.file("Muster Atelier/Tax", "A.pdf", "The owner's own made-up copy")

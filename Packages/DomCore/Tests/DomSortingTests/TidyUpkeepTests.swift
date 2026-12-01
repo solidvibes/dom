@@ -96,7 +96,7 @@ struct TidyUpkeepTests {
         let id = try letter(1, in: "Car/Kestrel")
         try letter(2, in: "Car/Kestrel")
         guesser.scripted = [#"{"topic": "Insurance"}"#, #"{"topic": "none"}"#]
-        try await run()
+        _ = try await run()
         let data = try Data(contentsOf: h.folder.tidyURL)
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(root["schema"] as? Int == 1)
@@ -112,7 +112,7 @@ struct TidyUpkeepTests {
 
     @Test func theModelSeesTheAreasTopicsTheDetailsAndTheText() async throws {
         try letter(1, in: "Car/Kestrel", text: "Dear owner, your premium is due")
-        try await run()
+        _ = try await run()
         let messages = try #require(guesser.calls.first)
         #expect(messages[0].content.contains("- Repairs & Service"))
         #expect(!messages[0].content.contains("- Rent"), "Only the area's own topics are offered")
@@ -121,7 +121,7 @@ struct TidyUpkeepTests {
 
     @Test func aLetterWithoutSavedTextIsAskedAboutByItsDetails() async throws {
         try letter(1, in: "Car/Kestrel", text: nil)
-        try await run()
+        _ = try await run()
         #expect(try #require(guesser.calls.first)[1].content == "Sender: Kestrel\nType: Premium\nSubject: Car")
     }
 
@@ -207,7 +207,7 @@ struct TidyUpkeepTests {
 
     @Test func aGuessIsDroppedWhenItsLetterLeftThatFolder() async throws {
         let id = try letter(1, in: "Car/Kestrel")
-        try await run()
+        _ = try await run()
         #expect(TidyGuesses.read(in: h.folder)[id] != nil)
 
         var details = try #require(try store.read(id))
@@ -221,7 +221,7 @@ struct TidyUpkeepTests {
     @Test func aGuessForALetterThatIsNoLongerFiledOrIsGoneIsDropped() async throws {
         let moved = try letter(1, in: "Car/Kestrel")
         let gone = try letter(2, in: "Car/Kestrel")
-        try await run()
+        _ = try await run()
         var details = try #require(try store.read(moved))
         details.state = .ready
         try store.write(details)
@@ -234,10 +234,10 @@ struct TidyUpkeepTests {
     @Test func aNoneGuessIsAskedAgainWhenTheListGrows() async throws {
         let id = try letter(1, in: "Car/Kestrel")
         guesser.topic = nil
-        try await run()
+        _ = try await run()
         #expect(TidyGuesses.read(in: h.folder)[id]?.topic == nil)
         #expect(TidyGuesses.read(in: h.folder)[id] != nil)
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 1, "The same list isn't asked twice")
 
         try TopicStore(folder: h.folder).add(FolderPath(path: "Car/Parking")!)
@@ -251,7 +251,7 @@ struct TidyUpkeepTests {
     @Test func aFolderThatBecameATopicIsNotOldAnyMore() async throws {
         try letter(1, in: "Car/Kestrel")
         try TopicStore(folder: h.folder).add(FolderPath(path: "Car/Kestrel")!)
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.isEmpty)
     }
 
@@ -300,7 +300,7 @@ struct TidyUpkeepTests {
         let before = try snapshot()
         let detailsBefore = try Data(contentsOf: h.folder.detailsURL(for: id))
 
-        try await run()
+        _ = try await run()
         #expect(try snapshot() == before, "Not a file moved, renamed, tagged or changed; only tidy.json is new")
         #expect(try Data(contentsOf: h.folder.detailsURL(for: id)) == detailsBefore)
         #expect(FileManager.default.fileExists(atPath: h.folder.tidyURL.path(percentEncoded: false)))
@@ -370,7 +370,7 @@ struct TidyUpkeepTests {
         #expect(guesses[rule: asked]?.addressee == "Muster Atelier GmbH")
         #expect(guesses[rule: other] == nil)
 
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 1, "The addressee is kept in the guess")
     }
 
@@ -378,15 +378,15 @@ struct TidyUpkeepTests {
         try addCompany()
         let id = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
         guesser.scripted = [addressee(nil)]
-        try await run()
+        _ = try await run()
         let guess = try #require(TidyGuesses.read(in: h.folder)[rule: id])
         #expect(guess.to == nil && guess.addressee == nil)
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 1)
 
         try RuleStore(folder: h.folder).add(SortingRule(kind: .from, name: "Finanzamt", folder: FolderPath(path: "Bank & Tax")!))
         guesser.scripted = [addressee("Muster Atelier")]
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 2)
         #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier")
     }
@@ -395,18 +395,18 @@ struct TidyUpkeepTests {
         try addCompany(topics: true)
         let id = try letter(1, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
         guesser.topic = "Tax"
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 1)
         #expect(try #require(guesser.calls.first)[0].content.contains("- Tax"))
         let guess = try #require(TidyGuesses.read(in: h.folder)[rule: id])
         #expect(guess.to == "Muster Atelier/Tax")
         #expect(guess.list == TidyGuesses.listHash(["Tax"]))
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 1)
 
         try TopicStore(folder: h.folder).addTopic("Bank", to: Self.company)
         guesser.topic = nil
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 2)
         #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier", "No topic fits: the area itself")
     }
@@ -420,7 +420,7 @@ struct TidyUpkeepTests {
         try rules.move(fromOffsets: IndexSet(integer: 1), toOffset: 0)
         let fromFirst = try letter(2, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
         try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Muster Atelier/Tax"), withIntermediateDirectories: true)
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.isEmpty)
         #expect(TidyGuesses.read(in: h.folder)[rule: inside] == nil)
         #expect(TidyGuesses.read(in: h.folder)[rule: fromFirst] == nil)
@@ -430,7 +430,7 @@ struct TidyUpkeepTests {
         let rule = try addCompany()
         let moved = try letter(1, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
         try letter(2, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
-        try await run()
+        _ = try await run()
         #expect(TidyGuesses.read(in: h.folder).ruleGuesses.count == 2)
 
         var details = try #require(try store.read(moved))
@@ -479,7 +479,7 @@ struct TidyUpkeepTests {
         try addCompany()
         let id = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
         guesser.scripted = [#"{"name": "x"}"#, addressee("Muster Atelier")]
-        try await run()
+        _ = try await run()
         #expect(guesser.calls.count == 2)
         #expect(try #require(guesser.calls.last)[3].content.contains("did not check out"))
         #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier")
@@ -493,7 +493,7 @@ struct TidyUpkeepTests {
         guesser.scripted = [addressee("Muster Atelier"), #"{"topic": "Tax"}"#]
         let before = try snapshot()
         let detailsBefore = try Data(contentsOf: h.folder.detailsURL(for: id))
-        try await run()
+        _ = try await run()
         #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier/Tax")
         #expect(try snapshot() == before)
         #expect(try Data(contentsOf: h.folder.detailsURL(for: id)) == detailsBefore)
