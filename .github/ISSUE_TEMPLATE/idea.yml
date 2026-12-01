@@ -1,0 +1,19 @@
+name: Idea
+description: Something Dom could do.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never attach real letters, scans or personal documents.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Dom to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What problem does it solve for you?

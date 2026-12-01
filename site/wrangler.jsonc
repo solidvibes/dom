@@ -1,0 +1,11 @@
+// Assets-only Worker: no script runs. Deployed by Cloudflare Workers Builds (root directory: site).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dom-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "dom.solidvibes.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": true,
+  "previews": {}
+}

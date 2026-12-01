@@ -1,0 +1,56 @@
+{
+  "addedAt" : "2024-02-01T10:05:00Z",
+  "documentDate" : "2024-02-01",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "extra" : [
+      {
+        "label" : "Parking space",
+        "value" : "no. 14"
+      }
+    ],
+    "fields" : {
+      "address" : "Lindenstr. 12, 10115 Berlin",
+      "deposit" : {
+        "currency" : "EUR",
+        "minor" : 435000
+      },
+      "extraCosts" : {
+        "currency" : "EUR",
+        "minor" : 22000
+      },
+      "landlord" : "Hausverwaltung Meier",
+      "noticePeriod" : {
+        "count" : 3,
+        "unit" : "month"
+      },
+      "rent" : {
+        "currency" : "EUR",
+        "minor" : 145000
+      },
+      "rooms" : 3,
+      "sizeSquareMetres" : 72,
+      "start" : "2024-03-01"
+    },
+    "kind" : "lease",
+    "thing" : "Lindenstr. 12"
+  },
+  "fileName" : "2024-02-01 · Hausverwaltung Meier · Lease · Lindenstr. 12.pdf",
+  "fileSize" : 730,
+  "folder" : "Apartment/Rent",
+  "id" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+  "originalFileName" : "Scan 2024-02-01 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2024-02-01T10:05:00Z",
+  "schema" : 1,
+  "sender" : "Hausverwaltung Meier",
+  "state" : "filed",
+  "subject" : "Lindenstr. 12",
+  "suggestedFolder" : "Apartment/Rent",
+  "type" : "Lease"
+}

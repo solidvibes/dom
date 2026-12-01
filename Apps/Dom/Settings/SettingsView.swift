@@ -1,0 +1,312 @@
+import DomCore
+import SwiftUI
+
+/// How Dom sorts, in one place: the sorting rules, the topics per folder, reading on the Mac and what Upcoming
+/// shows. A sheet from the Inbox gear on the iPhone; Dom › Settings… (⌘,) on the Mac.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(UpcomingModel.self) private var upcoming
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: RuleDraft?
+    @State private var choosingCalendars = false
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.folder == nil {
+                    ContentUnavailableView(
+                        "Choose your folder first", systemImage: "folder",
+                        description: Text("Open \(Flavor.current.appName) and choose your \(Flavor.current.folderName) folder.")
+                    )
+                    .domScreen()
+                } else {
+                    List {
+                        rules
+                        topics
+                        reading
+                        calendars
+                    }
+                    .domList()
+                }
+            }
+            .navigationTitle("Settings")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                #if os(iOS)
+                if !model.rules.rules.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) { EditButton() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+                #endif
+            }
+            .sheet(item: $editing) { RuleEditor(draft: $0) }
+            .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
+            .alert(
+                "Couldn't change your rules",
+                isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
+                presenting: problem
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { problem in
+                Text(problem)
+            }
+            .task {
+                await model.refresh()
+                await upcoming.prepare(folder: model.folder)
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 560)
+        #endif
+    }
+
+    // MARK: Sorting rules
+
+    @ViewBuilder
+    private var rules: some View {
+        let rules = model.rules.rules
+        Section {
+            if rules.isEmpty {
+                Text("No rules yet. When you file a letter somewhere else, Dom asks whether to remember it.")
+                    .foregroundStyle(DomTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            ForEach(Array(rules.enumerated()), id: \.element.id) { index, rule in
+                ruleRow(rule, at: index, of: rules.count)
+            }
+            .onMove { offsets, to in change { await model.moveRules(fromOffsets: offsets, toOffset: to) } }
+            .onDelete { offsets in
+                let ids = offsets.map { rules[$0].id }
+                change {
+                    for id in ids {
+                        if let message = await model.removeRule(id: id) { return message }
+                    }
+                    return nil
+                }
+            }
+            Button {
+                editing = RuleDraft()
+            } label: {
+                Label("Add a rule…", systemImage: "plus")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(DomTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } header: {
+            SectionHeader(title: "Sorting rules")
+        } footer: {
+            if !rules.isEmpty {
+                Text("Dom checks these from the top. The first one that fits sets the suggestion.")
+                    .foregroundStyle(DomTheme.muted)
+            }
+        }
+        .domRows()
+    }
+
+    private func ruleRow(_ rule: SortingRule, at index: Int, of count: Int) -> some View {
+        let state = state(of: rule)
+        return Button {
+            editing = RuleDraft(rule)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(rule.title)
+                    .foregroundStyle(DomTheme.ink)
+                Text(rule.folder.display)
+                    .font(.subheadline)
+                    .foregroundStyle(DomTheme.muted)
+                if let state {
+                    Label(state.text, systemImage: state.isProblem ? "exclamationmark.circle" : "folder.badge.plus")
+                        .font(.subheadline)
+                        .foregroundStyle(state.isProblem ? DomTheme.ink : DomTheme.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(rule.title), \(rule.folder.components.joined(separator: ", "))")
+            .accessibilityValue(state?.text ?? "")
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the rule")
+        .accessibilityActions {
+            if index > 0 {
+                Button("Move up") { move(index, to: index - 1) }
+            }
+            if index < count - 1 {
+                Button("Move down") { move(index, to: index + 2) }
+            }
+            Button("Delete") { change { await model.removeRule(id: rule.id) } }
+        }
+        .contextMenu {
+            Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
+            if index > 0 {
+                Button("Move Up", systemImage: "arrow.up") { move(index, to: index - 1) }
+            }
+            if index < count - 1 {
+                Button("Move Down", systemImage: "arrow.down") { move(index, to: index + 2) }
+            }
+            Button("Delete Rule", systemImage: "trash", role: .destructive) {
+                change { await model.removeRule(id: rule.id) }
+            }
+        }
+    }
+
+    /// "Folder not found" when its top folder is gone (Dom skips the rule); "Not made yet" when the folder isn't made
+    /// and isn't a topic on the list.
+    private func state(of rule: SortingRule) -> (text: String, isProblem: Bool)? {
+        let paths = model.library?.folderPaths ?? []
+        if !rule.isTopOnDisk(paths) { return ("Folder not found", true) }
+        let path = rule.folder.matched(in: paths)
+        if !paths.contains(path.path) && !model.topics.isOnList(path, folders: paths) { return ("Not made yet", false) }
+        return nil
+    }
+
+    private func move(_ index: Int, to offset: Int) {
+        change { await model.moveRules(fromOffsets: IndexSet(integer: index), toOffset: offset) }
+    }
+
+    private func change(_ action: @escaping () async -> String?) {
+        Task {
+            if let message = await action() { problem = message }
+        }
+    }
+
+    // MARK: Topics
+
+    private var topics: some View {
+        Section {
+            ForEach(model.library?.folderNames ?? [], id: \.self) { area in
+                NavigationLink {
+                    TopicsView(area: area)
+                } label: {
+                    HStack {
+                        Label(area, systemImage: "folder")
+                            .foregroundStyle(DomTheme.ink)
+                        Spacer()
+                        Text(topicCount(area))
+                            .foregroundStyle(DomTheme.muted)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .frame(minHeight: 44)
+                }
+            }
+        } header: {
+            SectionHeader(title: "Topics")
+        } footer: {
+            Text("Dom suggests a folder's topics when it sorts a letter.")
+                .foregroundStyle(DomTheme.muted)
+        }
+        .domRows()
+    }
+
+    private func topicCount(_ area: String) -> String {
+        if model.topics.isEmployerArea(area) { return "Topics for every employer" }
+        switch model.topics(ofArea: area).count {
+        case 0: return "No topics"
+        case 1: return "1 topic"
+        case let count: return "\(count) topics"
+        }
+    }
+
+    // MARK: Reading
+
+    #if os(macOS)
+    private var reading: some View {
+        Section {
+            ReadingSwitch(reader: model.reading)
+            ModelSetup(reader: model.reading)
+            AnswerTimeoutPicker(reader: model.reading)
+            ToDoAccessRow(reader: model.reading, kind: .reminders)
+            ToDoAccessRow(reader: model.reading, kind: .calendar)
+            OpenAtLoginRow(loginItem: model.reading.loginItem)
+        } header: {
+            SectionHeader(title: "Reading on this Mac")
+        } footer: {
+            Text("Only one Mac reads your letters. Letters wait in Inbox until it does.")
+                .foregroundStyle(DomTheme.muted)
+        }
+        .domRows()
+    }
+    #else
+    private var reading: some View {
+        Section {
+            row("Status", status)
+            if let heartbeat = model.heartbeat {
+                row("Last letter", heartbeat.lastReadAt.map { DomFormat.time($0) } ?? "None yet")
+                row("AI model", heartbeat.model ?? "Not known yet")
+                row("Mac", heartbeat.hostName)
+            }
+        } header: {
+            SectionHeader(title: "Reading on your Mac")
+        } footer: {
+            Text("\(Flavor.current.appName) on your Mac reads new letters. Turn reading on and choose the model there, in Settings › Reading.")
+                .foregroundStyle(DomTheme.muted)
+        }
+        .domRows()
+    }
+    #endif
+
+    private var status: String {
+        switch model.reader {
+        case .on: "Running"
+        case .off(let since): "Off since \(DomFormat.time(since))"
+        case .neverSeen: "Not seen yet"
+        }
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        LabeledContent {
+            Text(value)
+                .foregroundStyle(DomTheme.muted)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            Text(title)
+                .foregroundStyle(DomTheme.ink)
+        }
+        .frame(minHeight: 44)
+    }
+
+    // MARK: Upcoming
+
+    private var calendars: some View {
+        Section {
+            Button {
+                choosingCalendars = true
+            } label: {
+                HStack {
+                    Label("Calendars and lists", systemImage: "calendar")
+                        .foregroundStyle(DomTheme.ink)
+                    Spacer()
+                    if upcoming.isLoaded {
+                        Text("\(shownCount) shown")
+                            .foregroundStyle(DomTheme.muted)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(DomTheme.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } header: {
+            SectionHeader(title: "Upcoming")
+        }
+        .domRows()
+    }
+
+    private var shownCount: Int {
+        upcoming.calendars.filter {
+            upcoming.choices.shows($0, domName: Flavor.current.toDoName, otherName: Flavor.current.otherToDoName)
+        }.count
+    }
+}

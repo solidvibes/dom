@@ -1,0 +1,212 @@
+import XCTest
+
+/// Settings on a copy of `Fixture/Dom`: its two made-up From rules (Lichtwerke Europe → Apartment, then Finanzamt →
+/// Bank & Tax), the starter topics (Car › Insurance made with 2 letters, Car › Repairs & Service with 1) and no Dom
+/// Sorter heartbeat. Upcoming reads the made-up calendar.
+final class SettingsTests: XCTestCase {
+    private var folder: URL!
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/Dom", directoryHint: .isDirectory)
+        folder = FileManager.default.temporaryDirectory.appending(path: "DomFixture-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-DomFolderPath", folder.path(percentEncoded: false), "-DomCalendarFixture", "YES",
+            "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB", "-recentFolders", "()",
+        ]
+        app.launch()
+        let gear = app.buttons["Settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 10))
+        gear.tap()
+        XCTAssertTrue(element("Sorting rules").waitForExistence(timeout: 5))
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testShowsRulesTopicsAndDomSorter() {
+        XCTAssertTrue(app.buttons["From Lichtwerke Europe, Apartment"].exists)
+        XCTAssertTrue(app.buttons["From Finanzamt, Bank & Tax"].exists)
+        XCTAssertTrue(element("Dom checks these from the top.").exists)
+        screenshot("Settings")
+        scrollTo(element("Not seen yet"))
+        XCTAssertTrue(element("Topics for every employer").exists)
+        XCTAssertTrue(element("Not seen yet").exists)
+    }
+
+    func testAddARule() throws {
+        let add = app.buttons["Add a rule…"]
+        add.tap()
+        let name = app.textFields["Name"]
+        // A tap while the Settings sheet is still rising is dropped.
+        if !name.waitForExistence(timeout: 2) { add.tap() }
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        name.tap()
+        name.typeText("HKV")
+        app.buttons["Folder"].tap()
+        let search = app.searchFields["Search folders"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        // The exact header: the Inbox cards behind the sheets say "Suggested folder: …".
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Suggested")).firstMatch.exists)
+        XCTAssertFalse(element("New folder…").exists)
+        search.tap()
+        search.typeText("car ins")
+        let found = app.buttons["Car, Insurance"]
+        XCTAssertTrue(found.waitForExistence(timeout: 5))
+        found.tap()
+        screenshot("New rule")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(app.buttons["From HKV, Car, Insurance"].waitForExistence(timeout: 5))
+        let rules = try rules()
+        XCTAssertEqual(rules.count, 3)
+        XCTAssertEqual(rules.last?["name"] as? String, "HKV")
+        XCTAssertEqual(rules.last?["kind"] as? String, "from")
+        XCTAssertEqual(rules.last?["folder"] as? String, "Car/Insurance")
+    }
+
+    func testChangeARuleToTo() throws {
+        app.buttons["From Finanzamt, Bank & Tax"].tap()
+        let to = app.buttons["To"]
+        XCTAssertTrue(to.waitForExistence(timeout: 5))
+        to.tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["To Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
+        let rules = try rules()
+        XCTAssertEqual(rules.count, 2)
+        XCTAssertEqual(rules.last?["id"] as? String, "made-up-rule-finanzamt")
+        XCTAssertEqual(rules.last?["kind"] as? String, "to")
+    }
+
+    func testMoveARuleDown() throws {
+        app.buttons["From Lichtwerke Europe, Apartment"].press(forDuration: 1)
+        let moveDown = app.buttons["Move Down"]
+        XCTAssertTrue(moveDown.waitForExistence(timeout: 5))
+        moveDown.tap()
+        let moved = expectation(for: NSPredicate { _, _ in
+            (try? self.rules().map { $0["id"] as? String }) == ["made-up-rule-finanzamt", "made-up-rule-lichtwerke"]
+        }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 5)
+    }
+
+    func testDeleteARule() throws {
+        let row = app.buttons["From Lichtwerke Europe, Apartment"]
+        row.swipeLeft()
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
+        wait(for: [gone], timeout: 5)
+        XCTAssertEqual(try rules().map { $0["id"] as? String }, ["made-up-rule-finanzamt"])
+    }
+
+    func testAddATopicWritesOnlyTheList() throws {
+        let health = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Health")).firstMatch
+        scrollTo(health)
+        health.tap()
+        XCTAssertTrue(element("Results & Prescriptions").waitForExistence(timeout: 5))
+        app.buttons["Add topic…"].tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Dentist")
+        app.alerts.buttons["Add Topic"].tap()
+
+        XCTAssertTrue(element("Dentist").waitForExistence(timeout: 5))
+        screenshot("Topics in Health")
+        let topics = try XCTUnwrap(try topicsFile()["topics"] as? [String: [String]])
+        XCTAssertEqual(topics["Health"]?.last, "Dentist")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Health/Dentist").path(percentEncoded: false)))
+    }
+
+    func testRenameAMadeTopicMovesItsFolder() throws {
+        openTopics("Car")
+        let insurance = app.staticTexts["Insurance"]
+        XCTAssertTrue(insurance.waitForExistence(timeout: 5))
+        insurance.press(forDuration: 1)
+        app.buttons["Rename…"].tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Car insurance")
+        XCTAssertTrue(app.alerts.staticTexts["The folder and its 2 letters move with it."].exists)
+        screenshot("Rename a topic")
+        app.alerts.buttons["Rename"].tap()
+
+        XCTAssertTrue(app.staticTexts["Car insurance"].waitForExistence(timeout: 10))
+        XCTAssertEqual(try names(in: "Car/Car insurance").count, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Car/Insurance").path(percentEncoded: false)))
+        let removed = try topicsFile()["removed"] as? [String: [String: String]]
+        XCTAssertEqual(removed?["Car"].map { Array($0.keys) }, ["Insurance"])
+    }
+
+    func testRemoveAMadeTopicKeepsItsFolder() throws {
+        openTopics("Car")
+        let repairs = app.staticTexts["Repairs & Service"]
+        XCTAssertTrue(repairs.waitForExistence(timeout: 5))
+        repairs.press(forDuration: 1)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(element("Stop suggesting Repairs & Service?").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("The folder Car › Repairs & Service stays with its 1 letter.").exists)
+        app.buttons["Stop Suggesting"].tap()
+
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: repairs)
+        wait(for: [gone], timeout: 5)
+        XCTAssertEqual(try names(in: "Car/Repairs & Service").count, 1)
+        let removed = try topicsFile()["removed"] as? [String: [String: String]]
+        XCTAssertEqual(removed?["Car"].map { Array($0.keys) }, ["Repairs & Service"])
+    }
+
+    func testCalendarsAndListsOpensShowInUpcoming() {
+        let calendars = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Calendars and lists")).firstMatch
+        scrollTo(calendars)
+        calendars.tap()
+        XCTAssertTrue(app.navigationBars["Show in Upcoming"].waitForExistence(timeout: 5))
+    }
+
+    // MARK: Helpers
+
+    private func openTopics(_ area: String) {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", area)).firstMatch
+        scrollTo(row)
+        row.tap()
+        XCTAssertTrue(app.navigationBars[area].waitForExistence(timeout: 5))
+    }
+
+    private func topicsFile() throws -> [String: Any] {
+        let data = try Data(contentsOf: folder.appending(path: ".dom/topics.json"))
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func names(in path: String) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: path).path(percentEncoded: false)).filter { !$0.hasPrefix(".") }
+    }
+
+    private func rules() throws -> [[String: Any]] {
+        let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try XCTUnwrap(object["rules"] as? [[String: Any]])
+    }
+
+    private func scrollTo(_ element: XCUIElement) {
+        var tries = 0
+        while !element.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+    }
+
+    private func element(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

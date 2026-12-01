@@ -1,0 +1,40 @@
+import DomCore
+import DomSorting
+
+extension SorterActivity {
+    var words: String {
+        switch self {
+        case .allSorted: "All sorted"
+        case let .reading(current, total): "Reading \(current) of \(total)…"
+        case .waitingForOllama: "Waiting for Ollama. Open Ollama to continue."
+        case .chooseModel: "Choose a model in Settings."
+        case let .modelNotInstalled(name): "The model \(name) isn't installed on this Mac."
+        case .cloudModel: "This model runs on ollama.com, not on this Mac. Choose a model that runs here."
+        case let .otherReader(name): "\(name) reads your letters now."
+        case .oldSorterReading: "Another app reads your letters now."
+        case .paused: "Paused"
+        case .cannotOpenFolder: "Can't open the Dom folder."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .allSorted, .paused: "tray.and.arrow.down"
+        case .reading: "tray.and.arrow.down.fill"
+        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .otherReader, .oldSorterReading, .cannotOpenFolder: "exclamationmark.triangle"
+        }
+    }
+}
+
+extension NeedsLookCause {
+    var words: String {
+        switch self {
+        case .details(.unsupported): "Dom can't read this kind of file"
+        case .details(.unreadable): "Can't be opened"
+        case .details(.locked): "Locked with a password"
+        case .details(.modelAnswer): "The model's answer didn't check out"
+        case .details(.modelTimeout): "The model took too long"
+        case .duplicate: "Already in the Dom folder"
+        }
+    }
+}

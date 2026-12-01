@@ -1,0 +1,14 @@
+---
+import { store, site } from '@/data/store';
+---
+<div class="cta">
+  {store.appStoreUrl ? (
+    <div class="badges">
+      <a href={store.appStoreUrl}><img src="/badges/app-store.svg" alt="Download on the App Store" width="150" height="44" /></a>
+      <a href={store.appStoreUrl}><img src="/badges/mac-app-store.svg" alt="Download on the Mac App Store" width="165" height="44" /></a>
+    </div>
+  ) : (
+    <span class="pill"><span class="dot" aria-hidden="true"></span>Coming to the App Store</span>
+  )}
+  {store.repoPublic && <a class="btn" href={site.github}>See the code on GitHub</a>}
+</div>

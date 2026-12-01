@@ -1,0 +1,34 @@
+{
+  "addedAt" : "2026-11-26T17:02:11Z",
+  "amount" : {
+    "currency" : "USD",
+    "minor" : 4500
+  },
+  "documentDate" : "2026-11-26",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-12-20",
+  "fileName" : "2026-11-26 · Juniper Lane Dental · Bill · Cleaning.pdf",
+  "fileSize" : 25015,
+  "folder" : "Inbox",
+  "id" : "f48340773033ef8ba73c2e90728d8d8790f3cb8cf89b42d7a651de315f71e678",
+  "labels" : [
+    "Dentist"
+  ],
+  "originalFileName" : "Scan 2026-11-26 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "payment" : "toPay",
+  "readAt" : "2026-11-26T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Juniper Lane Dental",
+  "senderFull" : "Juniper Lane Dental Group",
+  "state" : "ready",
+  "subject" : "Cleaning",
+  "suggestedFolder" : "Health/Bills",
+  "toDo" : "Pay Juniper Lane Dental $45.00",
+  "type" : "Bill"
+}

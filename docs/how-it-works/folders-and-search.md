@@ -1,0 +1,36 @@
+# Folders and search
+
+**Status:** Built.
+
+> Your life areas with their documents, and one search over everything.
+
+## Intent
+Find any document in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase 5).
+
+## How it works
+- Folders: each with its number of documents; Paper copies › To put away; Edit to add or rename a folder (renaming asks once).
+- A folder: a subfolder shows its path in grey under the title ("Work › Norvik GmbH"); type filters (from the documents in it); letters as cards with a picture of the first page, grouped by year with a count, "Sender · Type" over the date and amount. Your own files show by name on a card with a drawn page.
+- Renaming asks once and says how many documents move with the folder. Your own files open as a read-only copy (Quick Look without Markup on the iPhone, their app on the Mac), never the original.
+- Search: file names, details and the documents' text (read by Dom Sorter on the MacBook), all on the device. Every word you type must be in the document; each result says where it was found. Case and accents don't matter.
+- Subfolders and labels (plan `2026-11-29-subfolders-and-labels.md`): top folders show counts that include their subfolders. A folder shows its subfolders first (with counts), then its own letters; its title is its own name. A folder with only subfolders shows no empty message.
+- **Labels** (under the folders, most used first, hidden when none): each opens every letter with that label across folders, by year, each card saying its folder and date ("Work › Norvik GmbH · 30 Nov"). With none left: "No letters with this label".
+- Search shows matching labels on top ("Label: Payroll"), which open the label screen; a letter found by its label says "Label: Payroll". Results are letter cards with the first page and one grey line saying where the match was.
+- **New subfolder** (the folder button in a folder's toolbar) asks for a name and makes the folder there (decision `2026-11-29-read-again-and-new-subfolders.md`). Up to 3 levels: a folder 3 levels deep has no button. Names are cleaned like file names, without slashes or leading dots, and can be up to 40 characters. A name already used there, in any case, says "There's already a folder called …"; a longer name says "Folder names can be up to 40 characters." Top folders are still added in Edit.
+- Subfolders are renamed in Files or Finder; Dom follows. A topic's folder can also be renamed in Settings › Topics (`settings.md`). Edit renames top folders; its count includes the subfolders.
+- Letter cards in a folder or under a label end their muted line with the payment mark when there is one ("30 Nov 2026 · €84.20 · To pay").
+- **New subfolder** in a folder at topic level (`Car`, `Work/Norvik GmbH`) adds the new folder to that area's topics; in Work it makes an employer.
+- **Folder home** (`folder-home.md`): on the iPhone a folder opens with its home on top (current facts by thing, To check, Coming up, Read folder again), then subfolders and letters. A folder with letters but no facts shows a small "Nothing to keep track of yet" card.
+- To put away: letter cards with their folder and date.
+- **Tidy up** (under the top folders, hidden when there is nothing to tidy): one card per old folder and topic Dom Sorter guessed, "Move 4 letters from Car › Kestrel to Car › Insurance", with "They get the label “Kestrel”. Car › Kestrel stays." and, when the topic folder isn't made yet, "Car › Insurance is made when you move." The old folder's own screen shows its cards at the top. **Move 4 letters** moves them (a spinner in the button meanwhile), then "Moved 4 letters to Car › Insurance" with Undo for 8 seconds. Letters that stayed (a file with the same name is already there, or the move failed) are named on the card: "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance." Nothing moves without your tap, and there is no "not this one" yet: a card you don't want stays. A topic removed in Settings is never offered as an old folder.
+
+### Tidy up for To rules
+
+**Status:** Built (plan `docs/plans/2026-11-29-sorting-rules.md`, Phase 4).
+
+- Tidy up also shows filed letters a To rule would put elsewhere: "Move 2 letters from Bank & Tax › Tax to Example Ventures › Tax" with "They're addressed to Example Ventures. Bank & Tax › Tax stays." ("It's …" for one letter). No label is added. Move, Undo and "stayed" work as for the other cards; the folder the letters leave shows the card too. From rules make no cards, and a card shows only while its To rule is still the first rule that fits the letter (a From rule above it that fits wins), its top folder is there and the letter isn't already in that folder.
+- At the tap, Dom checks each letter again (still filed there, file there, rule still first, guess unchanged) and moves only those, never replacing a file.
+- A letter with a rule card gets no other card, and a letter sitting where any rule puts it is never offered a move out of an old folder.
+
+## Do / Don't
+- No deleting folders from Dom.
+- Nothing searched leaves the device.

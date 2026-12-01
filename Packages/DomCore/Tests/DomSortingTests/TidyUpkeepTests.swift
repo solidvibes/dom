@@ -1,0 +1,580 @@
+import CryptoKit
+import DomCore
+@testable import DomSorting
+import Foundation
+import Testing
+
+final class FakeGuesser: DocumentReading {
+    var reachable = true
+    var installed = ["mistral:latest"]
+    /// What it answers when `scripted` is empty.
+    var topic: String? = "Insurance"
+    /// Answers handed out first, one per call.
+    var scripted: [String] = []
+    var timeout = false
+    /// Runs before each call, with the number of calls so far (this one included).
+    var onCall: ((Int) -> Void)?
+    private(set) var calls: [[ChatMessage]] = []
+
+    func installedModels() async throws -> [String] {
+        guard reachable else { throw OllamaError.unreachable }
+        return installed
+    }
+
+    func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
+        calls.append(messages)
+        onCall?(calls.count)
+        guard reachable else { throw OllamaError.unreachable }
+        if self.timeout { throw OllamaError.timeout }
+        if !scripted.isEmpty { return scripted.removeFirst() }
+        return #"{"topic": "\#(topic ?? "none")"}"#
+    }
+}
+
+struct TidyUpkeepTests {
+    let h: Harness
+    let store: DetailsStore
+    let guesser = FakeGuesser()
+
+    init() throws {
+        h = try Harness()
+        store = DetailsStore(folder: h.folder)
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Car/Kestrel"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Work/Norvik GmbH/Misc"), withIntermediateDirectories: true)
+    }
+
+    private static func id(_ number: Int) -> DocumentID {
+        DocumentID(hex: SHA256.hash(data: Data("made-up letter \(number)".utf8)).map { String(format: "%02x", $0) }.joined())!
+    }
+
+    @discardableResult
+    func letter(
+        _ number: Int, in folderName: String, state: DocumentState = .filed, text: String? = "A made-up letter about a premium",
+        addressee: String? = nil
+    ) throws -> DocumentID {
+        let id = Self.id(number)
+        var details = DocumentDetails(
+            id: id, state: state, folder: folderName, fileName: "Letter \(number).pdf", fileSize: 10,
+            originalFileName: "Letter \(number).pdf", addedAt: Harness.today.addingTimeInterval(Double(number))
+        )
+        details.sender = "Kestrel"
+        details.type = "Premium"
+        details.subject = "Car"
+        details.addressee = addressee
+        try store.write(details)
+        if let text { try store.writeText(text, for: id) }
+        return id
+    }
+
+    func upkeep() -> TidyUpkeep {
+        TidyUpkeep(folder: h.folder, store: store, reader: guesser)
+    }
+
+    @discardableResult
+    func run(
+        failed: inout Set<DocumentID>, model: String? = "mistral", shouldStop: @escaping () async -> Bool = { false }
+    ) async throws -> TidyUpkeep.Outcome {
+        try await upkeep().run(model: { model }, timeout: 5, failed: &failed, shouldStop: shouldStop)
+    }
+
+    func run() async throws -> TidyUpkeep.Outcome {
+        var failed = Set<DocumentID>()
+        return try await run(failed: &failed)
+    }
+
+    // MARK: Guesses
+
+    @Test func guessesATopicForALetterInAnOldFolder() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        let outcome = try await run()
+        #expect(outcome.guessed == 1)
+        let guess = try #require(TidyGuesses.read(in: h.folder)[id])
+        #expect(guess == TidyGuess(folder: "Car/Kestrel", topic: "Insurance", list: TidyGuesses.listHash(TopicList.starter.topics["Car"]!)))
+    }
+
+    @Test func theFileHoldsTheDocumentedShape() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        try letter(2, in: "Car/Kestrel")
+        guesser.scripted = [#"{"topic": "Insurance"}"#, #"{"topic": "none"}"#]
+        try await run()
+        let data = try Data(contentsOf: h.folder.tidyURL)
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(root["schema"] as? Int == 1)
+        let guesses = try #require(root["guesses"] as? [String: [String: Any]])
+        #expect(guesses.count == 2)
+        let first = try #require(guesses[id.hex])
+        #expect(first["folder"] as? String == "Car/Kestrel")
+        #expect(first["topic"] as? String == "Insurance")
+        #expect(first["list"] as? String == TidyGuesses.listHash(TopicList.starter.topics["Car"]!))
+        let second = try #require(guesses[Self.id(2).hex])
+        #expect(second["topic"] is NSNull, "No topic is written as null")
+    }
+
+    @Test func theModelSeesTheAreasTopicsTheDetailsAndTheText() async throws {
+        try letter(1, in: "Car/Kestrel", text: "Dear owner, your premium is due")
+        try await run()
+        let messages = try #require(guesser.calls.first)
+        #expect(messages[0].content.contains("- Repairs & Service"))
+        #expect(!messages[0].content.contains("- Rent"), "Only the area's own topics are offered")
+        #expect(messages[1].content == "Sender: Kestrel\nType: Premium\nSubject: Car\n<document>\nDear owner, your premium is due\n</document>")
+    }
+
+    @Test func aLetterWithoutSavedTextIsAskedAboutByItsDetails() async throws {
+        try letter(1, in: "Car/Kestrel", text: nil)
+        try await run()
+        #expect(try #require(guesser.calls.first)[1].content == "Sender: Kestrel\nType: Premium\nSubject: Car")
+    }
+
+    @Test func workLettersChooseFromTheWorkTopics() async throws {
+        try letter(1, in: "Work/Norvik GmbH/Misc")
+        guesser.topic = "Payroll"
+        let outcome = try await run()
+        #expect(outcome.guessed == 1)
+        #expect(try #require(guesser.calls.first)[0].content.contains("- Certificates"))
+    }
+
+    @Test func onlyFiledLettersInOldFoldersWithTopicsAreAsked() async throws {
+        try letter(1, in: "Car/Insurance")
+        try letter(2, in: "Car")
+        try letter(3, in: "Work/Norvik GmbH")
+        try letter(4, in: "Car/Kestrel", state: .ready)
+        try letter(5, in: "Inbox", state: .ready)
+        try letter(6, in: "Other/Misc")
+        try letter(7, in: "Apartment/Insurance")
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Other/Misc"), withIntermediateDirectories: true)
+        let outcome = try await run()
+        #expect(guesser.calls.isEmpty, "None of these is a filed letter in an old folder whose area has topics")
+        #expect(outcome == TidyUpkeep.Outcome())
+        #expect(!FileManager.default.fileExists(atPath: h.folder.tidyURL.path(percentEncoded: false)))
+    }
+
+    @Test func atMost20LettersPerRun() async throws {
+        for number in 1...25 { try letter(number, in: "Car/Kestrel") }
+        var failed = Set<DocumentID>()
+        let first = try await run(failed: &failed)
+        #expect(first.guessed == 20)
+        #expect(guesser.calls.count == 20)
+        let second = try await run(failed: &failed)
+        #expect(second.guessed == 5)
+        #expect(guesser.calls.count == 25)
+        #expect(TidyGuesses.read(in: h.folder).guesses.count == 25)
+        let third = try await run(failed: &failed)
+        #expect(third == TidyUpkeep.Outcome())
+        #expect(guesser.calls.count == 25)
+    }
+
+    // MARK: Bad answers
+
+    @Test func aBadAnswerIsSentBackOnceThenTheNextOneCounts() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        guesser.scripted = [#"{"topic": "Kestrel"}"#, #"{"topic": "Fines"}"#]
+        let outcome = try await run()
+        #expect(outcome.guessed == 1 && outcome.failed == 0)
+        #expect(guesser.calls.count == 2)
+        let retry = try #require(guesser.calls.last)
+        #expect(retry.count == 4 && retry[2].role == "assistant" && retry[3].content.contains("did not check out"))
+        #expect(TidyGuesses.read(in: h.folder)[id]?.topic == "Fines")
+    }
+
+    @Test func twoBadAnswersMakeNoGuessAndItIsNotAskedAgainThisRun() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        guesser.scripted = ["{}", "nonsense"]
+        var failed = Set<DocumentID>()
+        let outcome = try await run(failed: &failed)
+        #expect(outcome.failed == 1)
+        #expect(failed == [id])
+        #expect(TidyGuesses.read(in: h.folder)[id] == nil)
+
+        let again = try await run(failed: &failed)
+        #expect(again == TidyUpkeep.Outcome())
+        #expect(guesser.calls.count == 2, "Tried again only after a restart, when `failed` is empty")
+        _ = try await run()
+        #expect(guesser.calls.count == 3)
+    }
+
+    @Test func aTimeoutStopsTheRunAndMarksTheLetter() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        try letter(2, in: "Car/Kestrel")
+        guesser.timeout = true
+        var failed = Set<DocumentID>()
+        let outcome = try await run(failed: &failed)
+        #expect(outcome.stopped && outcome.failed == 1)
+        #expect(failed == [id])
+        #expect(guesser.calls.count == 1)
+    }
+
+    // MARK: Stale guesses
+
+    @Test func aGuessIsDroppedWhenItsLetterLeftThatFolder() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        try await run()
+        #expect(TidyGuesses.read(in: h.folder)[id] != nil)
+
+        var details = try #require(try store.read(id))
+        details.folder = "Car/Insurance"
+        try store.write(details)
+        let outcome = try await run()
+        #expect(outcome.pruned == 1)
+        #expect(TidyGuesses.read(in: h.folder).isEmpty)
+    }
+
+    @Test func aGuessForALetterThatIsNoLongerFiledOrIsGoneIsDropped() async throws {
+        let moved = try letter(1, in: "Car/Kestrel")
+        let gone = try letter(2, in: "Car/Kestrel")
+        try await run()
+        var details = try #require(try store.read(moved))
+        details.state = .ready
+        try store.write(details)
+        try store.delete(gone)
+        let outcome = try await run()
+        #expect(outcome.pruned == 2)
+        #expect(TidyGuesses.read(in: h.folder).isEmpty)
+    }
+
+    @Test func aNoneGuessIsAskedAgainWhenTheListGrows() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        guesser.topic = nil
+        try await run()
+        #expect(TidyGuesses.read(in: h.folder)[id]?.topic == nil)
+        #expect(TidyGuesses.read(in: h.folder)[id] != nil)
+        try await run()
+        #expect(guesser.calls.count == 1, "The same list isn't asked twice")
+
+        try TopicStore(folder: h.folder).add(FolderPath(path: "Car/Parking")!)
+        guesser.topic = "Parking"
+        let outcome = try await run()
+        #expect(outcome.guessed == 1)
+        #expect(guesser.calls.count == 2)
+        #expect(TidyGuesses.read(in: h.folder)[id]?.topic == "Parking")
+    }
+
+    @Test func aFolderThatBecameATopicIsNotOldAnyMore() async throws {
+        try letter(1, in: "Car/Kestrel")
+        try TopicStore(folder: h.folder).add(FolderPath(path: "Car/Kestrel")!)
+        try await run()
+        #expect(guesser.calls.isEmpty)
+    }
+
+    // MARK: Pacing
+
+    @Test func stopsBetweenLettersWhenAskedTo() async throws {
+        for number in 1...5 { try letter(number, in: "Car/Kestrel") }
+        var asked = 0
+        var failed = Set<DocumentID>()
+        let outcome = try await run(failed: &failed, shouldStop: {
+            asked += 1
+            return asked > 2
+        })
+        #expect(outcome.stopped)
+        #expect(outcome.guessed == 2)
+        #expect(guesser.calls.count == 2)
+        #expect(TidyGuesses.read(in: h.folder).guesses.count == 2, "What was guessed before stopping is kept")
+    }
+
+    @Test func nothingIsAskedWhenOllamaDoesNotAnswer() async throws {
+        try letter(1, in: "Car/Kestrel")
+        var failed = Set<DocumentID>()
+        let outcome = try await run(failed: &failed, model: nil)
+        #expect(outcome.waitingForModel)
+        #expect(guesser.calls.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: h.folder.tidyURL.path(percentEncoded: false)))
+    }
+
+    @Test func ollamaGoingAwayMidRunKeepsWhatWasGuessed() async throws {
+        try letter(1, in: "Car/Kestrel")
+        try letter(2, in: "Car/Kestrel")
+        guesser.onCall = { [guesser] count in if count == 2 { guesser.reachable = false } }
+        let outcome = try await run()
+        #expect(outcome.guessed == 1 && outcome.waitingForModel)
+        #expect(TidyGuesses.read(in: h.folder).guesses.count == 1)
+    }
+
+    // MARK: Moves nothing
+
+    @Test func noDocumentOrDetailsFileIsTouched() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        try Data("A made-up filed letter".utf8).write(to: h.folder.root.appending(path: "Car/Kestrel/Letter 1.pdf"))
+        try Data("The owner's own file".utf8).write(to: h.folder.root.appending(path: "Car/Kestrel/Mine.pdf"))
+        try Data("A made-up letter in Inbox".utf8).write(to: h.inboxURL("Scan.pdf"))
+        try SuggestionTag.add("Car", to: h.inboxURL("Scan.pdf"))
+        let before = try snapshot()
+        let detailsBefore = try Data(contentsOf: h.folder.detailsURL(for: id))
+
+        try await run()
+        #expect(try snapshot() == before, "Not a file moved, renamed, tagged or changed; only tidy.json is new")
+        #expect(try Data(contentsOf: h.folder.detailsURL(for: id)) == detailsBefore)
+        #expect(FileManager.default.fileExists(atPath: h.folder.tidyURL.path(percentEncoded: false)))
+    }
+
+    /// Every file and folder name with its bytes' hash and its Finder tags, except `.dom/tidy.json`.
+    private func snapshot() throws -> [String: String] {
+        let root = h.folder.root.standardizedFileURL.path(percentEncoded: false)
+        let enumerator = try #require(FileManager.default.enumerator(at: h.folder.root, includingPropertiesForKeys: [.isRegularFileKey, .tagNamesKey]))
+        var entries: [String: String] = [:]
+        for case let url as URL in enumerator {
+            let path = String(url.standardizedFileURL.path(percentEncoded: false).dropFirst(root.count))
+            guard !path.hasSuffix(".dom/tidy.json") else { continue }
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .tagNamesKey])
+            let tags = (values.tagNames ?? []).sorted().joined(separator: ",")
+            entries[path] = values.isRegularFile == true ? SHA256.hash(data: try Data(contentsOf: url)).description + tags : "folder" + tags
+        }
+        return entries
+    }
+
+    // MARK: To rules
+
+    static let company = "Muster Atelier"
+    static let toCompany = "Muster Atelier GmbH\nHauptstr. 1\nDear Sir or Madam, your made-up tax notice"
+
+    /// A made-up company folder (with the topic Tax when `topics`) and the owner's To rule for it.
+    @discardableResult
+    func addCompany(topics: Bool = false) throws -> SortingRule {
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: Self.company), withIntermediateDirectories: true)
+        if topics { try TopicStore(folder: h.folder).addTopic("Tax", to: Self.company) }
+        let rule = SortingRule(kind: .to, name: Self.company, folder: FolderPath(path: Self.company)!)
+        try RuleStore(folder: h.folder).add(rule)
+        return rule
+    }
+
+    func addressee(_ name: String?) -> String {
+        name.map { #"{"addressee": "\#($0)"}"# } ?? #"{"addressee": null}"#
+    }
+
+    @Test func aLetterWhoseDetailsNameTheCompanyGetsARuleGuessWithoutAQuestion() async throws {
+        try addCompany()
+        let id = try letter(1, in: "Bank & Tax/Tax", addressee: "Muster Atelier GmbH")
+        let outcome = try await run()
+        #expect(guesser.calls.isEmpty)
+        #expect(outcome.ruled == 1)
+        let rules = RuleStore(folder: h.folder).read()
+        #expect(TidyGuesses.read(in: h.folder)[rule: id] == RuleGuess(
+            folder: "Bank & Tax/Tax", rules: rules.fingerprint, list: TidyGuesses.listHash([]), addressee: "Muster Atelier GmbH", to: "Muster Atelier"
+        ))
+        #expect(try await run() == TidyUpkeep.Outcome(), "Nothing changes the second time")
+    }
+
+    @Test func anOlderLetterIsAskedItsAddresseeOnlyWhenARuleNameIsInItsText() async throws {
+        try addCompany()
+        let asked = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
+        let other = try letter(2, in: "Bank & Tax/Tax", text: "A made-up letter to someone else")
+        try letter(3, in: "Bank & Tax/Tax", text: nil)
+        guesser.scripted = [addressee("Muster Atelier GmbH")]
+        let outcome = try await run()
+        #expect(guesser.calls.count == 1)
+        let messages = try #require(guesser.calls.first)
+        #expect(messages[0].content.contains("Who is this letter addressed to?"))
+        #expect(messages[1].content == "<document>\n\(Self.toCompany)\n</document>")
+        #expect(outcome.ruled == 1)
+        let guesses = TidyGuesses.read(in: h.folder)
+        #expect(guesses[rule: asked]?.to == "Muster Atelier")
+        #expect(guesses[rule: asked]?.addressee == "Muster Atelier GmbH")
+        #expect(guesses[rule: other] == nil)
+
+        try await run()
+        #expect(guesser.calls.count == 1, "The addressee is kept in the guess")
+    }
+
+    @Test func noAddresseeIsKeptAndAskedAgainOnlyWhenTheRulesChange() async throws {
+        try addCompany()
+        let id = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
+        guesser.scripted = [addressee(nil)]
+        try await run()
+        let guess = try #require(TidyGuesses.read(in: h.folder)[rule: id])
+        #expect(guess.to == nil && guess.addressee == nil)
+        try await run()
+        #expect(guesser.calls.count == 1)
+
+        try RuleStore(folder: h.folder).add(SortingRule(kind: .from, name: "Finanzamt", folder: FolderPath(path: "Bank & Tax")!))
+        guesser.scripted = [addressee("Muster Atelier")]
+        try await run()
+        #expect(guesser.calls.count == 2)
+        #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier")
+    }
+
+    @Test func anAreaWithTopicsAsksTheTopicAndAsksAgainWhenItsTopicsChange() async throws {
+        try addCompany(topics: true)
+        let id = try letter(1, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
+        guesser.topic = "Tax"
+        try await run()
+        #expect(guesser.calls.count == 1)
+        #expect(try #require(guesser.calls.first)[0].content.contains("- Tax"))
+        let guess = try #require(TidyGuesses.read(in: h.folder)[rule: id])
+        #expect(guess.to == "Muster Atelier/Tax")
+        #expect(guess.list == TidyGuesses.listHash(["Tax"]))
+        try await run()
+        #expect(guesser.calls.count == 1)
+
+        try TopicStore(folder: h.folder).addTopic("Bank", to: Self.company)
+        guesser.topic = nil
+        try await run()
+        #expect(guesser.calls.count == 2)
+        #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier", "No topic fits: the area itself")
+    }
+
+    @Test func aLetterAlreadyInTheRulesFolderOrRuledByAFromRuleFirstGetsNoRuleGuess() async throws {
+        try addCompany(topics: true)
+        let inside = try letter(1, in: "Muster Atelier/Tax", addressee: "Muster Atelier")
+        let rules = RuleStore(folder: h.folder)
+        let kestrel = SortingRule(kind: .from, name: "Kestrel", folder: FolderPath(path: "Car")!)
+        try rules.add(kestrel)
+        try rules.move(fromOffsets: IndexSet(integer: 1), toOffset: 0)
+        let fromFirst = try letter(2, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Muster Atelier/Tax"), withIntermediateDirectories: true)
+        try await run()
+        #expect(guesser.calls.isEmpty)
+        #expect(TidyGuesses.read(in: h.folder)[rule: inside] == nil)
+        #expect(TidyGuesses.read(in: h.folder)[rule: fromFirst] == nil)
+    }
+
+    @Test func ruleGuessesAreDroppedWhenTheLetterLeavesOrTheRuleGoes() async throws {
+        let rule = try addCompany()
+        let moved = try letter(1, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
+        try letter(2, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
+        try await run()
+        #expect(TidyGuesses.read(in: h.folder).ruleGuesses.count == 2)
+
+        var details = try #require(try store.read(moved))
+        details.folder = "Muster Atelier"
+        try store.write(details)
+        let outcome = try await run()
+        #expect(outcome.pruned == 1)
+        #expect(TidyGuesses.read(in: h.folder).ruleGuesses.count == 1)
+
+        try RuleStore(folder: h.folder).remove(id: rule.id)
+        #expect(try await run().pruned == 1)
+        #expect(TidyGuesses.read(in: h.folder).isEmpty)
+    }
+
+    @Test func ruleQuestionsShareTheBudgetAndComeFirst() async throws {
+        try addCompany()
+        for number in 1...15 { try letter(number, in: "Bank & Tax/Tax", text: Self.toCompany) }
+        for number in 16...25 { try letter(number, in: "Car/Kestrel") }
+        guesser.scripted = Array(repeating: addressee("Muster Atelier"), count: 15)
+        var failed = Set<DocumentID>()
+        let first = try await run(failed: &failed)
+        #expect(guesser.calls.count == 20)
+        #expect(first.ruled == 15)
+        #expect(first.guessed == 5)
+        let second = try await run(failed: &failed)
+        #expect(second.guessed == 5)
+        #expect(guesser.calls.count == 25)
+    }
+
+    @Test func ruleQuestionsStopWhenAskedTo() async throws {
+        try addCompany()
+        for number in 1...3 { try letter(number, in: "Bank & Tax/Tax", text: Self.toCompany) }
+        guesser.scripted = Array(repeating: addressee("Muster Atelier"), count: 3)
+        var asked = 0
+        var failed = Set<DocumentID>()
+        let outcome = try await run(failed: &failed, shouldStop: {
+            asked += 1
+            return asked > 1
+        })
+        #expect(outcome.stopped)
+        #expect(guesser.calls.count == 1)
+        #expect(TidyGuesses.read(in: h.folder).ruleGuesses.count == 1)
+    }
+
+    @Test func aBadAddresseeAnswerIsSentBackOnce() async throws {
+        try addCompany()
+        let id = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
+        guesser.scripted = [#"{"name": "x"}"#, addressee("Muster Atelier")]
+        try await run()
+        #expect(guesser.calls.count == 2)
+        #expect(try #require(guesser.calls.last)[3].content.contains("did not check out"))
+        #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier")
+    }
+
+    @Test func theRuleStepWritesNoDetailsAndMovesNothing() async throws {
+        try addCompany(topics: true)
+        let id = try letter(1, in: "Bank & Tax/Tax", text: Self.toCompany)
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Bank & Tax/Tax"), withIntermediateDirectories: true)
+        try Data("A made-up filed letter".utf8).write(to: h.folder.root.appending(path: "Bank & Tax/Tax/Letter 1.pdf"))
+        guesser.scripted = [addressee("Muster Atelier"), #"{"topic": "Tax"}"#]
+        let before = try snapshot()
+        let detailsBefore = try Data(contentsOf: h.folder.detailsURL(for: id))
+        try await run()
+        #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier/Tax")
+        #expect(try snapshot() == before)
+        #expect(try Data(contentsOf: h.folder.detailsURL(for: id)) == detailsBefore)
+    }
+
+    // MARK: In the sorter
+
+    private func sorter(model: DocumentReading? = nil, now: Date = Harness.today) -> Sorter {
+        Sorter(
+            settings: h.settings, documentReader: model ?? guesser, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            readiness: FileReadiness(stabilityInterval: .zero), now: { now }
+        )
+    }
+
+    @Test func theSorterGuessesAtTheEndOfAPassAndNotAgainWithin10Minutes() async throws {
+        try letter(1, in: "Car/Kestrel")
+        let sorter = sorter()
+        await sorter.sortInbox()
+        #expect(guesser.calls.count == 1)
+
+        try letter(2, in: "Car/Kestrel")
+        await sorter.sortInbox()
+        #expect(guesser.calls.count == 1, "Its own 10-minute timer hasn't run out")
+
+        let later = self.sorter(now: Harness.today.addingTimeInterval(11 * 60))
+        await later.sortInbox()
+        #expect(guesser.calls.count == 2)
+        #expect(TidyGuesses.read(in: h.folder).guesses.count == 2)
+    }
+
+    @Test func theSorterDoesNotGuessWhileAnInboxLetterWaits() async throws {
+        try letter(1, in: "Car/Kestrel")
+        try h.inboxFile("Scan.pdf", "A made-up letter")
+        // The model answers for the Inbox letter only once; the guesser's calls would show a tidy call.
+        let sorter = sorter(model: BlockedModel())
+        await sorter.sortInbox()
+        #expect(guesser.calls.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: h.folder.tidyURL.path(percentEncoded: false)))
+    }
+
+    @Test func theSorterDoesNotGuessWhileAReadAgainWaits() async throws {
+        let id = try letter(1, in: "Car/Kestrel")
+        var details = try #require(try store.read(id))
+        details.readAgain = Harness.today
+        try store.write(details)
+        let sorter = sorter(model: BlockedModel())
+        await sorter.sortInbox()
+        #expect(guesser.calls.isEmpty)
+    }
+
+    @Test func theSorterDoesNotGuessWithoutAModel() async throws {
+        try letter(1, in: "Car/Kestrel")
+        h.settings.model = nil
+        await sorter().sortInbox()
+        #expect(guesser.calls.isEmpty)
+    }
+
+    @Test func theSorterDoesNotGuessWhenPaused() async throws {
+        try letter(1, in: "Car/Kestrel")
+        let sorter = sorter()
+        await sorter.pause()
+        await sorter.sortInbox()
+        #expect(guesser.calls.isEmpty)
+    }
+
+    @Test func theSorterTriesAgainAtItsNextPassWhenOllamaWasAway() async throws {
+        try letter(1, in: "Car/Kestrel")
+        guesser.reachable = false
+        let sorter = sorter()
+        await sorter.sortInbox()
+        #expect(guesser.calls.isEmpty)
+        guesser.reachable = true
+        await sorter.sortInbox()
+        #expect(guesser.calls.count == 1, "The timer didn't run while nothing could be asked")
+    }
+}
+
+/// Unreachable for the Inbox work, so a pass is blocked and waiting letters stay waiting.
+private struct BlockedModel: DocumentReading {
+    func installedModels() async throws -> [String] { throw OllamaError.unreachable }
+    func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
+        throw OllamaError.unreachable
+    }
+}

@@ -1,0 +1,209 @@
+import Foundation
+
+/// Reads and writes `.dom/<id>.json`. Writes are atomic and coordinated, keep fields Dom doesn't know,
+/// and merge iCloud conflict versions field by field (newest wins).
+public struct DetailsStore: Sendable {
+    public typealias Fields = [String: JSONValue]
+
+    /// A write that would make the current version newer than a conflict version not on this device yet, so the
+    /// merge would later drop that version's changes. Nothing is written; try again once iCloud has brought it.
+    public struct WaitingForICloud: Error {
+        public let id: DocumentID
+    }
+
+    public let folder: DomFolder
+    let conflicts: ConflictVersions
+
+    public init(folder: DomFolder) {
+        self.init(folder: folder, conflicts: .iCloud)
+    }
+
+    init(folder: DomFolder, conflicts: ConflictVersions) {
+        self.folder = folder
+        self.conflicts = conflicts
+    }
+
+    public func read(_ id: DocumentID) throws -> DocumentDetails? {
+        let url = folder.detailsURL(for: id)
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
+        _ = try resolveConflicts(at: url)
+        return try Self.decode(try readFields(at: url))
+    }
+
+    public func write(_ details: DocumentDetails) throws {
+        let url = folder.detailsURL(for: details.id)
+        try FileManager.default.createDirectory(at: folder.dataFolder, withIntermediateDirectories: true)
+        var existing = Fields()
+        if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            guard try resolveConflicts(at: url) else { throw WaitingForICloud(id: details.id) }
+            existing = try readFields(at: url)
+            try Self.checkSchema(existing)
+        }
+        // Known fields that didn't decode (read as not set) are kept as they were, like fields Dom doesn't know.
+        let unread = try Self.unreadKeys(existing)
+        var fields = existing.filter { !DocumentDetails.knownKeys.contains($0.key) || unread.contains($0.key) }
+        for (key, value) in try Self.fields(of: details) {
+            // Keys Dom doesn't know inside a known object (e.g. a newer app's flag in `done`) are kept too.
+            // Known keys left out of the new value were cleared (e.g. a paper copy's place) and stay cleared.
+            if case .object(let new) = value, case .object(let old)? = existing[key] {
+                let known = DocumentDetails.knownNestedKeys[key] ?? []
+                fields[key] = .object(old.filter { !known.contains($0.key) }.merging(new) { _, new in new })
+            } else {
+                fields[key] = value
+            }
+        }
+        try Coordinated.replace(url, with: try Self.encode(fields))
+    }
+
+    /// Removes Dom's own notes for a document that was never finished (a photo's PDF lost in a crash).
+    /// Never used on a document.
+    public func delete(_ id: DocumentID) throws {
+        try Coordinated.delete(folder.detailsURL(for: id))
+    }
+
+    /// Every details file that decodes; others (a newer schema, a broken file) are skipped.
+    public func all() throws -> [DocumentDetails] {
+        guard FileManager.default.fileExists(atPath: folder.dataFolder.path(percentEncoded: false)) else { return [] }
+        return try FileManager.default
+            .contentsOfDirectory(at: folder.dataFolder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            .filter { $0.pathExtension == "json" }
+            .compactMap { url in
+                guard let id = DocumentID(hex: url.deletingPathExtension().lastPathComponent) else { return nil }
+                return try? read(id)
+            }
+    }
+
+    public func find(inboxFileName fileName: String) throws -> DocumentDetails? {
+        try all().first { $0.folder == DomFolder.inboxName && $0.fileName == fileName }
+    }
+
+    public func find(originalImageHash hash: DocumentID) throws -> [DocumentDetails] {
+        try all().filter { $0.originalImage?.sha256 == hash }
+    }
+
+    public func writeText(_ text: String, for id: DocumentID) throws {
+        try FileManager.default.createDirectory(at: folder.textFolder, withIntermediateDirectories: true)
+        try Coordinated.replace(folder.textURL(for: id), with: Data(text.utf8))
+    }
+
+    /// Field by field: where versions differ, the one modified last wins; a field only one version has is kept.
+    /// Facts the owner fixed in Edit win over a read's, whichever was written last.
+    public static func merge(_ versions: [(fields: Fields, modified: Date)]) -> Fields {
+        let sorted = versions.sorted { $0.modified < $1.modified }
+        var merged = sorted.reduce(into: Fields()) { merged, version in merged.merge(version.fields) { _, newer in newer } }
+        if let owners = sorted.last(where: { $0.fields["factsEdited"] == .bool(true) }) {
+            merged["facts"] = owners.fields["facts"]
+        }
+        return merged
+    }
+
+    /// Known keys in the file that read as not set because their value couldn't be decoded.
+    static func unreadKeys(_ fields: Fields) throws -> Set<String> {
+        guard !fields.isEmpty, let details = try? decode(fields) else { return [] }
+        let read = try Self.fields(of: details)
+        return Set(fields.keys.filter { DocumentDetails.knownKeys.contains($0) && read[$0] == nil })
+    }
+
+    static func fields(of details: DocumentDetails) throws -> Fields {
+        try JSONDecoder().decode(Fields.self, from: try encoder.encode(details))
+    }
+
+    static func decode(_ fields: Fields) throws -> DocumentDetails {
+        try checkSchema(fields)
+        return try decoder.decode(DocumentDetails.self, from: try JSONEncoder().encode(fields))
+    }
+
+    /// A details file from a newer schema is left alone: never read as schema 1, never rewritten.
+    static func checkSchema(_ fields: Fields) throws {
+        if case .integer(let schema)? = fields["schema"], schema > DocumentDetails.currentSchema {
+            throw DecodingError.dataCorrupted(.init(codingPath: [DocumentDetails.CodingKeys.schema], debugDescription: "Newer details schema"))
+        }
+    }
+
+    static func encode(_ fields: Fields) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(fields)
+    }
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    private func readFields(at url: URL) throws -> Fields {
+        try JSONDecoder().decode(Fields.self, from: try Coordinated.read(url))
+    }
+
+    /// Conflict versions are merged field by field (newest wins); see `ConflictVersions.mergeAndResolve`.
+    private func resolveConflicts(at url: URL) throws -> Bool {
+        try conflicts.mergeAndResolve(url, merge: Self.merge)
+    }
+}
+
+/// iCloud's unresolved versions of a file, behind a seam so tests can stand in for `NSFileVersion`.
+struct ConflictVersions: Sendable {
+    struct Version: Sendable {
+        let url: URL
+        let modified: Date?
+        let isLocal: Bool
+    }
+
+    var unresolved: @Sendable (URL) -> [Version]
+    var currentModified: @Sendable (URL) -> Date?
+    /// Marks the version at the second URL resolved for the file at the first.
+    var resolve: @Sendable (URL, URL) -> Void
+
+    static let iCloud = ConflictVersions(
+        unresolved: { url in
+            (NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []).map {
+                Version(url: $0.url, modified: $0.modificationDate, isLocal: $0.hasLocalContents)
+            }
+        },
+        currentModified: { NSFileVersion.currentVersionOfItem(at: $0)?.modificationDate },
+        resolve: { url, versionURL in
+            NSFileVersion.unresolvedConflictVersionsOfItem(at: url)?.first { $0.url == versionURL }?.isResolved = true
+        }
+    )
+}
+
+extension ConflictVersions {
+    /// Conflict versions on this device that read as JSON are merged (by `merge`, with the current version) and
+    /// resolved; any other stays unresolved and the current version is read as it is, so a conflict never makes the
+    /// file unreadable. While one not on this device yet is newer than the current version, nothing is written (a
+    /// write would make the current version win over it) and iCloud is asked for it. Returns whether writing is safe.
+    func mergeAndResolve(
+        _ url: URL, merge: ([(fields: DetailsStore.Fields, modified: Date)]) -> DetailsStore.Fields
+    ) throws -> Bool {
+        let versions = unresolved(url)
+        guard !versions.isEmpty else { return true }
+        let currentModified = currentModified(url) ?? .distantPast
+        let notHere = versions.filter { !$0.isLocal }
+        if !notHere.isEmpty {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        }
+        if notHere.contains(where: { ($0.modified ?? .distantPast) > currentModified }) { return false }
+        let readable = versions.compactMap { version -> (version: Version, fields: DetailsStore.Fields)? in
+            guard version.isLocal, let data = try? Data(contentsOf: version.url),
+                  let fields = try? JSONDecoder().decode(DetailsStore.Fields.self, from: data)
+            else { return nil }
+            return (version, fields)
+        }
+        guard !readable.isEmpty else { return true }
+        let currentFields = try JSONDecoder().decode(DetailsStore.Fields.self, from: try Coordinated.read(url))
+        let current = (fields: currentFields, modified: currentModified)
+        let merged = [current] + readable.map { (fields: $0.fields, modified: $0.version.modified ?? .distantPast) }
+        try Coordinated.replace(url, with: try DetailsStore.encode(merge(merged)))
+        for (version, _) in readable {
+            resolve(url, version.url)
+        }
+        return true
+    }
+}

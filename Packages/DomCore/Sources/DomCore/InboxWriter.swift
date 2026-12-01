@@ -1,0 +1,117 @@
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+public enum InboxWriterError: Error, Equatable {
+    case notPDFOrImage
+    case tooLarge
+}
+
+/// New files into Inbox: scans and shared PDFs or photos. Coordinated and never replacing: a taken name gets " (2)".
+public enum InboxWriter {
+    public static let maxFileSize = 100_000_000
+
+    public enum Kind: Equatable, Sendable {
+        case pdf, image
+    }
+
+    /// Checked at the door for anything shared: PDFs and photos only, at most 100 MB.
+    public static func kind(of file: URL) throws -> Kind {
+        let values = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize else { throw InboxWriterError.notPDFOrImage }
+        guard size <= maxFileSize else { throw InboxWriterError.tooLarge }
+        guard let type = UTType(filenameExtension: file.pathExtension) else { throw InboxWriterError.notPDFOrImage }
+        if type.conforms(to: .pdf), hasPDFHeader(file) { return .pdf }
+        if type.conforms(to: .image), isReadableImage(file) { return .image }
+        throw InboxWriterError.notPDFOrImage
+    }
+
+    /// Dropped files as they are; a dropped folder becomes the files inside it and its subfolders. Hidden files and packages are skipped.
+    public static func files(in dropped: [URL]) -> [URL] {
+        dropped.flatMap { url -> [URL] in
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return [url] }
+            guard let walker = FileManager.default.enumerator(
+                at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            ) else { return [] }
+            return walker.compactMap { $0 as? URL }
+                .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        }
+    }
+
+    /// Copies `file` into Inbox under `name`. Returns where it landed.
+    @discardableResult
+    public static func copy(_ file: URL, named name: String, into folder: DomFolder) throws -> URL {
+        let target = FileMover.uniqueURL(for: folder.inbox.appending(path: safeName(name), directoryHint: .notDirectory), movingFrom: file)
+        try Coordinated.copy(file, to: target)
+        return target
+    }
+
+    /// `make` writes the file at a temporary URL; it is then moved into Inbox under `name`. Returns where it landed.
+    @discardableResult
+    public static func write(named name: String, into folder: DomFolder, _ make: (URL) throws -> Void) throws -> URL {
+        let temp = FileManager.default.temporaryDirectory.appending(path: "Dom-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let name = safeName(name)
+        let file = temp.appending(path: name, directoryHint: .notDirectory)
+        try make(file)
+        return try FileMover.move(file, to: folder.inbox.appending(path: name, directoryHint: .notDirectory))
+    }
+
+    /// "Scan 2026-10-31 at 21.14.08.pdf"
+    public static func scanName(at date: Date) -> String {
+        "Scan \(timestamp(date)).pdf"
+    }
+
+    /// "Photos 2026-10-31 at 21.14.08.pdf": several photos shared together, one letter.
+    public static func photosName(at date: Date) -> String {
+        "Photos \(timestamp(date)).pdf"
+    }
+
+    /// A shared file's own name, made safe: no folders, never hidden, no control or direction characters, short enough for " (2)".
+    static func safeName(_ name: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars {
+            switch scalar {
+            case "/", ":": scalars.append("-")
+            case _ where [.control, .format].contains(scalar.properties.generalCategory): continue
+            default: scalars.append(scalar)
+            }
+        }
+        let visible = String(scalars).drop { $0 == "." || $0.isWhitespace }
+        return visible.isEmpty ? "Shared file" : shortened(String(visible))
+    }
+
+    private static let maxNameBytes = 200
+
+    private static func shortened(_ name: String) -> String {
+        guard name.utf8.count > maxNameBytes else { return name }
+        let ext = (name as NSString).pathExtension
+        let tail = ext.isEmpty || ext.utf8.count > 16 ? "" : ".\(ext)"
+        var base = name.dropLast(tail.count)
+        while base.utf8.count + tail.utf8.count > maxNameBytes {
+            base = base.dropLast()
+        }
+        return base + tail
+    }
+
+    private static func timestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        return formatter.string(from: date)
+    }
+
+    private static func hasPDFHeader(_ file: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 5)) == Data("%PDF-".utf8)
+    }
+
+    /// Reads only the header, not the pixels.
+    private static func isReadableImage(_ file: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return false }
+        return CGImageSourceGetType(source) != nil
+    }
+}

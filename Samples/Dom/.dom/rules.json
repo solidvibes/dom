@@ -1,0 +1,17 @@
+{
+  "rules" : [
+    {
+      "folder" : "Apartment\/Energy",
+      "id" : "sample-rule-tallow-creek",
+      "kind" : "from",
+      "name" : "Tallow Creek Electric"
+    },
+    {
+      "folder" : "Bank & Tax\/Tax",
+      "id" : "sample-rule-linden-county",
+      "kind" : "from",
+      "name" : "Linden County Tax Office"
+    }
+  ],
+  "schema" : 1
+}

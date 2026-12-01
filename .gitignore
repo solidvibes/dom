@@ -1,0 +1,20 @@
+Dom.xcodeproj/
+build/
+.build/
+Config/Local.xcconfig
+*.xcuserstate
+DerivedData/
+.swiftpm/
+site/node_modules/
+site/dist/
+site/.wrangler/
+site/.astro/
+site/scripts/private-names.txt
+
+# fastlane
+fastlane/.env
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+vendor/bundle/
+.bundle/

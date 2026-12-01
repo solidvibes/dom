@@ -1,0 +1,138 @@
+import DomCore
+import SwiftUI
+
+/// Where the letter goes, its paper copy, the name it will have, and on the iPhone "File in <Folder>"
+/// (on the Mac it is in the toolbar and the Letter menu).
+struct FilingSection: View {
+    @Environment(AppModel.self) private var model
+    let item: LibraryItem
+    let details: DocumentDetails
+    let edit: DetailsEdit?
+    @Binding var chosenFolder: FolderPath?
+    /// The chosen folder as spelled on disk, starting at the suggestion; `isNew` when filing makes it.
+    let folder: (path: FolderPath, isNew: Bool)?
+    let isFiling: Bool
+    let file: () -> Void
+    /// Into the folder Dom Sorter suggested when it read this filed letter again.
+    let move: () -> Void
+    @State private var isPicking = false
+
+    private var isInInbox: Bool { item.folder == DomFolder.inboxName }
+
+    var body: some View {
+        Section {
+            if isInInbox {
+                Button {
+                    isPicking = true
+                } label: {
+                    HStack {
+                        Text("Folder")
+                        Spacer(minLength: 12)
+                        if let folder {
+                            Label(
+                                folder.isNew ? "New · \(folder.path.display)" : folder.path.display,
+                                systemImage: folder.isNew ? "folder.badge.plus" : "folder"
+                            )
+                            .multilineTextAlignment(.trailing)
+                        } else {
+                            Text("Choose")
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(folder.map { "Folder: \($0.path.components.joined(separator: ", "))\($0.isNew ? ". New \(model.newKind(of: $0.path).noun)" : "")" } ?? "Folder: choose")
+                .accessibilityHint("Opens the list of folders.")
+                .sheet(isPresented: $isPicking) {
+                    FolderPicker(
+                        suggestion: model.suggestion(for: item),
+                        selection: Binding(get: { folder?.path }, set: { chosenFolder = $0 })
+                    )
+                }
+                if let rule = model.suggestingRule(for: item) {
+                    Text("Suggested by your rule: \(rule.title)")
+                        .font(.subheadline)
+                        .foregroundStyle(DomTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let folder, folder.isNew, let joins = Self.joinLine(folder.path, model: model) {
+                    Text(joins)
+                        .font(.subheadline)
+                        .foregroundStyle(DomTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                LabeledContent("Folder") { Text(FolderPath.display(of: item.folder)).foregroundStyle(DomTheme.muted) }
+                if let suggestion = model.moveSuggestion(for: item) {
+                    Button(action: move) {
+                        Label(
+                            Self.moveTitle(suggestion, model: model),
+                            systemImage: suggestion.isNew ? "folder.badge.plus" : "folder"
+                        )
+                        .foregroundStyle(DomTheme.ink)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isFiling)
+                    .accessibilityLabel("Move to \(suggestion.path.components.joined(separator: ", "))\(suggestion.isNew ? ". New \(model.newKind(of: suggestion.path).noun)" : "")")
+                    .accessibilityHint("Dom read the letter again and suggests this folder.")
+                }
+            }
+            PaperCopyPicker(details: details)
+            LabeledContent("File name") {
+                Text(fileName)
+                    .font(.footnote)
+                    .foregroundStyle(DomTheme.muted)
+                    .multilineTextAlignment(.trailing)
+                    .textSelection(.enabled)
+            }
+        } header: {
+            SectionHeader(title: "Filing")
+        }
+        .domRows()
+        #if os(iOS)
+        if isInInbox, edit == nil {
+            Section {
+                Button(Self.fileTitle(folder, model: model), action: file)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(folder == nil || isFiling)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+        #endif
+    }
+
+    /// "File in Insurance", or "File in new topic “Parking”", "File in new employer “Acme GmbH”",
+    /// "File in new folder “Misc”" when filing makes a folder that isn't on the list.
+    static func fileTitle(_ folder: (path: FolderPath, isNew: Bool)?, model: AppModel) -> String {
+        guard let folder else { return "Choose a folder to file" }
+        guard folder.isNew else { return "File in \(folder.path.name)" }
+        return "File in new \(model.newKind(of: folder.path).noun) “\(folder.path.name)”"
+    }
+
+    /// "Move to new topic Car › Parking"
+    static func moveTitle(_ suggestion: (path: FolderPath, isNew: Bool), model: AppModel) -> String {
+        suggestion.isNew ? "Move to new \(model.newKind(of: suggestion.path).noun) \(suggestion.path.display)" : "Move to \(suggestion.path.display)"
+    }
+
+    /// Under a new folder: what filing into it does to the lists. `nil` for a plain new folder.
+    static func joinLine(_ path: FolderPath, model: AppModel) -> String? {
+        switch model.newKind(of: path) {
+        case .topic where path.depth == 3: "“\(path.name)” joins the topics for every employer, so Dom can use it next time."
+        case .topic: "“\(path.name)” joins the topics for \(path.top), so Dom can use it next time."
+        case .employer: "“\(path.name)” is a new employer in \(path.top)."
+        case .folder: nil
+        }
+    }
+
+    /// While editing a name part (date, sender, type, subject): the name it will get; otherwise the name it has.
+    private var fileName: String {
+        guard let edit else { return item.fileName }
+        let preview = DetailsEditor.previewName(edit, addedAt: details.addedAt)
+        return preview == DetailsEditor.previewName(DetailsEdit(details), addedAt: details.addedAt) ? item.fileName : preview
+    }
+}

@@ -1,0 +1,321 @@
+import XCTest
+
+/// Apple's accessibility audit (contrast, labels, hit areas, Dynamic Type, clipping) on each main screen,
+/// over a copy of the made-up letters in `Fixture/Dom` and the made-up calendar (`-DomCalendarFixture`).
+final class AccessibilityAuditTests: XCTestCase {
+    private var folder: URL!
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/Dom", directoryHint: .isDirectory)
+        folder = FileManager.default.temporaryDirectory.appending(path: "DomFixture-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-DomFolderPath", folder.path(percentEncoded: false), "-DomCalendarFixture", "YES",
+            "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["File all as suggested"].waitForExistence(timeout: 10))
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testInbox() throws {
+        try audit()
+    }
+
+    func testDocumentTop() throws {
+        card("Lichtwerke").tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    func testDocumentNeedsALook() throws {
+        card("Scan 2026-10-30").tap()
+        XCTAssertTrue(element("Check the details and fix them with Edit.").waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    func testDocumentEditing() throws {
+        card("Lichtwerke").tap()
+        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.textFields["Subject"].waitForExistence(timeout: 5))
+        try audit(letterPageIsAnImage: true)
+    }
+
+    func testDocument() throws {
+        card("Lichtwerke").tap()
+        let fileButton = app.buttons["File in Apartment"]
+        var tries = 0
+        while !fileButton.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        XCTAssertTrue(fileButton.isHittable)
+        try audit()
+    }
+
+    func testUpcoming() throws {
+        tab("Upcoming").tap()
+        XCTAssertTrue(app.navigationBars["Upcoming"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["List"].tap()
+        XCTAssertTrue(element("Dentist").waitForExistence(timeout: 5))
+        try audit()
+        app.segmentedControls.buttons["Day"].tap()
+        XCTAssertTrue(element("Overdue, 1").waitForExistence(timeout: 5))
+        try audit()
+        app.segmentedControls.buttons["Week"].tap()
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Dentist").waitForExistence(timeout: 5))
+        try audit()
+        app.segmentedControls.buttons["Month"].tap()
+        XCTAssertTrue(app.buttons["Next month"].waitForExistence(timeout: 5))
+        try audit()
+        app.segmentedControls.buttons["List"].tap()
+        app.buttons["Show in Upcoming"].tap()
+        XCTAssertTrue(app.navigationBars["Show in Upcoming"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// The event sheet: an editable event, the editor, and a read-only one (Open day, in two days, in the view-only Family
+    /// calendar).
+    func testEventSheets() throws {
+        tab("Upcoming").tap()
+        app.segmentedControls.buttons["Day"].tap()
+        let dentist = element("Dentist")
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5))
+        dentist.tap()
+        XCTAssertTrue(app.buttons["delete-event"].waitForExistence(timeout: 5))
+        expandSheet()
+        try audit()
+        app.navigationBars["Event"].buttons["Edit"].tap()
+        XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 5))
+        try audit()
+        app.navigationBars["Edit Event"].buttons["Cancel"].tap()
+        app.navigationBars["Event"].buttons["Done"].tap()
+        for _ in 0..<2 { app.buttons["Next day"].tap() }
+        let openDay = element("Open day")
+        XCTAssertTrue(openDay.waitForExistence(timeout: 5))
+        openDay.tap()
+        XCTAssertTrue(element("This calendar can't be changed.").waitForExistence(timeout: 5))
+        expandSheet()
+        try audit()
+        app.navigationBars["Event"].buttons["Done"].tap()
+        app.segmentedControls.buttons["List"].tap()
+    }
+
+    /// At the largest text size the switch is a "View" menu, the day numbers stop growing at xxxLarge and show in the
+    /// Large Content Viewer.
+    func testMonthAtTheLargestTextSize() throws {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        tab("Upcoming").tap()
+        let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "View:")).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+        app.buttons["Month"].tap()
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 5))
+        try audit()
+        menu.tap()
+        app.buttons["List"].tap()
+    }
+
+    /// Settings, a rule being changed, and a folder's topics.
+    func testSettings() throws {
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        try audit()
+        app.buttons["From Finanzamt, Bank & Tax"].tap()
+        XCTAssertTrue(app.navigationBars["Edit Rule"].waitForExistence(timeout: 5))
+        try audit()
+        app.buttons["Cancel"].tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 5))
+        car.tap()
+        XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    func testFoldersAndFolder() throws {
+        tab("Folders").tap()
+        let apartment = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apartment")).firstMatch
+        XCTAssertTrue(apartment.waitForExistence(timeout: 5))
+        try audit()
+        apartment.tap()
+        XCTAssertTrue(app.navigationBars["Apartment"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// Car's home: To check, the VW Golf tiles and Coming up, at the top and scrolled down.
+    func testFolderHome() throws {
+        tab("Folders").tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 5))
+        car.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "fact-tile").firstMatch.waitForExistence(timeout: 10))
+        try audit()
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "coming-up").firstMatch.waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// The newer Kestrel policy with its Replace question, then its Facts further down.
+    func testDocumentWithTheReplaceQuestion() throws {
+        try openCarLetter("Per year €624.00")
+        XCTAssertTrue(element("Replaces your 2025 Kestrel car insurance?").waitForExistence(timeout: 10))
+        try audit()
+        app.swipeUp()
+        app.swipeUp()
+        try audit()
+    }
+
+    func testDocumentEditingFacts() throws {
+        try openCarLetter("Check due, TÜV")
+        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.textFields["Subject"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.textFields["What"].waitForExistence(timeout: 5))
+        try audit(letterPageIsAnImage: true)
+    }
+
+    private func openCarLetter(_ tileLabel: String) throws {
+        tab("Folders").tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 5))
+        car.tap()
+        let tile = app.descendants(matching: .any).matching(identifier: "fact-tile")
+            .matching(NSPredicate(format: "label CONTAINS %@", tileLabel)).firstMatch
+        var tries = 0
+        while !(tile.exists && tile.isHittable) && tries < 8 {
+            app.swipeUp()
+            tries += 1
+        }
+        tile.tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 10))
+    }
+
+    func testFolderWithSubfolders() throws {
+        tab("Folders").tap()
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Work")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        XCTAssertTrue(app.navigationBars["Work"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Norvik GmbH")).firstMatch.exists)
+        try audit()
+    }
+
+    func testLabelScreen() throws {
+        tab("Folders").tap()
+        let salary = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Salary")).firstMatch
+        XCTAssertTrue(salary.waitForExistence(timeout: 5))
+        salary.tap()
+        XCTAssertTrue(app.navigationBars["Salary"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    func testAllSorted() throws {
+        app.terminate()
+        let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
+        for file in try FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil) {
+            try FileManager.default.removeItem(at: file)
+        }
+        app.launch()
+        XCTAssertTrue(app.staticTexts["All sorted."].waitForExistence(timeout: 10))
+        try audit()
+    }
+
+    func testSearch() throws {
+        tab("Search").tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        try audit()
+        field.tap()
+        field.typeText("Lichtwerke")
+        XCTAssertTrue(element("In the file name: 2026-10-28 · Lichtwerke").waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// At half height the dimmed screen behind the sheet shows words VoiceOver rightly can't reach, which the audit flags
+    /// as "potentially inaccessible" with no element to name.
+    private func expandSheet() {
+        let grabber = app.buttons["Sheet Grabber"]
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        let expanded = expectation(for: NSPredicate(format: "value == %@", "Expanded"), evaluatedWith: grabber)
+        wait(for: [expanded], timeout: 5)
+    }
+
+    /// Dom's own bar, not the hidden system one.
+    private func tab(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any)["Tabs"].buttons[name]
+    }
+
+    private func card(_ sender: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", sender)).firstMatch
+    }
+
+    private var todayCell: XCUIElement {
+        app.buttons.matching(identifier: "day-cell").matching(NSPredicate(format: "label BEGINSWITH %@", "Today,")).firstMatch
+    }
+
+    private func element(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private static let tabNames: Set<String> = ["Inbox", "Upcoming", "Folders", "Search"]
+
+    /// Dynamic Type and clipping are checked by eye at the largest text size instead: in the simulator these two audits
+    /// flag plain system fonts that do grow (and leave the screen mid-relayout for the contrast check).
+    /// `letterPageIsAnImage`: the edit screen shows a whole page, and the audit finds its printed words "potentially
+    /// inaccessible" with no element to name. The page is one labelled element ("Letter, 2 pages"), as on every other screen.
+    private func audit(letterPageIsAnImage: Bool = false) throws {
+        try app.performAccessibilityAudit(for: .all.subtracting([.dynamicType, .textClipped])) {
+            if letterPageIsAnImage, $0.auditType == .elementDetection, $0.element == nil { return true }
+            return self.isExpected($0)
+        }
+    }
+
+    private func isExpected(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        let suggestions = app.otherElements["SystemInputAssistantView"]
+        if let element = issue.element, suggestions.exists, suggestions.frame.contains(element.frame) {
+            // The keyboard's empty suggestion cells.
+            return true
+        }
+        guard let element = issue.element, issue.auditType == .contrast else { return false }
+        let top = app.navigationBars.firstMatch
+        let tabs = app.descendants(matching: .any)["Tabs"]
+        switch element.elementType {
+        case .button where ["Edit", "Done", "Cancel", "Save", "Add", "Open PDF"].contains(element.label) && app.navigationBars.buttons[element.label].exists:
+            // Measured against the bar's glass edge: it fails even as black on white. Any bar: with a sheet over
+            // Settings, the first bar is the one behind it.
+            return true
+        case .searchField:
+            // The system search field's grey placeholder.
+            return true
+        case .staticText where element.frame.maxY <= top.frame.maxY && !top.staticTexts[element.label].exists:
+            // Content scrolled under the top bar, faded on purpose by the system's scroll edge effect.
+            return true
+        case .staticText where top.staticTexts[element.label].exists:
+            // The system's inline title on the bar's glass, measured against a white letter page scrolled under it.
+            return true
+        case .staticText where tabs.exists && element.frame.minY < tabs.frame.maxY && element.frame.maxY > tabs.frame.minY:
+            // A row scrolled under the glass tab bar.
+            return true
+        case .staticText where element.label.hasPrefix("Nothing in ") && element.label.hasSuffix(" yet"):
+            // Apple's ContentUnavailableView styles its own title.
+            return true
+        case .staticText:
+            // The tab bar's labels sit on glass.
+            return Self.tabNames.contains(element.label) && element.frame.minY > app.frame.height - 100
+        default:
+            return false
+        }
+    }
+}

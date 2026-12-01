@@ -1,0 +1,27 @@
+{
+  "addedAt" : "2026-03-14T10:05:00Z",
+  "documentDate" : "2026-03-14",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-03-14 · Kestrel · Car insurance · Policy.pdf",
+  "fileSize" : 710,
+  "folder" : "Car/Kestrel",
+  "id" : "1dfeeff65a082e2881f609188569637543f5fa5d93214c89889ce1278d3731ba",
+  "labels" : [
+    "Casco"
+  ],
+  "originalFileName" : "Scan 2026-03-14 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-03-14T10:05:00Z",
+  "schema" : 1,
+  "sender" : "Kestrel",
+  "senderFull" : "Kestrel Versicherungs-AG",
+  "state" : "filed",
+  "subject" : "Policy",
+  "suggestedFolder" : "Car/Kestrel",
+  "type" : "Car insurance"
+}

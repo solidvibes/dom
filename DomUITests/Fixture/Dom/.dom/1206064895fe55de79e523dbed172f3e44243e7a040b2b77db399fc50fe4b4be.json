@@ -1,0 +1,32 @@
+{
+  "addedAt" : "2019-05-02T10:05:00Z",
+  "documentDate" : "2019-05-02",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "firstRegistration" : "2019-05-02",
+      "makeAndModel" : "VW Golf",
+      "plate" : "K-AB 1234"
+    },
+    "kind" : "vehicle",
+    "thing" : "VW Golf · K-AB 1234"
+  },
+  "fileName" : "2019-05-02 · KBA · Registration · VW Golf.pdf",
+  "fileSize" : 714,
+  "folder" : "Car/Purchase & Leasing",
+  "id" : "1206064895fe55de79e523dbed172f3e44243e7a040b2b77db399fc50fe4b4be",
+  "originalFileName" : "Scan 2019-05-02 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2019-05-02T10:05:00Z",
+  "schema" : 1,
+  "sender" : "KBA",
+  "state" : "filed",
+  "subject" : "VW Golf",
+  "suggestedFolder" : "Car/Purchase & Leasing",
+  "type" : "Registration"
+}

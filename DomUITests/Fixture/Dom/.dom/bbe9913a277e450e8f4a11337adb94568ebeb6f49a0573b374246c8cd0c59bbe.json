@@ -1,0 +1,24 @@
+{
+  "addedAt" : "2026-10-20T08:30:02Z",
+  "documentDate" : "2026-10-20",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-10-20 · Finanzamt · Notice · Tax 2025.pdf",
+  "fileSize" : 10609,
+  "folder" : "Inbox",
+  "id" : "bbe9913a277e450e8f4a11337adb94568ebeb6f49a0573b374246c8cd0c59bbe",
+  "originalFileName" : "Scan 2026-10-20 at 09.30.02.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-10-20T08:31:10Z",
+  "schema" : 1,
+  "sender" : "Finanzamt",
+  "state" : "ready",
+  "subject" : "Tax 2025",
+  "suggestedByRule" : "made-up-rule-finanzamt",
+  "suggestedFolder" : "Bank & Tax",
+  "type" : "Notice"
+}

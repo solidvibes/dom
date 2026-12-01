@@ -1,0 +1,21 @@
+---
+import Base from '@/layouts/Base.astro';
+import { store, site } from '@/data/store';
+---
+<Base title="Support · Dom" description="Answers to common questions about Dom, and how to reach us.">
+  <div class="wrap">
+    <article class="doc">
+      <h1>Support</h1>
+      <p class="muted">Something not working? These answers cover most of it.</p>
+      <h2>A document stays in Being read.</h2>
+      <p>Dom on your Mac does the full reading. Open your Mac, check that Dom is running (its icon is in the menu bar) and that Ollama is running or its own reading model has finished downloading.</p>
+      <h2>To-dos don't show in Reminders.</h2>
+      <p>Allow Dom to use Reminders in Settings › Privacy &amp; Security › Reminders.</p>
+      <h2>Where are my files?</h2>
+      <p>In iCloud Drive › Documents › Dom, as plain files. Files and Finder open them without Dom.</p>
+      <h2>How do I remove everything?</h2>
+      <p>Delete Dom from your iPhone and your Mac, then the Dom folder in iCloud Drive if you want your documents gone too. Dom's to-dos stay in the Dom list in Reminders until you delete the list.</p>
+      <p class="center">Still stuck? Write to <a href={`mailto:${site.email}`}>{site.email}</a>{store.repoPublic && <> or open an issue on <a href={`${site.github}/issues`}>GitHub</a> (don't attach documents: issues are public)</>}.</p>
+    </article>
+  </div>
+</Base>

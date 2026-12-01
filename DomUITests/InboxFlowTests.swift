@@ -1,0 +1,395 @@
+import XCTest
+
+/// Runs the test app on a copy of `Fixture/Dom` (made-up letters): three ready (one suggesting `Work/Norvik GmbH/Payroll`,
+/// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed), one that needs a look,
+/// one being read, one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
+final class InboxFlowTests: XCTestCase {
+    private var folder: URL!
+    private var app: XCUIApplication!
+
+    private static let bill = "2026-10-28 · Lichtwerke · Electricity bill · October.pdf"
+    private static let tax = "2026-10-20 · Finanzamt · Notice · Tax 2025.pdf"
+    private static let payslip = "2026-10-30 · Norvik GmbH · Payslip · October.pdf"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/Dom", directoryHint: .isDirectory)
+        folder = FileManager.default.temporaryDirectory.appending(path: "DomFixture-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        app = XCUIApplication()
+        app.launchArguments = ["-DomFolderPath", folder.path(percentEncoded: false), "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
+        app.launch()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testInboxShowsEachKindOfLetter() {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Needs a look, 1").exists)
+        XCTAssertTrue(element("Suggested folder: Work, Norvik GmbH, Payroll.").exists)
+        XCTAssertFalse(element("Payroll. New topic").exists, "Payroll is on the list, so it isn't new")
+        XCTAssertTrue(element("Payment: to pay.").exists)
+        XCTAssertTrue(element("Suggested folder: Apartment").exists)
+        XCTAssertTrue(element("Pay Lichtwerke €84.20 by 15").exists)
+        XCTAssertTrue(element("Nothing to do").exists)
+        XCTAssertTrue(element("3 letters are ready to file, 1 needs a look.").exists)
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(element("Being read, 1").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Dom couldn't read this one").exists)
+        XCTAssertTrue(element("Waiting for the Mac").exists)
+        screenshot("Inbox")
+    }
+
+    func testCardsShowTheFirstPageOrAPlaceholder() {
+        let bill = card("Lichtwerke")
+        XCTAssertTrue(bill.waitForExistence(timeout: 10))
+        let picture = app.descendants(matching: .any).matching(identifier: "letter-card-picture")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Lichtwerke")).firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 5), "Dom Sorter wrote a thumbnail for this letter")
+        let scan = app.descendants(matching: .any).matching(identifier: "letter-card-placeholder")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Dom couldn't read this one")).firstMatch
+        XCTAssertTrue(scan.exists, "The needs-a-look scan has no thumbnail, so it shows the drawn page")
+    }
+
+    func testAllSortedWhenInboxIsEmpty() throws {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        app.terminate()
+        let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
+        for file in try FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil) {
+            try FileManager.default.removeItem(at: file)
+        }
+        app.launch()
+        XCTAssertTrue(app.staticTexts["All sorted."].waitForExistence(timeout: 10))
+        XCTAssertFalse(element("Ready to file").exists)
+        screenshot("All sorted")
+    }
+
+    func testNewLetterGetsItsRuleSuggestionBeforeTheMacReadsIt() throws {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        app.terminate()
+        let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: inbox.appending(path: Self.tax), to: inbox.appending(path: "Scan 2026-11-02 at 08.15.00.pdf"))
+        app.launch()
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(element("Being read, 2").waitForExistence(timeout: 10))
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Scan 2026-11-02")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let suggestion = NSPredicate(format: "label CONTAINS %@", "Suggested folder: Bank & Tax. From your rule.")
+        expectation(for: suggestion, evaluatedWith: card)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(exists("Inbox", "Scan 2026-11-02 at 08.15.00.pdf"), "The iPhone only suggests; the letter stays as it is")
+        screenshot("Rule suggestion before reading")
+    }
+
+    func testEditThenFileOneLetter() throws {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        scrollTo(app.buttons["File in Apartment"])
+        XCTAssertTrue(app.buttons["File in Apartment"].isHittable)
+        screenshot("Document")
+
+        app.buttons["Edit"].tap()
+        let subject = app.textFields["Subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 5))
+        subject.tap()
+        subject.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "November")
+        let renamed = "2026-10-28 · Lichtwerke · Electricity bill · November.pdf"
+        XCTAssertTrue(element(renamed).waitForExistence(timeout: 5))
+        screenshot("Editing")
+        app.buttons["Done"].tap()
+
+        let fileButton = app.buttons["File in Apartment"]
+        scrollTo(fileButton)
+        XCTAssertTrue(fileButton.isHittable)
+        fileButton.tap()
+        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(exists("Apartment", renamed))
+        XCTAssertFalse(exists("Inbox", Self.bill))
+        screenshot("Filed one")
+    }
+
+    func testFileAllAsSuggestedThenUndo() {
+        let fileAll = app.buttons["File all as suggested"]
+        XCTAssertTrue(fileAll.waitForExistence(timeout: 10))
+        fileAll.tap()
+        XCTAssertTrue(element("Filed 3 letters").waitForExistence(timeout: 5))
+        XCTAssertTrue(exists("Apartment", Self.bill))
+        XCTAssertTrue(exists("Bank & Tax", Self.tax))
+        XCTAssertTrue(exists("Work/Norvik GmbH/Payroll", Self.payslip), "A topic on the list gets its folder")
+        screenshot("Filed all")
+
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(exists("Inbox", Self.bill))
+        XCTAssertTrue(exists("Inbox", Self.tax))
+        XCTAssertTrue(exists("Inbox", Self.payslip))
+        XCTAssertTrue(exists("Inbox", "Scan 2026-10-30 at 09.12.44.pdf"))
+    }
+
+    func testFileIntoAListedTopicMakesItsFolder() {
+        XCTAssertTrue(card("Norvik GmbH").waitForExistence(timeout: 10))
+        card("Norvik GmbH").tap()
+        let fileButton = app.buttons["File in Payroll"]
+        scrollTo(fileButton)
+        XCTAssertTrue(fileButton.isHittable)
+        XCTAssertFalse(element("joins the topics").exists, "A listed topic joins nothing")
+        screenshot("Document, listed topic")
+
+        app.buttons["Folder: Work, Norvik GmbH, Payroll"].tap()
+        XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Made when you file").exists)
+        screenshot("Folder picker")
+        app.buttons["Cancel"].tap()
+
+        scrollTo(fileButton)
+        fileButton.tap()
+        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(exists("Work/Norvik GmbH/Payroll", Self.payslip))
+
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Work")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        XCTAssertTrue(element("Norvik GmbH").waitForExistence(timeout: 5))
+        screenshot("Folder with subfolders")
+    }
+
+    func testNewTopicSaysItJoinsTheList() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        let folderRow = app.buttons["Folder: Apartment"]
+        scrollTo(folderRow)
+        folderRow.tap()
+        let newFolder = element("New folder…")
+        XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
+        scrollTo(newFolder)
+        XCTAssertTrue(newFolder.isHittable)
+        newFolder.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("A new folder in Apartment joins its topics.").exists)
+        name.tap()
+        name.typeText("Parking")
+        app.buttons["Choose"].tap()
+
+        let fileButton = app.buttons["File in new topic “Parking”"]
+        scrollTo(fileButton)
+        XCTAssertTrue(fileButton.isHittable)
+        XCTAssertTrue(element("“Parking” joins the topics for Apartment, so Dom can use it next time.").exists)
+        screenshot("Document, new topic")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Apartment/Parking").path(percentEncoded: false)))
+    }
+
+    func testSwitchingThePaymentMark() {
+        let bill = card("Lichtwerke")
+        XCTAssertTrue(bill.waitForExistence(timeout: 10))
+        XCTAssertTrue(bill.label.contains("Payment: to pay."))
+        bill.tap()
+        let menu = app.buttons["Payment: To pay"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        screenshot("Document, to pay")
+        menu.tap()
+        XCTAssertTrue(app.buttons["No payment"].waitForExistence(timeout: 5))
+        screenshot("Payment menu")
+        app.buttons["Paid"].tap()
+        XCTAssertTrue(app.buttons["Payment: Paid"].waitForExistence(timeout: 5))
+        screenshot("Document, paid")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 5))
+        XCTAssertTrue(card("Lichtwerke").label.contains("Payment: paid."))
+    }
+
+    func testNewSubfolder() {
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Work")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        let newSubfolder = app.buttons["New subfolder"]
+        XCTAssertTrue(newSubfolder.waitForExistence(timeout: 5))
+        newSubfolder.tap()
+        let name = app.alerts.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Travel")
+        app.alerts.buttons["Add"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Travel")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "Work/Travel").path(percentEncoded: false)))
+
+        newSubfolder.tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("norvik gmbh")
+        app.alerts.buttons["Add"].tap()
+        XCTAssertTrue(element("There's already a folder called").waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Norvik GmbH")).firstMatch.tap()
+        XCTAssertTrue(newSubfolder.waitForExistence(timeout: 5), "Level 2 can have subfolders")
+        screenshot("New subfolder")
+    }
+
+    func testRemoveALabel() throws {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        let remove = app.buttons["Remove Lichtwerke"]
+        scrollTo(remove)
+        XCTAssertTrue(remove.isHittable)
+        screenshot("Labels")
+        remove.tap()
+        XCTAssertTrue(app.buttons["Remove Lichtwerke"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove Electricity"].exists)
+        let details = folder.appending(path: ".dom/0207f0cdceb6f69fcdc6eda852dbfdc63dff309dbf09418fb0337cb0121f3f33.json")
+        let fields = try JSONSerialization.jsonObject(with: Data(contentsOf: details)) as? [String: Any]
+        XCTAssertEqual(fields?["labels"] as? [String], ["Electricity"])
+    }
+
+    func testLetterWithAPastDueDate() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        XCTAssertTrue(app.staticTexts["Lichtwerke"].waitForExistence(timeout: 5), "The sender heads the summary card")
+        XCTAssertTrue(element("Ready to file").exists)
+        XCTAssertTrue(element("15 Nov 2026").exists)
+        XCTAssertTrue(element("€84.20").exists)
+        XCTAssertTrue(app.switches.firstMatch.exists)
+        screenshot("Document, top")
+    }
+
+    func testLetterThatNeedsALook() {
+        let scan = card("Scan 2026-10-30")
+        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        scan.tap()
+        XCTAssertTrue(element("Check the details and fix them with Edit.").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Needs a look").exists)
+        XCTAssertTrue(element("Sender not found").exists)
+        screenshot("Document, needs a look")
+    }
+
+    func testFiledLetterWithAnUpcomingDueDate() {
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 5))
+        car.tap()
+        scrollTo(card("HKV"))
+        XCTAssertTrue(card("HKV").waitForExistence(timeout: 5))
+        XCTAssertTrue(card("HKV").label.contains("Paid"), "The folder card line ends with the payment mark")
+        card("HKV").tap()
+        XCTAssertTrue(element("Filed in Car").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("1 Jan 2030").exists)
+        XCTAssertTrue(element("Pay the car insurance").exists)
+        XCTAssertTrue(app.buttons["Payment: Paid"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "File in")).firstMatch.exists)
+        screenshot("Document, filed")
+    }
+
+    func testReadAgainWaitsForTheMac() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        app.buttons["More"].tap()
+        let readAgain = app.buttons["Read again"]
+        XCTAssertTrue(readAgain.waitForExistence(timeout: 5))
+        XCTAssertTrue(readAgain.isEnabled)
+        readAgain.tap()
+        XCTAssertTrue(element("Dom Test on your Mac hasn't been seen yet. Open it there to finish this.").waitForExistence(timeout: 5))
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Read again"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Read again"].isEnabled)
+        screenshot("Document, read again")
+    }
+
+    func testFiledLetterAlreadyWaitingToBeReadAgain() {
+        openNorvikPayslip()
+        XCTAssertTrue(element("Dom Test on your Mac hasn't been seen yet.").waitForExistence(timeout: 5))
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Read again"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Read again"].isEnabled)
+    }
+
+    /// Dom Sorter was seen a minute ago and reads one other letter first.
+    func testWaitingToBeReadAgainSaysHowManyLettersAreAhead() throws {
+        let other = String(repeating: "2e", count: 32)
+        let payslip = "1c5856cebf11e176591b3ed92e453814679d7c4a9ee6aa62055cab673a84a278"
+        let seen = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))
+        let heartbeat = #"{"hostName": "Made-up Mac", "heartbeat": "\#(seen)", "reading": "\#(other)", "queue": ["\#(other)", "\#(payslip)"]}"#
+        try Data(heartbeat.utf8).write(to: folder.appending(path: ".dom/sorter.json"))
+        app.terminate()
+        app.launch()
+
+        openNorvikPayslip()
+        XCTAssertTrue(
+            element("In line to be read again. Dom Test on your Mac checks about once a minute. 1 letter ahead.")
+                .waitForExistence(timeout: 5)
+        )
+        screenshot("Document, in line to be read again")
+    }
+
+    private func openNorvikPayslip() {
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Work")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        let subfolder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Norvik GmbH")).firstMatch
+        XCTAssertTrue(subfolder.waitForExistence(timeout: 5))
+        subfolder.tap()
+        XCTAssertTrue(card("Norvik GmbH").waitForExistence(timeout: 5))
+        card("Norvik GmbH").tap()
+    }
+
+    func testOpenPDFShowsACopyWithoutMarkup() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        let open = app.buttons["Open PDF"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        for _ in 1...2 {
+            open.tap()
+            let done = app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"]
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["Markup"].exists)
+            screenshot("Open PDF")
+            done.tap()
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+        }
+        XCTAssertTrue(exists("Inbox", Self.bill), "The original stays where it is")
+    }
+
+    func testEditingKeepsThePages() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.textFields["Subject"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["letter-pages"].exists)
+        screenshot("Editing, pages")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+    }
+
+    private func scrollTo(_ button: XCUIElement) {
+        var tries = 0
+        while !button.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+    }
+
+    /// A letter card in a list, by its first words (the sender).
+    private func card(_ sender: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", sender)).firstMatch
+    }
+
+    private func element(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func exists(_ folderName: String, _ fileName: String) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appending(path: folderName).appending(path: fileName).path(percentEncoded: false))
+    }
+
+    private func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

@@ -1,0 +1,145 @@
+import DomCore
+import SwiftUI
+
+/// What came in: ready to file, needs a look, being read. Tap a letter to check and file it.
+/// The gear opens Settings.
+struct InboxView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isShowingSettings = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.inboxPath) {
+            InboxContent()
+                .navigationTitle("Inbox")
+                .toolbar {
+                    if Flavor.current.isTest && !Flavor.storeLook {
+                        ToolbarItem(placement: .navigation) { TestBadge().fixedSize() }
+                            .sharedBackgroundVisibility(.hidden)
+                    }
+                    #if os(iOS)
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add from Files", systemImage: "folder.badge.plus") { model.isImporting = true }
+                    }
+                    #endif
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+                    }
+                }
+                .routeDestinations()
+        }
+        .sheet(isPresented: $isShowingSettings) { SettingsView() }
+    }
+}
+
+/// The Inbox list, in the iPhone's Inbox tab and in the Mac window's middle column.
+struct InboxContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        switch (model.load, model.library) {
+        case (.failed, _):
+            ContentUnavailableView {
+                Label("Can't open your folder", systemImage: "exclamationmark.icloud")
+            } description: {
+                Text("Check that iCloud Drive is on, then pull down to try again.")
+            } actions: {
+                Button("Choose Folder Again") { model.chooseAgain() }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+            .domScreen()
+            .refreshable { await model.refresh() }
+        case (.loaded, let library?):
+            let inbox = library.inbox
+            if inbox.isEmpty {
+                InboxEmptyView()
+            } else {
+                list(inbox)
+            }
+        default:
+            ProgressView("Opening your folder…")
+                .domScreen()
+        }
+    }
+
+    private func list(_ inbox: [LibraryItem]) -> some View {
+        let ready = inbox.filter { $0.status == .ready }
+        let needsLook = inbox.filter { $0.status == .needsLook }
+        let beingRead = inbox.filter { $0.status == .beingRead }
+        let sentence = InboxSentence.text(
+            ready: ready.count, needsLook: needsLook.count, beingRead: beingRead.count,
+            hour: Calendar.current.component(.hour, from: .now)
+        )
+        return RouteList {
+            if let sentence {
+                Text(sentence)
+                    .font(.title3)
+                    .foregroundStyle(DomTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            if !ready.isEmpty {
+                Section {
+                    ForEach(ready) { item in
+                        let suggestion = model.suggestion(for: item)
+                        RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader, suggestion: suggestion) }
+                            .accessibilityActions {
+                                if let suggestion, !suggestion.isNew {
+                                    Button("File in \(suggestion.path.name)") { Task { await model.file(item, in: suggestion.path) } }
+                                }
+                            }
+                    }
+                    FileAllButton()
+                } header: {
+                    SectionHeader(title: "Ready to file", count: ready.count)
+                }
+            }
+            if !needsLook.isEmpty {
+                Section {
+                    ForEach(needsLook) { item in
+                        RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader) }
+                    }
+                } header: {
+                    SectionHeader(title: "Needs a look", count: needsLook.count)
+                }
+            }
+            if !beingRead.isEmpty {
+                Section {
+                    ForEach(beingRead) { item in
+                        InboxRow(
+                            item: item, reader: model.reader, detailsUnreadable: model.detailsUnreadable(item),
+                            waitsForICloud: model.waitsForICloud(item.details?.id), ruleSuggestion: model.ruleSuggestion(for: item)
+                        )
+                            .cardRow()
+                    }
+                } header: {
+                    SectionHeader(title: "Being read", count: beingRead.count)
+                }
+            }
+        }
+        // Under Reduce Motion rows change in place: a List can't fade a row out without the rows below sliding up.
+        .animation(reduceMotion ? nil : .snappy, value: inbox.map(\.id))
+        .refreshable { await model.refresh() }
+    }
+}
+
+/// Files every ready letter whose suggested folder exists; a letter for a new folder is filed one by one.
+private struct FileAllButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("File all as suggested") {
+            Task { await model.fileAllAsSuggested() }
+        }
+        .buttonStyle(PrimaryButtonStyle(isBusy: model.isFilingAll))
+        .disabled(model.fileableAsSuggested.isEmpty || model.isFilingAll)
+        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 0))
+        .listRowSeparator(.hidden)
+        #if os(iOS)
+        .listRowBackground(Color.clear)
+        #endif
+    }
+}

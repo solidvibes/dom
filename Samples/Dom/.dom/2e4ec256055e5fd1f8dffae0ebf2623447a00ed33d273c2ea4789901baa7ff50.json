@@ -1,0 +1,38 @@
+{
+  "addedAt" : "2026-03-02T17:02:11Z",
+  "documentDate" : "2026-03-02",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "costPerMonth" : {
+        "currency" : "USD",
+        "minor" : 5500
+      },
+      "minimumTermUntil" : "2027-02-28",
+      "provider" : "Wrenfield Fiber",
+      "start" : "2026-03-01",
+      "what" : "Home internet"
+    },
+    "kind" : "contract",
+    "thing" : "Apt 3B"
+  },
+  "fileName" : "2026-03-02 · Wrenfield Fiber · Contract · Internet.pdf",
+  "fileSize" : 23460,
+  "folder" : "Apartment/Internet & Phone",
+  "id" : "2e4ec256055e5fd1f8dffae0ebf2623447a00ed33d273c2ea4789901baa7ff50",
+  "originalFileName" : "Scan 2026-03-02 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-03-02T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Wrenfield Fiber",
+  "senderFull" : "Wrenfield Fiber",
+  "state" : "filed",
+  "subject" : "Internet",
+  "suggestedFolder" : "Apartment/Internet & Phone",
+  "type" : "Contract"
+}

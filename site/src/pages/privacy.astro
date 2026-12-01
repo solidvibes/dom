@@ -1,0 +1,28 @@
+---
+import Base from '@/layouts/Base.astro';
+import { site } from '@/data/store';
+---
+<Base title="Privacy · Dom" description="Dom collects no data. What happens to your documents, your reminders and this website's visits.">
+  <div class="wrap">
+    <article class="doc">
+      <h1>Privacy</h1>
+      <h2>The short version</h2>
+      <p>Dom collects no data. Your documents, their details and your to-dos stay on your devices and in your own iCloud. Nothing goes to us or to a cloud AI.</p>
+      <h2>Your documents</h2>
+      <p>Dom saves them as files in iCloud Drive › Documents › Dom. The details Dom reads are stored next to them in a hidden <code>.dom</code> folder. Scans are never saved to Photos.</p>
+      <h2>How Dom reads them</h2>
+      <p>Your iPhone reads some documents itself, on the device. Dom on your Mac does the full read, on that Mac. Dom uses only models that run on your Mac; it refuses cloud models. If you don't use Ollama, Dom downloads its reading model once, after asking, and nothing of yours goes with that download. No document, text or detail is sent anywhere else.</p>
+      <h2>Reminders, Calendar, Contacts, camera</h2>
+      <p>Dom asks once. It uses them on your device through Apple's apps and keeps no copy. The camera is only for scanning.</p>
+      <h2>What we get</h2>
+      <p>Nothing. No account, no analytics, no ads, no tracking, no crash reporting of our own. If you turn on Share with App Developers in your iPhone's or Mac's settings, Apple sends us crash reports; they hold no documents.</p>
+      <h2>iCloud</h2>
+      <p>Apple stores your iCloud Drive. Apple's privacy policy applies to it.</p>
+      <h2>This website</h2>
+      <p>It is hosted by Cloudflare, which processes technical data (IP address, browser, time) to deliver the page and may log it briefly for security (Art. 6(1)(f) GDPR). No cookies, no analytics.</p>
+      <h2>Who is responsible</h2>
+      <p>Dom is made by {site.seller}. The full address is in the <a href={site.impressum}>Impressum</a>. Questions about your data: <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
+      <p class="muted">Last updated 1 December 2026.</p>
+    </article>
+  </div>
+</Base>

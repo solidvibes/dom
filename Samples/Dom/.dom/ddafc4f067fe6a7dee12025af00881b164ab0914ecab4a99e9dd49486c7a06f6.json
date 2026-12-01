@@ -1,0 +1,24 @@
+{
+  "addedAt" : "2026-01-02T17:02:11Z",
+  "documentDate" : "2026-01-02",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-01-02 · Tidewell Health · Insurance card · 2026.pdf",
+  "fileSize" : 23505,
+  "folder" : "Health/Insurance",
+  "id" : "ddafc4f067fe6a7dee12025af00881b164ab0914ecab4a99e9dd49486c7a06f6",
+  "originalFileName" : "Scan 2026-01-02 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-01-02T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Tidewell Health",
+  "senderFull" : "Tidewell Health Plan",
+  "state" : "filed",
+  "subject" : "2026",
+  "suggestedFolder" : "Health/Insurance",
+  "type" : "Insurance card"
+}

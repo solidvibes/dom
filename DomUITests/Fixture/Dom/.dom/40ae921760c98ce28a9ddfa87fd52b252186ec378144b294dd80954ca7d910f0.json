@@ -1,0 +1,42 @@
+{
+  "addedAt" : "2026-11-12T10:05:00Z",
+  "documentDate" : "2026-11-12",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "costPerYear" : {
+        "currency" : "EUR",
+        "minor" : 62400
+      },
+      "covers" : "car",
+      "end" : "2036-12-31",
+      "insurer" : "Kestrel",
+      "noticePeriod" : {
+        "count" : 1,
+        "unit" : "month"
+      },
+      "policyNumber" : "AL-4471102",
+      "start" : "2026-01-01"
+    },
+    "kind" : "insurance",
+    "thing" : "VW Golf · K-AB 1234"
+  },
+  "fileName" : "2026-11-12 · Kestrel · Insurance policy · Car.pdf",
+  "fileSize" : 718,
+  "folder" : "Car/Insurance",
+  "id" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+  "originalFileName" : "Scan 2026-11-12 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-11-12T10:05:00Z",
+  "schema" : 1,
+  "sender" : "Kestrel",
+  "state" : "filed",
+  "subject" : "Car",
+  "suggestedFolder" : "Car/Insurance",
+  "type" : "Insurance policy"
+}

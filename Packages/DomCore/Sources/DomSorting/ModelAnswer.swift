@@ -1,0 +1,269 @@
+import DomCore
+import Foundation
+
+/// A model answer that passed every check.
+public struct ReadResult: Equatable, Sendable {
+    public var sender: String
+    public var senderFull: String?
+    /// Who the letter is addressed to, as written.
+    public var addressee: String? = nil
+    public var type: String
+    public var subject: String?
+    public var documentDate: Day
+    public var amount: Amount?
+    public var dueDate: Day?
+    public var toDo: String?
+    /// A place from the list, or one new topic (or employer) inside a top folder; never a new-topic choice itself.
+    public var suggestedFolder: String?
+    public var labels: [String]
+    /// To pay, paid, or `nil` for no payment.
+    public var payment: PaymentMark?
+    /// What the letter keeps track of, so its facts are asked next; `nil` for none.
+    public var keepTrack: FactKind? = nil
+    /// The id of the rule that set `suggestedFolder`, or `nil` when the model's pick stands.
+    public var suggestedByRule: String? = nil
+}
+
+public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
+    /// Plain words, sent back to the model on the retry. Never logged.
+    public let problem: String
+
+    public var description: String { problem }
+}
+
+/// Checks the model's JSON where it enters: everything from a letter is untrusted.
+public enum ModelAnswer {
+    static let fieldNames = [
+        "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "toDo", "suggestedFolder",
+        "newSubfolder", "payment", "labels", "keepTrack",
+    ]
+    static let paymentValues = ["toPay", "paid", "none"]
+    static let keepTrackValues = FactKind.allCases.map(\.rawValue) + ["none"]
+    static let earliestDay = Day(year: 1950, month: 1, day: 1)!
+    static let maxAmount = 10_000_000.0
+
+    /// - Parameters:
+    ///   - places: the places the model was offered (`ReadingRequest.places`).
+    ///   - employerArea: the area whose folders are employers (`Work`).
+    ///   - folders: folder paths from disk, without Inbox.
+    ///   - labels: labels already in use; a label the model writes in another case takes their spelling.
+    ///   - fallbackDate: used when the document has no date (the file's creation date).
+    public static func validate(
+        _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
+        today: Day, fallbackDate: Day
+    ) throws -> ReadResult {
+        guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
+            throw ModelAnswerError(problem: "the answer is not a JSON object")
+        }
+        for name in fieldNames where fields[name] == nil {
+            throw ModelAnswerError(problem: "the field \(name) is missing")
+        }
+        let latestDay = today.adding(years: 5)
+
+        func text(_ name: String, cap: Int) throws -> String? {
+            switch fields[name] {
+            case .string(let value):
+                let cleaned = clean(value)
+                return cleaned.isEmpty ? nil : String(cleaned.prefix(cap)).trimmingCharacters(in: .whitespaces)
+            case .null, nil:
+                return nil
+            default:
+                throw ModelAnswerError(problem: "\(name) must be text or null")
+            }
+        }
+
+        func day(_ name: String) throws -> Day? {
+            guard let value = try text(name, cap: 10) else { return nil }
+            guard let day = Day(string: value) else {
+                throw ModelAnswerError(problem: "\(name) must be a date written YYYY-MM-DD")
+            }
+            guard day >= earliestDay, day <= latestDay else {
+                throw ModelAnswerError(problem: "\(name) must be between \(earliestDay) and \(latestDay)")
+            }
+            return day
+        }
+
+        guard let sender = try text("sender", cap: 40) else { throw ModelAnswerError(problem: "sender is empty") }
+        guard let type = try text("type", cap: 30) else { throw ModelAnswerError(problem: "type is empty") }
+        let senderFull = try text("senderFull", cap: 80)
+        let addressee = try text("addressee", cap: 80)
+        let suggestedFolder = folder(
+            try text("suggestedFolder", cap: 200), newSubfolder: try text("newSubfolder", cap: 200),
+            senders: [sender, senderFull].compactMap { $0 }, places: places, employerArea: employerArea, folders: folders
+        )
+        let amount = try amount(fields["amount"])
+        var result = ReadResult(
+            sender: sender,
+            senderFull: senderFull,
+            addressee: addressee,
+            type: type,
+            subject: try text("subject", cap: 60),
+            documentDate: try day("documentDate") ?? fallbackDate,
+            amount: amount,
+            dueDate: try day("dueDate"),
+            toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : $0 },
+            suggestedFolder: suggestedFolder,
+            labels: try labels(fields["labels"], sender: sender, folder: suggestedFolder, folders: folders, inUse: inUse),
+            payment: try payment(fields["payment"]),
+            keepTrack: keepTrack(fields["keepTrack"])
+        )
+        applyPaymentRules(&result, employerArea: employerArea)
+        return result
+    }
+
+    /// The answer with another suggested folder (a rule's): labels that repeat a part of the new folder are dropped
+    /// (the sender stays first), and the payment rules are applied again for the new folder.
+    public static func refiled(_ result: ReadResult, to folder: String, employerArea: String) -> ReadResult {
+        var result = result
+        result.suggestedFolder = folder
+        let parts = folder.components(separatedBy: "/")
+        result.labels = result.labels.enumerated()
+            .filter { index, label in
+                (index == 0 && label == result.sender) || !parts.contains { $0.caseInsensitiveCompare(label) == .orderedSame }
+            }
+            .map(\.element)
+        applyPaymentRules(&result, employerArea: employerArea)
+        return result
+    }
+
+    /// A payslip never has a payment mark; a "Pay …" to-do means to pay; to pay without a to-do gets one.
+    private static func applyPaymentRules(_ result: inout ReadResult, employerArea: String) {
+        if isPayroll(result.suggestedFolder, employerArea: employerArea) {
+            result.payment = nil
+        } else if result.payment == nil, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
+            result.payment = .toPay
+        }
+        if result.payment == .toPay, result.toDo == nil {
+            result.toDo = PaymentMark.toDo(sender: result.sender, amount: result.amount)
+        }
+    }
+
+    /// A to-do that only says there is nothing to do ("No action required", "None (paid)", "Nothing to do").
+    private static func says(nothingToDo toDo: String) -> Bool {
+        let lower = toDo.lowercased()
+        if lower.hasPrefix("no action") || lower.hasPrefix("nothing to do") { return true }
+        guard lower.hasPrefix("none") else { return false }
+        return !(lower.dropFirst(4).first?.isLetter ?? false)
+    }
+
+    /// A payslip folder (`Work/<employer>/Payroll`): the salary is never a payment mark.
+    private static func isPayroll(_ folder: String?, employerArea: String) -> Bool {
+        guard let parts = folder?.components(separatedBy: "/"), parts.count == 3 else { return false }
+        return parts[0].caseInsensitiveCompare(employerArea) == .orderedSame
+            && parts[2].caseInsensitiveCompare("Payroll") == .orderedSame
+    }
+
+    /// Control characters become spaces, runs of whitespace one space, trimmed.
+    static func clean(_ value: String) -> String {
+        let scalars = value.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : $0 }
+        return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    private static func payment(_ value: JSONValue?) throws -> PaymentMark? {
+        switch value {
+        case .string("toPay"): .toPay
+        case .string("paid"): .paid
+        case .string("none"): nil
+        default: throw ModelAnswerError(problem: "payment must be toPay, paid or none")
+        }
+    }
+
+    /// A kind from the list; anything else reads as none, never asked again.
+    private static func keepTrack(_ value: JSONValue?) -> FactKind? {
+        guard case .string(let raw) = value else { return nil }
+        return FactKind(rawValue: raw)
+    }
+
+    private static func amount(_ value: JSONValue?) throws -> Amount? {
+        guard case .object(let fields) = value else {
+            if value == .null { return nil }
+            throw ModelAnswerError(problem: "amount must be an object with value and currency, or null")
+        }
+        let number: Double
+        switch fields["value"] {
+        case .integer(let value): number = Double(value)
+        case .number(let value): number = value
+        default: throw ModelAnswerError(problem: "amount.value must be a number")
+        }
+        guard number.isFinite, number >= 0, number < maxAmount else {
+            throw ModelAnswerError(problem: "amount.value must be at least 0 and below 10000000")
+        }
+        guard case .string(let raw) = fields["currency"] else {
+            throw ModelAnswerError(problem: "amount.currency must be a three-letter code such as EUR")
+        }
+        let currency = raw.trimmingCharacters(in: .whitespaces).uppercased()
+        guard currency.count == 3, currency.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) else {
+            throw ModelAnswerError(problem: "amount.currency must be a three-letter code such as EUR")
+        }
+        return Amount(minor: Int64((number * 100).rounded()), currency: currency)
+    }
+
+    /// A listed place is used as it is. A new-topic or new-employer choice (`Car/+ new topic`,
+    /// `Work/+ new employer`) becomes the area plus one cleaned new name: a leading area path is dropped; never
+    /// Inbox, the area's own name or (for a topic) like the sender; a name already listed or on disk in another
+    /// case takes that spelling. For a new employer, an employer folder named after the sender is used. A choice
+    /// without a usable name becomes its area. Anything else becomes Other.
+    private static func folder(
+        _ answer: String?, newSubfolder: String?, senders: [String], places: [String], employerArea: String, folders: [String]
+    ) -> String? {
+        let fallback = places.contains("Other") ? "Other" : places.first
+        guard let answer else { return fallback }
+        if places.contains(answer) { return answer }
+        let parts = answer.components(separatedBy: "/")
+        guard parts.count == 2, places.contains(parts[0]), let area = FolderPath(path: parts[0]) else { return fallback }
+        let isEmployerArea = area.path.caseInsensitiveCompare(employerArea) == .orderedSame
+        let isNewEmployer = isEmployerArea && parts[1] == ReadingRequest.newEmployer
+        let isNewTopic = !isEmployerArea && parts[1] == ReadingRequest.newTopic && places.contains { $0.hasPrefix(area.path + "/") }
+        guard isNewEmployer || isNewTopic else { return fallback }
+        if isNewEmployer, let employer = places.first(where: { place in
+            guard let path = FolderPath(path: place), path.depth == 2, path.top == area.top else { return false }
+            return senders.contains { path.name.caseInsensitiveCompare($0) == .orderedSame }
+        }) {
+            return employer
+        }
+        let name = newSubfolder.map { name in
+            name.range(of: area.path + "/", options: [.anchored, .caseInsensitive]).map { String(name[$0.upperBound...]) } ?? name
+        }
+        guard let name, !name.contains("/"), !name.contains("›"), !name.hasPrefix("+"),
+              let cleaned = FolderPath.cleanName(name),
+              cleaned.caseInsensitiveCompare(DomFolder.inboxName) != .orderedSame,
+              cleaned.caseInsensitiveCompare(area.name) != .orderedSame,
+              isNewEmployer || !senders.contains(where: { isLike(cleaned, $0) }),
+              let path = area.appending(name)
+        else { return area.path }
+        if let listed = places.first(where: { $0.caseInsensitiveCompare(path.path) == .orderedSame }) { return listed }
+        return path.matched(in: folders).path
+    }
+
+    /// The same name ignoring case, or (both 4 characters or more) one containing the other.
+    private static func isLike(_ name: String, _ sender: String) -> Bool {
+        if name.caseInsensitiveCompare(sender) == .orderedSame { return true }
+        guard name.count >= 4, sender.count >= 4 else { return false }
+        return name.localizedCaseInsensitiveContains(sender) || sender.localizedCaseInsensitiveContains(name)
+    }
+
+    /// The sender first (when it passes the label rules, even as a part of the folder), then each label cleaned;
+    /// dropped when broken, equal to a part of the folder or a new-topic choice; no duplicates; at most 3.
+    private static func labels(
+        _ value: JSONValue?, sender: String, folder: String?, folders: [String], inUse: [String]
+    ) throws -> [String] {
+        let raw: [String]
+        switch value {
+        case .array(let items):
+            raw = try items.map { item in
+                guard case .string(let label) = item else { throw ModelAnswerError(problem: "labels must be a list of text") }
+                return clean(label)
+            }
+        case .null, nil:
+            raw = []
+        default:
+            throw ModelAnswerError(problem: "labels must be a list of text")
+        }
+        let parts = folder?.components(separatedBy: "/") ?? []
+        let kept = raw.filter { label in
+            guard let cleaned = LabelRules.clean(label, folders: folders) else { return false }
+            return !(parts + [ReadingRequest.newTopic, ReadingRequest.newEmployer]).contains { $0.caseInsensitiveCompare(cleaned) == .orderedSame }
+        }
+        return LabelRules.cleaned([sender] + kept, folders: folders, inUse: inUse)
+    }
+}

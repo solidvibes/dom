@@ -1,0 +1,29 @@
+{
+  "addedAt" : "2026-11-29T17:02:11Z",
+  "documentDate" : "2026-11-29",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-12-31",
+  "fileName" : "2026-11-29 · Willowmere Apartments · Lease renewal · Apt 3B.pdf",
+  "fileSize" : 25724,
+  "folder" : "Inbox",
+  "id" : "37a2d52b4c8e984102f361f9e36f9ec58d8eb382e7d0ada5309475c15312e13d",
+  "labels" : [
+    "Lease"
+  ],
+  "originalFileName" : "Scan 2026-11-29 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-11-29T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Willowmere Apartments",
+  "senderFull" : "Willowmere Apartments",
+  "state" : "ready",
+  "subject" : "Apt 3B",
+  "suggestedFolder" : "Apartment/Rent",
+  "toDo" : "Answer the lease renewal",
+  "type" : "Lease renewal"
+}

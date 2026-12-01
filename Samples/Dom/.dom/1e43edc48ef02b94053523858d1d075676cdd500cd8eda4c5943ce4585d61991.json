@@ -1,0 +1,33 @@
+{
+  "addedAt" : "2026-06-14T17:02:11Z",
+  "documentDate" : "2026-06-14",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "lastDone" : "2026-06-14",
+      "nextDue" : "2028-06-14",
+      "what" : "Emissions test"
+    },
+    "kind" : "checkDue",
+    "thing" : "Trailmark SUV · 8LMN204"
+  },
+  "fileName" : "2026-06-14 · Copperline Auto Care · Emissions test · Trailmark SUV.pdf",
+  "fileSize" : 23838,
+  "folder" : "Car/Repairs & Service",
+  "id" : "1e43edc48ef02b94053523858d1d075676cdd500cd8eda4c5943ce4585d61991",
+  "originalFileName" : "Scan 2026-06-14 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-06-14T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Copperline Auto Care",
+  "senderFull" : "Copperline Auto Care",
+  "state" : "filed",
+  "subject" : "Trailmark SUV",
+  "suggestedFolder" : "Car/Repairs & Service",
+  "type" : "Emissions test"
+}

@@ -1,0 +1,71 @@
+# Changelog
+
+Written from the reader's side: what the thing does now, not what was refactored.
+One plain sentence per entry.
+
+## Unreleased
+
+- Dom for iPhone adds PDFs and photos from the Files app to Inbox, several at once, from the Inbox toolbar or by holding Scan.
+- Allowing Calendar or Reminders on the iPhone works at once, instead of saying Dom can't reach them until the app is reopened.
+- The iPhone tab bar sits as low as the system's on iOS 26, where it floated a home-indicator height too high.
+- Settings › Reading on the Mac asks for Reminders and Calendar in two rows, each with its own Allow, and shows Allowed right after the yes.
+- The folder list for a letter makes a new subfolder inside any folder: swipe right or long-press it, then New Subfolder.
+- The website's hero labels take turns without end, and How it works shows scan, named, filed and reminded one after another.
+- The sample letters and store pictures show a made-up American household, with dollars and US addresses.
+- Dom on the Mac reads with Ollama when you have it, else with a free model it downloads and runs itself, so nobody has to install anything else.
+- Try with Sample Letters shows Dom with made-up letters before you choose your own folder, on iPhone and Mac.
+- Dom on the iPhone shows the folder your rules pick for a new letter right away, before the Mac reads it.
+- Dom on the Mac can be built and run without an Apple team: Mac builds sign to run on your own Mac.
+- Dom for iPhone, Mac and the Share extension declare that they collect no data and track nothing, and use no encryption of their own.
+- Dom on the Mac reads letters itself: Settings › Reading turns it on, picks the model and shows how to get Ollama and a model when they are missing.
+- A new Mac install starts with a welcome, choosing the Dom folder and setting up reading; an empty Dom folder gets its seven starter folders from either app.
+- Dom on the Mac can read new letters itself from its menu bar icon, with its window closed, while only one Mac at a time reads your letters.
+- Dom Sorter uses only AI models that run on your Mac: cloud models in Ollama are hidden and never sent a letter.
+- Dom has a new icon: an opened letter whose flap is a roof, with Liquid Glass on iPhone and Mac and on the website.
+- Dom Sorter, a menu bar app for the Mac, reads each new file in Dom › Inbox, names and tags it, and puts its to-do and due date into Reminders and Calendar.
+- Dom Sorter Test sits next to Dom Sorter with its own folder, list, calendar and an orange "TEST" icon, so trying a change never touches real letters.
+- Dom for iPhone shows Inbox, what's coming up, your folders and search, files a letter in one tap, and scans paper letters straight into Inbox.
+- Dom on the Mac shows the same letters in one window, says whether Dom Sorter is running, and copies files you drag onto Inbox.
+- Upcoming shows only the calendars, reminder lists and birthdays you switch on, the same on iPhone and Mac.
+- Show in Upcoming can switch everything on or off at once, and the iPhone's tab bar matches iOS's own glass bar in size and feel.
+- Dom on the Mac copies every PDF and photo inside a folder you drag onto Inbox, so old mail goes in all at once.
+- Dom Sorter makes no reminder or calendar entry for a due date that has already passed.
+- Dom notices when you switch Calendar or Reminders on in System Settings without a restart, and offers Allow before it has ever asked.
+- Dom Sorter's menu bar icon is drawn as a plain image, and opening Dom Sorter again shows its Settings, which now also pause and quit it.
+- Siri answers "What's new in Dom" and opens the scanner on "Scan mail in Dom".
+- Dom Sorter suggests a subfolder, or a new one inside a folder, and adds up to 3 labels as Finder tags for finding letters across folders.
+- Dom shows the full suggested folder path in Inbox, files into subfolders or a new one you name, and lists labels under Folders, on each letter and in Search.
+- Read again asks Dom Sorter to read a letter once more, and a filed letter can then move to the folder it now suggests with one tap.
+- New subfolder inside a folder makes a folder there, up to 3 levels deep.
+- Dom has a warmer look: paper-coloured screens, ink buttons and Scan button, and blue kept for the to-do dot and what is selected.
+- Dom Sorter saves a small picture of each letter's first page, so the apps can show it on letter cards.
+- Inbox greets you with a sentence about what's waiting, letters show as cards with a picture of their first page, and an empty Inbox says "All sorted."
+- Folders, labels, Search and To put away show letters as the same cards, and Upcoming marks Dom's to-dos with a blue dot.
+- A letter opens on a summary card with its amount, due date and to-do, then big pages you swipe through, and the pages stay in view while you edit.
+- Open PDF shows a read-only copy of the letter, so Quick Look or Preview can never change the original.
+- First open, Letter saved, Show in Upcoming, Edit Folders and the requests for Calendar, Reminders and Contacts have the warm look too, "All sorted." fades in, and switches give a light tap.
+- On the Mac, a wide window shows the letter's card and its pages side by side, subfolders and labels open in the middle column, the selected card gets a blue bar, labels have their own sidebar section, and a Letter menu opens, edits and files the letter.
+- Upcoming has a List · Day switch, remembered on each device, and Day shows one day at a time with arrows to look back or ahead.
+- Upcoming has Week and Month too: a week strip and a month grid with a dot for each thing, where tapping a day opens it.
+- On the Mac, Upcoming's Week and Month fill the right side with each day's things, the chosen day shows in the middle, and the arrow keys, T and ⌘1–4 move around.
+- Upcoming can add, edit and delete events in your calendars: "+" or a long press on a day adds one, tapping an event shows it with Edit and Delete, and calendars, invitations and letter events Dom mustn't change stay read-only.
+- Week and Month look like Apple's calendar: a plain grid of thin lines without calendar colours, the Mac's Week as an hour grid, and on the Mac a double-click or ⌘N adds an event.
+- A letter whose details Dom can't read now says so in Inbox instead of showing "Reading on the Mac…" forever, and one odd field no longer makes a whole letter unreadable.
+- A letter waiting to be read again says whether it is in line and how many letters are ahead, being read now, or waiting for Dom Sorter to be opened, and a read again that fails says why with Try again.
+- Read again on the Mac starts Dom Sorter at once instead of at its next minute.
+- Dom waits to save changes to a letter while iCloud is still bringing in a newer version of it, and says "Waiting for iCloud to finish syncing this letter".
+- Dom files letters into topic folders (Car › Insurance) from a list that grows when you make a new topic, and shows whether a topic is new, joins the list, or is a new employer under Work.
+- Letters carry a To pay or Paid mark, shown in Inbox and on cards, and switched from the letter screen; To pay makes sure there is a reminder and Paid turns it off.
+- File all as suggested also files into topics already on the list, making the folder.
+- Dom Sorter guesses which topic folder each letter in an old sender folder belongs in and keeps its guesses to itself; it moves nothing.
+- Folders › Tidy up suggests moving the letters of an old sender folder into their topic folder with one tap, labels them with the old folder's name, keeps the old folder, and can be undone.
+- Each folder now has a home page with what you have, read from your letters, with Coming up deadlines, reminders before contract deadlines, and Read folder again.
+- A letter asks "Replaces your 2025 Kestrel car insurance?" with Replace and Keep both, shows its facts, and Edit lets you fix them.
+- Dom Sorter follows your sorting rules ("letters from HKV go to Car › Insurance", "letters to Example Ventures go to Example Ventures") before its own pick, also for letters already waiting in Inbox.
+- After you file a letter somewhere else, Dom asks "Always put letters from HKV in Car › Insurance?", marks suggestions made by your rules, and the folder list has search and your recent folders.
+- Settings, from the gear in Inbox on the iPhone and Dom › Settings… on the Mac, shows your sorting rules to add, change, reorder and delete, each folder's topics to add to, how Dom Sorter is doing and which calendars Upcoming shows.
+- Settings › Topics can rename a topic, renaming its folder with the letters inside, and remove one so Dom stops suggesting it while its folder and letters stay.
+- Tidy up offers to move letters already filed elsewhere that are addressed to a name in one of your To rules, such as your company, into that rule's folder.
+- Upcoming on the Mac keeps the full list in the middle and a calendar on the right, Week or Month, where every item shows on its day, overdue reminders sit on today, and a letter opens as a sheet so the calendar stays.
+- Read again stops waiting after 15 minutes when Dom Sorter can't find or download the file, and says so with Try again.
+- Dom Sorter makes its Reminders list in an account that takes reminders, and its menu says so when no account does.

@@ -1,0 +1,32 @@
+{
+  "addedAt" : "2026-03-01T10:05:00Z",
+  "documentDate" : "2026-03-01",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "lastDone" : "2026-03-01",
+      "nextDue" : "2036-03-01",
+      "what" : "TÜV"
+    },
+    "kind" : "checkDue",
+    "thing" : "VW Golf · K-AB 1234"
+  },
+  "fileName" : "2026-03-01 · TUV Sud · Inspection report · VW Golf.pdf",
+  "fileSize" : 723,
+  "folder" : "Car/Repairs & Service",
+  "id" : "719d13451e320a9dec2131641f40eec5873099f586838fe72746a812bb02dfce",
+  "originalFileName" : "Scan 2026-03-01 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-03-01T10:05:00Z",
+  "schema" : 1,
+  "sender" : "TUV Sud",
+  "state" : "filed",
+  "subject" : "VW Golf",
+  "suggestedFolder" : "Car/Repairs & Service",
+  "type" : "Inspection report"
+}

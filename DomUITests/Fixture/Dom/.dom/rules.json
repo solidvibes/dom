@@ -1,0 +1,17 @@
+{
+  "rules" : [
+    {
+      "folder" : "Apartment",
+      "id" : "made-up-rule-lichtwerke",
+      "kind" : "from",
+      "name" : "Lichtwerke Europe"
+    },
+    {
+      "folder" : "Bank & Tax",
+      "id" : "made-up-rule-finanzamt",
+      "kind" : "from",
+      "name" : "Finanzamt"
+    }
+  ],
+  "schema" : 1
+}

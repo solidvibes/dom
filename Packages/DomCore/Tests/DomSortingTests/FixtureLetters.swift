@@ -1,0 +1,134 @@
+import DomCore
+import DomSorting
+import Foundation
+import Testing
+
+/// Writes the made-up letters with facts that the folder home UI tests read (`DomUITests/Fixture/Dom/`): each PDF, its
+/// details and its thumbnail. Run by hand after changing the table below:
+/// `DOM_MAKE_FIXTURE_LETTERS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
+/// Every deadline is in 2035 or later, so the UI tests don't age. The letters already in the fixture are not touched.
+struct FixtureLetters {
+    struct Letter {
+        let folder: String
+        let date: Day
+        let sender: String
+        let type: String
+        let subject: String
+        let facts: Facts
+    }
+
+    static let thing = "VW Golf · K-AB 1234"
+
+    static func day(_ year: Int, _ month: Int, _ day: Int) -> Day { Day(year: year, month: month, day: day)! }
+
+    static func euros(_ euros: Int64) -> Amount { Amount(minor: euros * 100, currency: "EUR") }
+
+    static var letters: [Letter] {
+        func insurance(end: Day, perYear: Int64) -> Facts {
+            var facts = Facts(kind: .insurance, thing: thing)
+            facts["insurer"] = .text("Kestrel")
+            facts["covers"] = .text("car")
+            facts["policyNumber"] = .text("AL-4471102")
+            facts["costPerYear"] = .amount(euros(perYear))
+            facts["start"] = .day(day(2026, 1, 1))
+            facts["end"] = .day(end)
+            facts["noticePeriod"] = .period(FactPeriod(count: 1, unit: .month))
+            return facts
+        }
+        var tuev = Facts(kind: .checkDue, thing: thing)
+        tuev["what"] = .text("TÜV")
+        tuev["lastDone"] = .day(day(2026, 3, 1))
+        tuev["nextDue"] = .day(day(2036, 3, 1))
+        var vehicle = Facts(kind: .vehicle, thing: thing)
+        vehicle["makeAndModel"] = .text("VW Golf")
+        vehicle["plate"] = .text("K-AB 1234")
+        vehicle["firstRegistration"] = .day(day(2019, 5, 2))
+        var lease = Facts(kind: .lease, thing: "Lindenstr. 12", extra: [ExtraFact(label: "Parking space", value: "no. 14")])
+        lease["landlord"] = .text("Hausverwaltung Meier")
+        lease["address"] = .text("Lindenstr. 12, 10115 Berlin")
+        lease["sizeSquareMetres"] = .number(72)
+        lease["rooms"] = .number(3)
+        lease["rent"] = .amount(euros(1450))
+        lease["extraCosts"] = .amount(euros(220))
+        lease["deposit"] = .amount(euros(4350))
+        lease["start"] = .day(day(2024, 3, 1))
+        lease["noticePeriod"] = .period(FactPeriod(count: 3, unit: .month))
+        var home = Facts(kind: .insurance, thing: "Seeweg 3")
+        home["insurer"] = .text("Heimschutz")
+        home["covers"] = .text("home contents")
+        home["costPerYear"] = .amount(euros(180))
+        home["start"] = .day(day(2026, 9, 1))
+        home["end"] = .day(day(2036, 8, 31))
+        home["noticePeriod"] = .period(FactPeriod(count: 3, unit: .month))
+        return [
+            Letter(folder: "Car/Insurance", date: day(2025, 11, 10), sender: "Kestrel", type: "Insurance policy", subject: "Car",
+                   facts: insurance(end: day(2035, 12, 31), perYear: 612)),
+            Letter(folder: "Car/Insurance", date: day(2026, 11, 12), sender: "Kestrel", type: "Insurance policy", subject: "Car",
+                   facts: insurance(end: day(2036, 12, 31), perYear: 624)),
+            Letter(folder: "Car/Repairs & Service", date: day(2026, 3, 1), sender: "TÜV Süd", type: "Inspection report", subject: "VW Golf", facts: tuev),
+            Letter(folder: "Car/Purchase & Leasing", date: day(2019, 5, 2), sender: "KBA", type: "Registration", subject: "VW Golf", facts: vehicle),
+            Letter(folder: "Apartment/Rent", date: day(2024, 2, 1), sender: "Hausverwaltung Meier", type: "Lease", subject: "Lindenstr. 12", facts: lease),
+            Letter(folder: "Apartment/Insurance", date: day(2026, 8, 1), sender: "Heimschutz", type: "Insurance policy", subject: "Home", facts: home),
+        ]
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_LETTERS"] == "1"))
+    func write() throws {
+        let root = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DomUITests/Fixture/Dom", directoryHint: .isDirectory)
+        let folder = DomFolder(root: root)
+        let store = DetailsStore(folder: folder)
+        for letter in Self.letters {
+            let name = "\(letter.date) · \(letter.sender) · \(letter.type) · \(letter.subject).pdf"
+            let directory = root.appending(path: letter.folder, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appending(path: name, directoryHint: .notDirectory)
+            let pdf = Self.pdf(lines: [
+                "\(letter.sender) (made up)", "\(letter.type), \(letter.subject)", letter.date.description, "Made-up letter for Dom's tests.",
+            ])
+            try pdf.write(to: url)
+            let id = try DocumentID.of(fileAt: url)
+            let addedAt = ISO8601DateFormatter().date(from: "\(letter.date)T10:05:00Z")!
+            var details = DocumentDetails(
+                id: id, state: .filed, folder: letter.folder, fileName: name, fileSize: Int64(pdf.count),
+                originalFileName: "Scan \(letter.date) at 10.00.00.pdf", addedAt: addedAt
+            )
+            details.done = Done(renamed: true, tagged: true, reminder: true, event: true)
+            details.pageCount = 1
+            details.readAt = addedAt
+            details.sender = letter.sender
+            details.type = letter.type
+            details.subject = letter.subject
+            details.documentDate = letter.date
+            details.suggestedFolder = letter.folder
+            details.facts = letter.facts
+            try store.write(details)
+            #expect(try ThumbnailMaker.makeIfMissing(for: id, fromPDFAt: url, in: folder) || FileManager.default.fileExists(atPath: folder.thumbnailURL(for: id).path(percentEncoded: false)))
+        }
+    }
+
+    /// A one-page PDF with the lines in Helvetica (Windows Latin-1, for "Ü").
+    static func pdf(lines: [String]) -> Data {
+        let text = "BT /F1 14 Tf 72 760 Td 18 TL " + lines.map { "(\($0)) Tj T*" }.joined(separator: " ") + " ET"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length \(text.count) >>\nstream\n\(text)\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        ]
+        var body = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (index, object) in objects.enumerated() {
+            offsets.append(body.data(using: .isoLatin1)!.count)
+            body += "\(index + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let xref = body.data(using: .isoLatin1)!.count
+        body += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        body += offsets.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        body += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return body.data(using: .isoLatin1)!
+    }
+}

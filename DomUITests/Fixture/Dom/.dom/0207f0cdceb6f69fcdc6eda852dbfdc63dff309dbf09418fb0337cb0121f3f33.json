@@ -1,0 +1,35 @@
+{
+  "addedAt" : "2026-10-28T17:02:11Z",
+  "amount" : {
+    "currency" : "EUR",
+    "minor" : 8420
+  },
+  "documentDate" : "2026-10-28",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-11-15",
+  "fileName" : "2026-10-28 · Lichtwerke · Electricity bill · October.pdf",
+  "fileSize" : 1195,
+  "folder" : "Inbox",
+  "id" : "0207f0cdceb6f69fcdc6eda852dbfdc63dff309dbf09418fb0337cb0121f3f33",
+  "labels" : [
+    "Lichtwerke",
+    "Electricity"
+  ],
+  "originalFileName" : "Scan 2026-10-28 at 18.02.11.pdf",
+  "pageCount" : 2,
+  "payment" : "toPay",
+  "readAt" : "2026-10-28T17:03:40Z",
+  "schema" : 1,
+  "sender" : "Lichtwerke",
+  "senderFull" : "Lichtwerke Europe Sales GmbH",
+  "state" : "ready",
+  "subject" : "October",
+  "suggestedFolder" : "Apartment",
+  "toDo" : "Pay Lichtwerke €84.20",
+  "type" : "Electricity bill"
+}

@@ -1,0 +1,26 @@
+{
+  "addedAt" : "2026-10-30T17:40:00Z",
+  "documentDate" : "2026-10-30",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-10-30 · Norvik GmbH · Payslip · October.pdf",
+  "fileSize" : 689,
+  "folder" : "Inbox",
+  "id" : "7403de91b979437bd3a62ca5af4434328aa42981152b5e258900331190709aba",
+  "labels" : [
+    "Salary"
+  ],
+  "originalFileName" : "Scan 2026-10-30 at 18.40.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-10-30T17:41:30Z",
+  "schema" : 1,
+  "sender" : "Norvik GmbH",
+  "state" : "ready",
+  "subject" : "October",
+  "suggestedFolder" : "Work/Norvik GmbH/Payroll",
+  "type" : "Payslip"
+}

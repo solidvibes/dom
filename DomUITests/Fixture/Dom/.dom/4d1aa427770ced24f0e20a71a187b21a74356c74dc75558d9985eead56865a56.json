@@ -1,0 +1,24 @@
+{
+  "addedAt" : "2026-06-02T08:40:00Z",
+  "documentDate" : "2026-06-02",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-06-02 · Kestrel · Car insurance · Premium notice.pdf",
+  "fileSize" : 716,
+  "folder" : "Car/Kestrel",
+  "id" : "4d1aa427770ced24f0e20a71a187b21a74356c74dc75558d9985eead56865a56",
+  "originalFileName" : "Scan 2026-06-02 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-06-02T08:40:00Z",
+  "schema" : 1,
+  "sender" : "Kestrel",
+  "senderFull" : "Kestrel Versicherungs-AG",
+  "state" : "filed",
+  "subject" : "Premium notice",
+  "suggestedFolder" : "Car/Kestrel",
+  "type" : "Car insurance"
+}

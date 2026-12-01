@@ -1,0 +1,29 @@
+{
+  "addedAt" : "2026-11-28T17:02:11Z",
+  "documentDate" : "2026-11-28",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-12-08",
+  "fileName" : "2026-11-28 · Linden Falls Elementary · School letter · Field trip.pdf",
+  "fileSize" : 25028,
+  "folder" : "Inbox",
+  "id" : "69c9919513b364facd710ce3331b05e7a5c4817c68561407140b947027b597ee",
+  "labels" : [
+    "School"
+  ],
+  "originalFileName" : "Scan 2026-11-28 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-11-28T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Linden Falls Elementary",
+  "senderFull" : "Linden Falls Elementary School",
+  "state" : "ready",
+  "subject" : "Field trip",
+  "suggestedFolder" : "Other",
+  "toDo" : "Sign the field trip form",
+  "type" : "School letter"
+}

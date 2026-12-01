@@ -1,0 +1,18 @@
+{
+  "addedAt" : "2026-10-30T08:12:44Z",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : false,
+    "tagged" : false
+  },
+  "fileName" : "Scan 2026-10-30 at 09.12.44.pdf",
+  "fileSize" : 10230,
+  "folder" : "Inbox",
+  "id" : "641ca966bf8b538a5988bc47020a3da364f771c7f3b77cdd2e88dcdd5f934d39",
+  "needsLookReason" : "unreadable",
+  "originalFileName" : "Scan 2026-10-30 at 09.12.44.pdf",
+  "pageCount" : 1,
+  "schema" : 1,
+  "state" : "needsLook"
+}

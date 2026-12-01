@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>DomFlavor</key>
+	<string>$(DOM_FLAVOR)</string>
+	<key>DomAppGroup</key>
+	<string>$(DOM_APP_GROUP)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>dom</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>$(PRODUCT_NAME) puts a letter's due date into its own calendar and shows what's coming up from all your calendars.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>$(PRODUCT_NAME) puts what you have to do about a letter into its own list in Reminders and shows your open reminders.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>$(PRODUCT_NAME) shows your contacts' birthdays in Upcoming.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>$(PRODUCT_NAME) scans your paper letters into your Dom folder. Nothing goes to Photos.</string>
+</dict>
+</plist>

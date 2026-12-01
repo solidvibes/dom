@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in Dom does not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never attach real letters, scans or personal documents. Describe the problem, or use a made-up letter.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Dom on iPhone, Dom on Mac, Dom Sorter, Site]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: For example Dom 0.1.0, iOS 26.

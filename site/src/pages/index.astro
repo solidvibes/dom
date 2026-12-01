@@ -1,0 +1,176 @@
+---
+import Base from '@/layouts/Base.astro';
+import { Image } from 'astro:assets';
+import Screen from '@/components/Screen.astro';
+import paper from '@/assets/screens/paper.png';
+import StepIcon from '@/components/StepIcon.astro';
+import StoreButtons from '@/components/StoreButtons.astro';
+import { store, site } from '@/data/store';
+
+const description =
+  'Scan a letter or add a PDF or photo and Dom names it, files it and reminds you what to do. Your documents stay on your devices and in your own iCloud.';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      name: 'Solid Vibes',
+      legalName: 'Stojanov Ventures UG (haftungsbeschränkt)',
+      url: 'https://solidvibes.dev',
+      ...(store.repoPublic ? { sameAs: [site.github] } : {}),
+    },
+    { '@type': 'WebSite', name: 'Dom', url: site.url },
+    {
+      '@type': 'SoftwareApplication',
+      name: site.storeName,
+      operatingSystem: 'iOS, macOS',
+      applicationCategory: 'ProductivityApplication',
+      isAccessibleForFree: true,
+      ...(store.appStoreUrl
+        ? { url: store.appStoreUrl, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } }
+        : {}),
+    },
+  ],
+};
+const steps = [
+  { icon: 'scan', title: 'Scan a letter', text: 'Or add a PDF or a photo.' },
+  { icon: 'inbox', title: 'It waits in Inbox', text: 'You can sort it later.' },
+  { icon: 'sort', title: 'Dom suggests a folder', text: 'It also gives the document a clear name. You tap File.' },
+  { icon: 'reminder', title: 'A bill becomes a to-do', text: 'It shows up in Reminders.' },
+  { icon: 'calendar', title: 'A deadline goes on your calendar', text: 'Dom never pays, signs or replies for you.' },
+] as const;
+const frames = [
+  { step: 'Scan', screen: null, caption: 'A letter from the mailbox.', alt: 'A paper electric bill from Tallow Creek Electric, $84.20 due December 15.' },
+  { step: 'Named', screen: 'inbox', caption: 'Dom reads it and names it.', alt: "Dom's Inbox: each new letter named by sender, kind and month, with a suggested folder." },
+  { step: 'Filed', screen: 'folder', caption: 'One tap puts it away.', alt: 'The Car folder in Dom, with the plate, the make and the insurance read from the documents.' },
+  { step: 'Reminded', screen: 'upcoming', caption: 'The bill waits in Upcoming.', alt: "Dom's Upcoming list: a to-do to pay the electric bill, next to today's events." },
+] as const;
+const repoTree = `${site.github}/blob/main`;
+const sources = [
+  { title: 'The rules', path: 'AGENTS.md', text: 'What Dom must never do, and how every change is checked.' },
+  { title: 'The decisions', path: 'docs/decisions', text: 'Each choice, with the date and the reason.' },
+  { title: 'The plans', path: 'docs/plans', text: 'What was built, step by step, before any code.' },
+] as const;
+---
+<Base title="Dom: Document Organizer · Your paperwork, sorted" description={description} jsonLd={jsonLd}>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">For iPhone and Mac</p>
+        <h1>Your paperwork, sorted.</h1>
+        <p class="lede">Scan a letter or add a PDF or photo. Dom names it, files it and reminds you what to do. Your documents stay on your devices and in your own iCloud.</p>
+        <StoreButtons />
+        <p class="fine">Free. No account. No ads.</p>
+      </div>
+      <div class="shotwrap">
+        <Screen name="inbox" size="hero" eager alt="Dom's Inbox on an iPhone: new letters, each with a clear name and a suggested folder." />
+        <span class="call c1 glass" aria-hidden="true">From Tallow Creek Electric</span>
+        <span class="call c2 glass" aria-hidden="true">→ Apartment › Energy</span>
+        <span class="call c3 glass" aria-hidden="true">Due Dec 15</span>
+        <span class="call c4 glass" aria-hidden="true"><span class="dot"></span>To pay $84.20</span>
+        <span class="call c5 glass" aria-hidden="true">⏰ Reminder set</span>
+        <span class="call c6 glass" aria-hidden="true">✓ Filed</span>
+      </div>
+    </div>
+
+    <section class="s" id="how">
+      <h2>Capture now. Sort later.</h2>
+      <ol class="steps">
+        {steps.map((step, i) => (
+          <li class="step">
+            <span class="ic glass"><StepIcon name={step.icon} /></span>
+            <div><h3><span class="sr">Step {i + 1}: </span>{step.title}</h3><p>{step.text}</p></div>
+          </li>
+        ))}      </ol>
+      <div class="gallery">
+        <ol class="gsteps" aria-hidden="true">
+          {frames.map((frame, i) => <li class={`gs g${i + 1}`}><span>{i + 1}</span>{frame.step}</li>)}
+        </ol>
+        <div class="gstage">
+          {frames.map((frame, i) => (
+            <figure class={`gframe g${i + 1}`}>
+              {frame.screen
+                ? <Screen name={frame.screen} alt={frame.alt} />
+                : <Image class="paper" src={paper} widths={[300, 460]} sizes="200px" alt={frame.alt} />}
+              <figcaption><span class="sr">Step {i + 1}: </span>{frame.step}. {frame.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="s">
+      <h2>What's due, what you have, where it is.</h2>
+      <div class="cards3">
+        <div class="card"><h3>Upcoming</h3><p>Your calendars, reminders and birthdays in one list. Tick a reminder here or in Reminders: it's the same one.</p></div>
+        <div class="card"><h3>Folders</h3><p>Open Car and see the plate, the insurance and the last day to cancel, read from your documents.</p></div>
+        <div class="card"><h3>Search</h3><p>Find any document by a word inside it.</p></div>
+      </div>
+    </section>
+
+    <section class="s first" id="privacy">
+      <div class="privacy">
+        <h2>Your documents never leave your devices and your own iCloud.</h2>
+        <p class="lede">Nothing goes to us or to a cloud AI.</p>
+        <div class="facts">
+          <div class="fact"><span class="sym" aria-hidden="true">⌘</span><h3>Read on your devices</h3><p>Dom uses only models that run on your Mac. Your documents are never sent to a model somewhere else.</p></div>
+          <div class="fact"><span class="sym" aria-hidden="true">☁︎</span><h3>Kept in your iCloud</h3><p>Plain files in iCloud Drive › Documents › Dom. Open them without Dom, any time.</p></div>
+          <div class="fact"><span class="sym" aria-hidden="true">○</span><h3>Nothing collected</h3><p>No account, no analytics, no ads. This site doesn't track you either.</p></div>
+        </div>
+        <p class="never">Dom never deletes or overwrites a scan. <a href="/privacy/">Read the privacy policy</a></p>
+      </div>
+    </section>
+
+    <section class="s">
+      <h2>At your desk, too.</h2>
+      <p class="lead">The same Dom on your Mac: drop in documents, see one next to its details, plan your week.</p>
+    </section>
+
+    <section class="s">
+      <h2>What you need</h2>
+      <ul class="needs">
+        <li>An iPhone with iOS 26 or later.</li>
+        <li>A Mac with macOS 15 or later. Dom on your Mac does the full reading; documents wait in Inbox while it sleeps.</li>
+        <li>Your Ollama if you have it; otherwise Dom downloads a small reading model itself, once ({site.modelSize}), and asks first.</li>
+        <li>iCloud Drive turned on.</li>
+      </ul>
+    </section>
+
+    <section class="s" id="build">
+      <h2>Built with Solid Vibes.</h2>
+      <p class="lead">Dom was built with Claude Code and <a href="https://solidvibes.dev">Solid Vibes</a>, a set of skills that take an app from an idea to a checked, reviewed change. Everything the AI worked from is in the repo.</p>
+      <div class="cards3">
+        {sources.map((source) => (
+          <div class="card">
+            <h3>{store.repoPublic ? <a href={`${repoTree}/${source.path}`}>{source.title}</a> : source.title}</h3>
+            <p>{source.text}</p>
+          </div>
+        ))}
+      </div>
+      <div class="invite">
+        <h3>Want a feature? Build it.</h3>
+        <p>Dom is free and open source. Open the repo in Claude Code with Solid Vibes installed. The rules and skills are already set up, so you start where Dom left off.</p>
+        <div class="cta">
+          <a class="btn ink" href="https://solidvibes.dev">Get Solid Vibes</a>
+          {store.repoPublic && <a class="btn" href={`${repoTree}/CONTRIBUTING.md`}>How to contribute</a>}
+        </div>
+        {!store.repoPublic && <p class="fine">The code goes on GitHub when Dom launches.</p>}
+      </div>
+    </section>
+
+    <section class="s close">
+      {store.repoPublic ? (
+        <>
+          <h2>Free, and open source.</h2>
+          <p>Every line of Dom is on GitHub, with the rules and decisions it was built from.</p>
+        </>
+      ) : (
+        <>
+          <h2>Free, with nothing to sign up for.</h2>
+          <p>No account, no ads, no tracking.</p>
+        </>
+      )}
+      <StoreButtons />
+    </section>
+  </div>
+</Base>

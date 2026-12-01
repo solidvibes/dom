@@ -1,0 +1,191 @@
+name: Dom
+options:
+  bundleIdPrefix: app.dom
+  deploymentTarget:
+    macOS: "15.0"
+    iOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: NO
+    DOM_VERSION: "1.0.0"
+packages:
+  DomCore:
+    path: Packages/DomCore
+  mlx-swift-lm:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    exactVersion: 3.33.0
+  swift-transformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.4.0
+targetTemplates:
+  SorterApp:
+    type: application
+    platform: macOS
+    sources:
+      - Apps/DomSorter
+    settings:
+      base:
+        INFOPLIST_FILE: Apps/DomSorter/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Apps/DomSorter/DomSorter.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    dependencies:
+      - package: DomCore
+        product: DomCore
+      - package: DomCore
+        product: DomSorting
+    scheme: {}
+  DomApp:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Apps/Dom
+      - Apps/Shared
+      # "Try with sample letters": the made-up US household letters, copied in as Samples/Dom.
+      # Their file names stay free of accented letters (Ü, é): the Mac .pkg then gets a broken Bom and App Store Connect rejects it (90229).
+      - path: Samples/Dom
+        type: folder
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: Samples
+    settings:
+      base:
+        INFOPLIST_FILE: Apps/Dom/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/Dom/Dom.entitlements
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/Dom/DomMac.entitlements
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        MARKETING_VERSION: $(DOM_VERSION)
+        CURRENT_PROJECT_VERSION: "1"
+    dependencies:
+      - package: DomCore
+        product: DomCore
+      - package: DomCore
+        product: DomSorting
+        destinationFilters: [macOS]
+      - package: mlx-swift-lm
+        product: MLXLLM
+        destinationFilters: [macOS]
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+        destinationFilters: [macOS]
+      - package: mlx-swift-lm
+        product: MLXGuidedGeneration
+        destinationFilters: [macOS]
+      - package: swift-transformers
+        product: Tokenizers
+        destinationFilters: [macOS]
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Apps/DomShare
+      - Apps/Shared
+    settings:
+      base:
+        INFOPLIST_FILE: Apps/DomShare/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: Apps/DomShare/DomShare.entitlements
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        MARKETING_VERSION: $(DOM_VERSION)
+        CURRENT_PROJECT_VERSION: "1"
+    dependencies:
+      - package: DomCore
+        product: DomCore
+targets:
+  DomSorter:
+    templates: [SorterApp]
+    settings:
+      base:
+        PRODUCT_NAME: Dom Sorter
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).sorter
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        DOM_FLAVOR: prod
+  DomSorterTest:
+    templates: [SorterApp]
+    settings:
+      base:
+        PRODUCT_NAME: Dom Sorter Test
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).sorter.test
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconTest
+        DOM_FLAVOR: test
+  Dom:
+    templates: [DomApp]
+    settings:
+      base:
+        PRODUCT_NAME: Dom
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        DOM_FLAVOR: prod
+        DOM_APP_GROUP: group.$(DOM_BUNDLE_PREFIX)
+    dependencies:
+      - target: DomShare
+        destinationFilters: [iOS]
+    scheme: {}
+  DomShare:
+    templates: [ShareExtension]
+    settings:
+      base:
+        PRODUCT_NAME: DomShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).share
+        DOM_APP_NAME: Dom
+        DOM_FLAVOR: prod
+        DOM_APP_GROUP: group.$(DOM_BUNDLE_PREFIX)
+  DomTest:
+    templates: [DomApp]
+    settings:
+      base:
+        PRODUCT_NAME: Dom Test
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).test
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconTest
+        DOM_FLAVOR: test
+        DOM_APP_GROUP: group.$(DOM_BUNDLE_PREFIX).test
+    dependencies:
+      - target: DomTestShare
+        destinationFilters: [iOS]
+    scheme:
+      testTargets: [DomUITests]
+  DomTestShare:
+    templates: [ShareExtension]
+    settings:
+      base:
+        PRODUCT_NAME: DomTestShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).test.share
+        DOM_APP_NAME: Dom Test
+        DOM_FLAVOR: test
+        DOM_APP_GROUP: group.$(DOM_BUNDLE_PREFIX).test
+  DomUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DomUITests
+        excludes:
+          - Fixture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).uitests
+        TEST_TARGET_NAME: DomTest
+        GENERATE_INFOPLIST_FILE: YES
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: DomTest

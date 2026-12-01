@@ -1,0 +1,34 @@
+{
+  "addedAt" : "2026-11-20T17:02:11Z",
+  "amount" : {
+    "currency" : "USD",
+    "minor" : 131200
+  },
+  "documentDate" : "2026-11-20",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-12-28",
+  "fileName" : "2026-11-20 · Bramblewood Auto · Car insurance · Renewal.pdf",
+  "fileSize" : 26729,
+  "folder" : "Inbox",
+  "id" : "7d2b3decf93f7050c3cd807c979118d6f3baa2dda43ef9a8df1aaabba0ed2899",
+  "labels" : [
+    "Car insurance"
+  ],
+  "originalFileName" : "Scan 2026-11-20 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "payment" : "toPay",
+  "readAt" : "2026-11-20T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Bramblewood Auto",
+  "senderFull" : "Bramblewood Auto Insurance",
+  "state" : "ready",
+  "subject" : "Renewal",
+  "suggestedFolder" : "Car/Insurance",
+  "toDo" : "Pay Bramblewood Auto $1,312.00",
+  "type" : "Car insurance"
+}

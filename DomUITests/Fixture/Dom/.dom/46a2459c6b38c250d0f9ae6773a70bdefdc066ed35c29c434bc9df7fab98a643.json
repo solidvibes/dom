@@ -1,0 +1,41 @@
+{
+  "addedAt" : "2026-08-01T10:05:00Z",
+  "documentDate" : "2026-08-01",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "facts" : {
+    "fields" : {
+      "costPerYear" : {
+        "currency" : "EUR",
+        "minor" : 18000
+      },
+      "covers" : "home contents",
+      "end" : "2036-08-31",
+      "insurer" : "Heimschutz",
+      "noticePeriod" : {
+        "count" : 3,
+        "unit" : "month"
+      },
+      "start" : "2026-09-01"
+    },
+    "kind" : "insurance",
+    "thing" : "Seeweg 3"
+  },
+  "fileName" : "2026-08-01 · Heimschutz · Insurance policy · Home.pdf",
+  "fileSize" : 722,
+  "folder" : "Apartment/Insurance",
+  "id" : "46a2459c6b38c250d0f9ae6773a70bdefdc066ed35c29c434bc9df7fab98a643",
+  "originalFileName" : "Scan 2026-08-01 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-08-01T10:05:00Z",
+  "schema" : 1,
+  "sender" : "Heimschutz",
+  "state" : "filed",
+  "subject" : "Home",
+  "suggestedFolder" : "Apartment/Insurance",
+  "type" : "Insurance policy"
+}

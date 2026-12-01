@@ -1,0 +1,3 @@
+DEVELOPMENT_TEAM = <your team ID>
+DOM_BUNDLE_PREFIX = <your reverse domain, e.g. com.example.dom>
+CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development

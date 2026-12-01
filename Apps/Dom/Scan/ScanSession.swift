@@ -1,0 +1,59 @@
+#if os(iOS)
+import DomCore
+import Foundation
+import Observation
+import SwiftUI
+import VisionKit
+
+/// One batch of letters: scan, save into Inbox as one PDF, then "Next letter" or "Done". Nothing goes to Photos.
+@MainActor
+@Observable
+final class ScanSession {
+    enum Step: Equatable {
+        case scanning, saving, saved(pages: Int), failed
+    }
+
+    nonisolated static let jpegQuality = 0.75
+
+    /// Nil when the scanner isn't showing.
+    var step: Step?
+    /// Letters saved in this batch.
+    private(set) var letters = 0
+
+    func begin() {
+        letters = 0
+        step = .scanning
+    }
+
+    func nextLetter() {
+        step = .scanning
+    }
+
+    func failed() {
+        step = .failed
+    }
+
+    func end() {
+        step = nil
+    }
+
+    func save(_ scan: VNDocumentCameraScan, into folder: DomFolder) async {
+        step = .saving
+        let pages = scan.pageCount
+        let name = InboxWriter.scanName(at: .now)
+        let saved = await Task.detached {
+            (try? InboxWriter.write(named: name, into: folder) { url in
+                try ImageToPDF.makePDF(pageCount: pages, quality: Self.jpegQuality, to: url) { scan.imageOfPage(at: $0).cgImage }
+            }) != nil
+        }.value
+        if saved {
+            letters += 1
+            step = .saved(pages: pages)
+            AccessibilityNotification.Announcement("Letter \(letters) saved").post()
+        } else {
+            step = .failed
+            AccessibilityNotification.Announcement("This letter wasn't saved").post()
+        }
+    }
+}
+#endif

@@ -1,0 +1,17 @@
+{
+  "generator": "solidvibes init",
+  "note": "solidvibes:generated. Made by solidvibes init; replaced the next time it runs.",
+  "sv": "0.1.12",
+  "profile": { "name": "blank", "version": "0.1.0" },
+  "agents": ["claude"],
+  "generated": [
+    { "path": ".solidvibes/.gitignore", "source": "sv 0.1.12", "version": "0.1.12", "hash": "sha256:b2daeb4253ef3c1e2d0c91e3d63351026636eeda5da4de40a5b676f98eb11251" },
+    { "path": ".solidvibes/agents.md", "source": "sv 0.1.12 (setup/agents/)", "version": "0.1.12", "hash": "sha256:8a082d00f3f9dc73d93ab05396f604fa55647021009c1e7dcebeece2123dd1d3" },
+    { "path": ".solidvibes/factory-contract.md", "source": "sv 0.1.12 (setup/templates/factory-contract.md)", "version": "0.1.12", "hash": "sha256:20a761610d5729c0ceb23102b75e5d8f2aee95f23db88bf0afb6c3cce7f2997a" },
+    { "path": "AGENTS.md", "block": "audience", "source": "sv 0.1.12 (setup/templates/AGENTS.md)", "version": "0.1.12", "hash": "sha256:e6ed9686ec1c3ebb3bcea2236fffa054e7b4d74e7c13804073d8d560698e9931" },
+    { "path": "AGENTS.md", "block": "routing", "source": "sv 0.1.12 (setup/templates/AGENTS.md)", "version": "0.1.12", "hash": "sha256:98f820f8ce2279a95cb8e1a9147b1bf1b3fb454efea71533c3bb2ca59b6f2e8d" },
+    { "path": "AGENTS.md", "block": "visuals", "source": "sv 0.1.12 (setup/templates/AGENTS.md)", "version": "0.1.12", "hash": "sha256:cb87dfb267a43ba3163d822cf74dd6b8fa5f5627c065d40ac78940d4a2b1cf6f" },
+    { "path": "docs/CONVENTIONS.md", "source": "sv 0.1.12 (setup/templates/docs/CONVENTIONS.md)", "version": "0.1.12", "hash": "sha256:19372be54bc182a039c3611ab91c1bce8f04e9bbebb75296413267144dbe23f4" }
+  ],
+  "links": []
+}

@@ -1,0 +1,209 @@
+import DomCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+#if os(iOS)
+/// Inbox · Upcoming · Folders · Search: a floating glass bar sized like iOS 26's own, with the round Scan button beside it.
+/// The Scan button zooms into the scanner and back; holding it also offers Add from Files. The bar steps aside while a screen is pushed, so its actions stay clear.
+struct RootTabView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var scanZoom
+    /// The sample bar and the tab bar float over the tabs; a tab's screens don't take a TabView's inset, so each keeps clear itself.
+    @State private var barsHeight: CGFloat = 0
+    /// The home indicator's inset. The tab bar is placed from it, because iOS 26 doesn't let it ignore the safe area here.
+    @State private var bottomInset: CGFloat = 0
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            Tab(DomTab.inbox.title, systemImage: DomTab.inbox.systemImage, value: DomTab.inbox) {
+                InboxView().hidingSystemTabBar()
+            }
+            Tab(DomTab.upcoming.title, systemImage: DomTab.upcoming.systemImage, value: DomTab.upcoming) {
+                UpcomingView().hidingSystemTabBar()
+            }
+            Tab(DomTab.folders.title, systemImage: DomTab.folders.systemImage, value: DomTab.folders) {
+                FoldersView().hidingSystemTabBar()
+            }
+            Tab(DomTab.search.title, systemImage: DomTab.search.systemImage, value: DomTab.search) {
+                SearchView().hidingSystemTabBar()
+            }
+        }
+        .environment(\.floatingBarsHeight, barsHeight)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                if let offer = model.ruleOffer {
+                    RuleOfferToast(offer: offer)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                if let offer = model.undoOffer {
+                    UndoToast(offer: offer)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                VStack(spacing: 8) {
+                    if model.isSample {
+                        SampleBar()
+                            .clipShape(.capsule)
+                            .padding(.horizontal, 21)
+                    }
+                    if !isPushed {
+                        DomTabBar(selection: $model.tab, scanZoom: scanZoom, addFromFiles: { model.isImporting = true }) {
+                            Task { await model.startScan() }
+                        }
+                        .padding(.bottom, DomTabBar.bottomGap - bottomInset)
+                            .transition(reduceMotion ? .opacity : .offset(y: 120).combined(with: .opacity))
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
+            }
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.undoOffer?.id)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.ruleOffer?.id)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: model.ruleOffer?.saved)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: isPushed)
+        }
+        .sensoryFeedback(.selection, trigger: model.tab)
+        .fileImporter(isPresented: $model.isImporting, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            guard case .success(let files) = result, !files.isEmpty else { return }
+            model.tab = .inbox
+            Task { await model.addToInbox(files) }
+        }
+        .fullScreenCover(isPresented: Binding(get: { model.scan.step != nil }, set: { if !$0 { model.scan.end() } })) {
+            ScanFlowView(session: model.scan)
+                .zoomTransition(from: DomTabBar.scanID, in: scanZoom)
+        }
+    }
+
+    private var isPushed: Bool {
+        switch model.tab {
+        case .inbox: !model.inboxPath.isEmpty
+        case .upcoming: !model.upcomingPath.isEmpty
+        case .folders: !model.foldersPath.isEmpty
+        case .search: !model.searchPath.isEmpty
+        }
+    }
+}
+
+private extension View {
+    func hidingSystemTabBar() -> some View {
+        toolbarVisibility(.hidden, for: .tabBar)
+    }
+}
+
+/// The glass bar and the round Scan button, drawn by Dom because iOS's own bar fills the width.
+/// Height, bottom gap, side margins, pill, icon and label sizes are measured from iOS 26's tab bar on an iPhone 17.
+struct DomTabBar: View {
+    static let scanID = "scan"
+    /// From the bottom edge of the screen to the bottom of the bar.
+    static let bottomGap: CGFloat = 21
+    private static let height: CGFloat = 62
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pill
+    @Binding var selection: DomTab
+    let scanZoom: Namespace.ID
+    let addFromFiles: () -> Void
+    let scan: () -> Void
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 0) {
+                    ForEach(DomTab.allCases) { tab in
+                        tabButton(tab)
+                    }
+                }
+                .padding(4)
+                .frame(height: Self.height)
+                .domGlass(.regular.interactive(), in: .capsule)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Tabs")
+
+                Button(action: scan) {
+                    Image(systemName: "doc.viewfinder")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(DomTheme.onPrimary)
+                        .frame(width: Self.height, height: Self.height)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .domGlass(.regular.tint(DomTheme.ink).interactive(), solid: DomTheme.ink, in: .circle)
+                .matchedTransitionSource(id: Self.scanID, in: scanZoom)
+                .contextMenu {
+                    Button("Scan Letter", systemImage: "doc.viewfinder", action: scan)
+                    Button("Add from Files", systemImage: "folder", action: addFromFiles)
+                }
+                .accessibilityLabel("Scan")
+                .accessibilityHint("Scans a paper letter into Inbox.")
+                .accessibilityAction(named: "Add from Files", addFromFiles)
+            }
+        }
+        .padding(.horizontal, 21)
+    }
+
+    private func tabButton(_ tab: DomTab) -> some View {
+        let selected = selection == tab
+        return Button {
+            if reduceMotion {
+                selection = tab
+            } else {
+                withAnimation(.spring(duration: 0.35, bounce: 0.2)) { selection = tab }
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Image(systemName: tab.systemImage)
+                    .symbolVariant(selected ? .fill : .none)
+                    .font(.system(size: 23, weight: .medium))
+                    .frame(height: 28)
+                Text(tab.title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(selected ? DomTheme.ink : DomTheme.muted)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(DomTheme.tabPill)
+                        .matchedGeometryEffect(id: "pill", in: pill)
+                }
+            }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer()
+    }
+}
+#endif
+
+struct UndoToast: View {
+    @Environment(AppModel.self) private var model
+    let offer: UndoOffer
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Label {
+                Text(offer.message).foregroundStyle(DomTheme.ink)
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(DomTheme.success)
+            }
+            .font(.subheadline.weight(.medium))
+            Spacer(minLength: 8)
+            Button("Undo") {
+                Task { await model.undoFiling() }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(DomTheme.ink)
+            .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .domGlass(.regular, in: .capsule)
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .contain)
+    }
+}

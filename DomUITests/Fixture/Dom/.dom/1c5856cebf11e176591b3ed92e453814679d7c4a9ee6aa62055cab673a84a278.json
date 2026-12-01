@@ -1,0 +1,27 @@
+{
+  "addedAt" : "2026-09-30T16:20:00Z",
+  "documentDate" : "2026-09-30",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-09-30 · Norvik GmbH · Payslip · September.pdf",
+  "fileSize" : 691,
+  "folder" : "Work/Norvik GmbH",
+  "id" : "1c5856cebf11e176591b3ed92e453814679d7c4a9ee6aa62055cab673a84a278",
+  "labels" : [
+    "Salary"
+  ],
+  "originalFileName" : "Scan 2026-09-30 at 18.20.00.pdf",
+  "pageCount" : 1,
+  "readAgain" : "2026-11-29T08:00:00Z",
+  "readAt" : "2026-09-30T16:21:30Z",
+  "schema" : 1,
+  "sender" : "Norvik GmbH",
+  "state" : "filed",
+  "subject" : "September",
+  "suggestedFolder" : "Work/Norvik GmbH",
+  "type" : "Payslip"
+}

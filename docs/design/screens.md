@@ -1,0 +1,180 @@
+# Screens
+
+The screens in the Warm Studio look (`direction.md`, `system.md`). Mockups: the "Dom Screens" page made with the plan `docs/plans/2026-11-29-app-redesign.md`. All letters shown are made up.
+
+Folder paths, labels and filing behave as `docs/plans/2026-11-29-subfolders-and-labels.md` says; this file only says where they sit and how they look.
+
+## The map
+
+```mermaid
+flowchart LR
+  Choose["Choose your Dom folder"] --> Inbox
+  subgraph Tabs["iPhone tab bar · Mac sidebar"]
+    Inbox
+    Upcoming
+    Folders
+    Search
+  end
+  Scan(("Scan")) --> Camera["Apple's scanner"] --> Saved["Letter saved"] --> Inbox
+  Inbox --> Doc["Document"]
+  Upcoming --> Doc
+  Upcoming --> Flight["Flight"]
+  Upcoming --> ADay["A day (from Week or Month)"]
+  Upcoming --> ShowIn["Show in Upcoming"]
+  Folders --> Folder["A folder"] --> Folder
+  Folder --> Home["Folder home (top on iPhone, right side on Mac)"] --> Doc
+  Folder --> Doc
+  Folders --> Label["A label"] --> Doc
+  Folders --> PutAway["To put away"] --> Doc
+  Folders --> EditF["Edit Folders"]
+  Search --> Doc
+  Search --> Label
+  Doc --> PDF["Open PDF (a read-only copy)"]
+  Doc --> Picker["Folder picker"]
+  Doc --> Label
+```
+
+Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan. Back always works (system back, swipe, ⌘[ on the Mac).
+
+## Everywhere
+
+- Paper behind every screen; content in flat Surface cards or Surface groups; 20 pt side margin on iPhone.
+- Screen titles are the system navigation titles. One sentence under the title on Inbox only.
+- Letter cards carry a first-page thumbnail. The iPhone never downloads a PDF to show it: the thumbnail is a small picture Dom Sorter writes (see `docs/how-it-works/dom-folder.md`).
+- Light and dark follow the system. The TEST badge stays on Dom Test's main screens.
+
+## Inbox
+
+**Purpose:** see what came in and file it.
+
+- **Where things sit (iPhone):** title "Inbox"; the sentence ("Good evening. 2 letters are ready to file, 1 needs a look."); sections Ready to file, Needs a look, Being read, each a header with its count and letter cards; **File all as suggested** (ink button) under the Ready section, within thumb reach once scrolled; tab bar and Scan at the bottom.
+- **Card (ready):** thumbnail · sender · "Car insurance · 3 Dec" · folder chip `→ Car` (or `→ Work › Norvik GmbH`, or `New · …` for a new topic or employer; `→ Car › Insurance · your rule` while one of your rules made the suggestion, read out "Suggested folder: Car, Insurance. From your rule."), payment chip (`creditcard` "To pay", or `checkmark.circle` "Paid" in muted words; none, no chip) and to-do chip (blue dot + "Pay €1,490.64 by 1 Jan 2027"); "Nothing to do" is plain muted text, not a chip.
+- **States:**
+  - Full: as above.
+  - Empty: full screen "All sorted." with "Nothing new. Scan a letter, or add PDFs and photos from Files." (Mac: "Nothing new. Drop PDFs or photos here to add them.") No sentence, no sections.
+  - Being read only: sentence "Nothing to file yet. 1 letter is being read."; card with placeholder page and "Reading on the Mac…" (or "Waiting for the Mac" with `moon.zzz`).
+  - Needs a look: card with `exclamationmark.circle` and the reason ("Dom couldn't read this one").
+  - Loading (first open): system progress in the middle, no skeleton.
+  - Error: "Can't open your folder" / "Check that iCloud Drive is on, then pull down to try again." with **Choose Folder Again**.
+- **Sentence rules:** greeting by local time (Good morning 5–12, Good afternoon 12–18, Good evening otherwise), then counts: "2 letters are ready to file." / "1 letter is ready to file." / "…, 1 needs a look." / "Nothing to file yet. 1 letter is being read." Empty Inbox shows "All sorted." instead.
+- **After File all:** cards leave with the system list animation, success haptic, the Undo toast for 8 seconds; if Inbox is now empty, "All sorted." fades in.
+- **Rule question** (after filing one letter somewhere other than its suggestion): a glass card at the bottom, radius 24, padding 16, above the Undo toast when both show: muted "Filed in Car › Insurance.", ink semibold "Always put letters from HKV in Car › Insurance?", then **Always** (ink) and **Just this once** (secondary), side by side or stacked when the text is large. No timer. After Always: `checkmark.circle.fill` + "Saved. Dom puts the next letter from HKV in Car › Insurance." (or "Saved. Your rule “From HKV Group” comes first for this letter. Change the order in Settings."), announced, gone after 8 seconds. Identifier `rule-offer`.
+
+## Document
+
+**Purpose:** see what a letter is and what to do, fix what Dom got wrong, file it.
+
+- **iPhone, top to bottom:** toolbar (Back, **Open PDF**, **Edit**); summary card; labels row; the pages (big: full width, A4 shape, swipe between pages, "Page 1 of 2" under them); Details list (From, Type, Subject, Date, Amount: the grouped list the owner liked, now on Surface); Filing (Folder control, a muted "Suggested by your rule: From HKV" line while a rule made the suggestion, Paper copy, File name); **File in Car** (ink, full width) while in Inbox.
+- **Summary card:** status ("Ready to file", "Needs a look", "Filed in Work › Norvik GmbH"); sender big; "Car insurance · Renewal" muted; "Letter of 3 Dec 2026"; large chips Amount €1,490.64 and Due 1 Jan 2027; divider; to-do "Pay the car insurance" with switch rows "Reminder in Dom list" and "Show on calendar".
+- **States:**
+  - Ready (HKV): as above; File button "File in Car".
+  - Nothing to do (Norvik, in Inbox): `checkmark.circle` "Nothing to do", hint "Add a to-do with Edit to get a reminder."; no switches unless there is a due date.
+  - Filed (Norvik): status "Filed in Work › Norvik GmbH", folder read-only, no File button.
+  - Past due date: grey chip `clock` "Was due 15 Nov 2026"; with a to-do and no reminder (and the reminder not turned off): "This date has passed, so Dom made no reminder. You can still turn one on." The switch stays usable.
+  - Needs a look: reason at the top of the card and "Check the details and fix them with Edit."
+  - New topic suggested: the Folder control shows `New · Car › Parking`; button "File in new topic “Parking”", and under the Folder control a muted line "“Parking” joins the topics for Car, so Dom can use it next time." A new employer: button "File in new employer “Acme GmbH”". A listed topic not made yet (Work › Norvik GmbH › Payroll): plain `Work › Norvik GmbH › Payroll`, button "File in Payroll".
+  - Payment: under the Amount and Due chips, a Payment menu button (`creditcard` / `checkmark.circle` in a Paper capsule, 44 pt high) showing To pay, Paid or No payment; the menu lists the three with a check on the current one.
+  - Editing: the card and labels row give way to the fields (From, Type, Subject, Date, Amount, To do, Due date); the pages stay visible above the fields (smaller), so you can read while you fix; Filing stays with the live file name; toolbar Cancel / Done (⌘↩ on the Mac).
+  - Getting from iCloud: pages area shows "Getting the letter from iCloud…"; Open PDF is disabled until it is here.
+  - Replacement question (`docs/how-it-works/folder-home.md`): a Surface card under the summary card: "Replaces your 2025 Kestrel car insurance?" (heading), "Car will show this one. The old letter stays where it is." (muted; in Inbox: "Car will show this one once you file it. The old letter stays where it is."), **Replace** (ink) and **Keep both** (secondary). After a tap the card leaves and the Undo toast shows "Replaced" or "Kept both" for 8 seconds.
+  - Facts: a Facts group after Details on Surface: heading = the kind ("Car insurance"), the thing, one row per set field (label muted, value ink, tabular digits), extra facts as one small muted line, then "Replaces Kestrel · Insurance policy, 10 Nov 2025 ›" or "Replaced by Kestrel · Insurance policy, 12 Nov 2026 ›" (opens that letter). No facts: no group.
+  - Editing facts: a Facts group after the other fields: Kind (menu: None and the six kinds), Thing, the kind's fields (dates with a clear button, amounts like Amount, notice as a number and a unit), Extra facts (up to 3 label and value rows, Add extra fact, remove), and Replaces with Remove when set.
+- **Open PDF:** opens a read-only copy, never the original: Quick Look full screen on the iPhone (no Markup), the Mac's PDF app on the Mac (Preview shows it as locked). Mac help text: "Opens a copy, so the original stays as it is."
+
+## Upcoming
+
+**Purpose:** what's coming up from the calendars, lists and birthdays you chose, as a list or a calendar.
+
+- **Where things sit:** title "Upcoming", toolbar button **Show in Upcoming**; under the title the switch **List · Day · Week · Month** (segmented; "View: Month" menu at accessibility text sizes; remembered on each device).
+- **List:** sections Today, This week, Later, No date, each a Surface group of rows. A row: time or day, title, a muted `calendar` symbol and the calendar's name (no colour). Dom to-dos have a blue dot and "Open letter".
+- **Period header** (Day, Week, Month): title on the left ("Tuesday 15 December", "23–29 November", "December 2026"; the year when it isn't this one), ‹ **Today** › on the right (secondary capsule, 44 pt arrows); under the title at large text sizes.
+- **Day:** the day's rows in one Surface group, without the weekday; on today an **Overdue** group first.
+- **Week:** the seven days in a strip on Paper ("Mon" over the number, marks under it, a hairline under the strip, no card), then the week's things grouped by day ("Tuesday 15 December  2"), days without anything left out.
+- **Month:** Apple's iPhone month: weekday letters, then the grid edge to edge with a hairline between weeks (no card, no vertical lines); days of the months around it muted, without marks.
+- **Day cell:** number in tabular digits (stops growing at xxxLarge; Large Content Viewer), up to three 6 pt marks: Dom blue dot (Dom to-do), Muted dot (events and other reminders; no calendar colours), ink ring (birthday). Today: ink circle, on-primary number. Selected (Mac): Surface cell, semibold number, no blue. Only other months' days have a muted number. Pressed: Line fill with every text in ink.
+- **Moving:** ‹ › or a sideways swipe on the Week strip or Month grid (not on Day's list); the new period pushes in from its side, a crossfade under Reduce Motion; a light selection tap; VoiceOver hears the new title.
+- **Tapping a day** (iPhone) pushes that Day with Back; Back returns to Week or Month on the day you ended on.
+- **States:** full; empty (List: "Nothing coming up in the next 90 days."; Day: "Nothing on this day."; Week: "Nothing this week."; Month: days without marks); access off (a row asking for Calendar, Reminders or Contacts, ink button, above every view); loading (system progress).
+
+## Folders
+
+**Purpose:** find any filed letter by where it lives or by label.
+
+- **Where things sit:** title "Folders", Edit in the toolbar; a Surface group of the top folders (`folder`, name, muted total including subfolders, chevron); **Tidy up** group (header "Tidy up" with the number of cards; hidden when there are none) with one tidy-up card each; **Labels** group (`tag`, name, count, most used first; hidden when there are none); **Paper copies** group with To put away.
+- **Tidy-up card:** Surface card, radius 24, padding 20. `folder.badge.gearshape` + "Move 4 letters from Car › Kestrel to Car › Insurance" (heading); muted "They get the label “Kestrel”. Car › Kestrel stays." ("It gets" for one letter; no label sentence when the name can't be a label); a To-rule card instead says muted "They're addressed to Example Ventures. Bank & Tax › Tax stays." ("It's" for one letter) and shows in the Tidy up group and on the folder the letters leave; muted "Car › Insurance is made when you move." when the topic folder isn't made yet; ink full-width button "Move 4 letters". States: ready; moving (spinner in the button, every tidy-up card's button disabled); done (the card leaves, toast "Moved 4 letters to Car › Insurance" with Undo, success haptic); some stayed (`exclamationmark.circle` + ink line "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance.", announced); changed meanwhile (notice "Nothing was moved"); none (hidden). Identifiers: `tidy-card`, `tidy-move`, `tidy-stayed`, `tidy-up-list`, `sidebar-tidy-up` (Mac).
+- **States:** full; first time (folders with 0); no labels (Labels hidden); nothing to tidy (Tidy up hidden); error as Inbox.
+
+## A folder
+
+**Purpose:** the letters in one folder, newest first.
+
+- **Where things sit:** title = last part ("Norvik GmbH"); a muted path line under it ("Work › Norvik GmbH"); an old folder's tidy-up cards; on the iPhone the folder home next (see Folder home); type filter chips (from the letters inside); subfolders first (Surface group rows with counts); then letter cards with thumbnails grouped by year; then "Your own files" (placeholder page with `doc`, file name).
+- **Card:** thumbnail · "Norvik GmbH · Payroll statement" · "30 Nov 2026" (and the amount when there is one). No chips.
+- **States:** full; empty with no subfolders ("Nothing in Norvik GmbH yet" / "Letters you file here show up in this list."); empty with subfolders (no message).
+
+## Folder home
+
+**Purpose:** what you have now in this folder, read from its letters (`docs/how-it-works/folder-home.md`). Mockups: `.solidvibes/visuals/folder-home-pages.html`.
+
+- **Where it sits:** Mac: the right side while no letter is picked, title = folder name (title role), "What you have now, from 3 letters" muted under it. iPhone: the first section of the folder screen, under the path line, above subfolders.
+- **Order:** To check (when any), groups by thing, Coming up, **Read folder again** (secondary button; iPhone also in the toolbar ⋯ menu).
+- **Group:** heading = the thing ("VW Golf" semibold, "K-AB 1234" muted; a home: "Lindenstr. 12" with the city muted), plus the subfolder path muted when all of it sits in one subfolder that isn't a topic ("Work › Norvik GmbH"); topic subfolders get no line. Facts about no thing come first under the folder's name.
+- **Fact tile:** a flat Surface card, card radius: kind in small caps muted ("CAR INSURANCE"), the provider (heading), up to 3 rows (label muted left, value ink right, tabular digits) including the deadline row ("Cancel by 30 Nov 2027"), extra facts as one small muted line ("Also: Parking space no. 14"), a hairline, then the source muted ("From Kestrel · Insurance policy, Nov 2026 · replaces 2025"). The whole tile is one button that opens the letter (pressed: Line fill, ink text). Mac: two columns, one at accessibility text sizes; iPhone: one column. No blue.
+- **To check:** a Surface group, heading "To check" with its count; each row "Kestrel · Insurance policy, 12 Nov 2026" over "Replaces 10 Nov 2025?" muted, with **Replace** (ink) and **Keep both** (secondary) under it.
+- **Coming up:** a Surface group, heading "Coming up" with its count; rows: title left ("Book TÜV", "Last day to cancel Kestrel car insurance"), date right muted with tabular digits; tap opens the letter.
+- **States:**
+  - Full: as above.
+  - Empty (no facts, nothing to check): `tray` symbol, "Nothing to keep track of yet" / "Insurance cards, contracts and check-ups you file here show up on this page." Mac: centred in the right side, with Read folder again under it. iPhone: a compact Surface card above the letters, only when the folder has letters.
+  - Reading again: a line under the title with a small spinner, "Reading Car again: 9 letters left." (or "Dom Sorter hasn't been seen since 08:02. Open it on your MacBook to finish this."); Read folder again is off meanwhile. Letter cards show nothing about it (it isn't a "Read again").
+  - Read folder again confirmation: "Read 14 letters again?" / "Dom Sorter on your MacBook reads each letter in Car again for facts and adds reminders for deadlines it finds. Names, folders and to-dos stay as they are." / **Read 14 Letters Again**, Cancel.
+
+## A label
+
+**Purpose:** every letter with one label, across folders.
+
+- **Where things sit:** title "Payroll" with `tag`; letter cards by year, each with its folder path as a muted line ("Work › Norvik GmbH").
+- **States:** full; empty ("No letters with this label").
+
+## Search
+
+**Purpose:** find anything by name, detail or the letter's words.
+
+- **Where things sit:** the system search field ("Names, senders, words in a letter"); results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
+- **States:** before typing ("Search file names, details such as sender or type, and the words in each letter."); results; no results (the system's "No Results for “Babel”" with its spelling hint); index still loading (system progress).
+
+## Scan
+
+**Purpose:** a letter into Inbox in seconds.
+
+- **Entry:** the round ink Scan button beside the tab bar (iPhone), zooming into Apple's scanner; Siri "Scan mail in Dom". The scanner is Apple's own screen. Holding Scan offers Scan Letter and Add from Files; Add from Files is also in the Inbox toolbar, beside Settings.
+- **Tab bar (iPhone):** its bottom sits 21 pt above the screen's bottom edge on every iOS version, like the system bar; it is placed from the measured safe area, not by ignoring it.
+- **Letter saved sheet:** Paper sheet; "Letter 1 saved", "2 pages · in Inbox" muted; **Next letter** (ink) and **Done** (secondary).
+- **States:** saving ("Saving letter…" with progress); saved; failed ("This letter wasn't saved" / "Scan it again. If it keeps failing, check that iCloud Drive has space.", **Scan again**).
+
+## Choose your Dom folder (first open)
+
+**Purpose:** give Dom its folder once.
+
+- **Where things sit:** Paper, centred column: title "Choose your Dom folder" (display), "Your letters live in iCloud Drive › Documents › Dom. Choose that folder once and Dom remembers it." (muted), a drawn path line `iCloud Drive › Documents › Dom` in a Surface card, **Choose Folder** (ink) at the bottom within thumb reach.
+- **States:** first time; the folder can't be opened ("Can't open your folder", "It may have been deleted, or it isn't shared with Dom.", **Choose Folder Again**).
+
+## Mac window
+
+**Purpose:** sorting and finding at the desk.
+
+- **Sidebar (system, Liquid Glass):** Inbox (count), Upcoming, Search; Folders (top folders with counts, To put away, Tidy up with its count when there is something to tidy); Labels (collapsed by default; hidden when none) — owner's call at the gate; reader status at the bottom ("Reader: on · last read 21:16" with a green dot, or "Reader: off since 08:02" and "Letters wait in Inbox until Dom Sorter runs on your MacBook.").
+- **List (middle):** the same screens as the iPhone, in letter cards with thumbnails; the selected card has the blue bar. Inbox shows the sentence under its title.
+- **Detail, wide (detail column ≥ 720 pt):** summary card on the left (up to 420 pt), the pages on the right filling the height, scrolling on their own. Details and Filing under the card. Toolbar: Open PDF (⌘O), Edit, File in Car (⌘↩).
+- **Detail, narrow:** stacked as on the iPhone: card, pages (up to 560 pt high), Details, Filing.
+- **Upcoming:** the middle column is always the List; the right column is always the calendar on Paper. Its period header: title left, then a segmented **Week · Month** switch, then ‹ **Today** ›; stacked under the title when narrow. Month: weekday names pinned on top, each week row as tall as its busiest day, every line shown (time muted, title ink, cut short at the end), the month scrolls; the days of the months around show their lines with muted titles; today's cell lists overdue reminders first with a muted "Overdue" in place of the time. Week: the day row and all-day strip pinned on top inside the week's scroll, the strip with every item (all-day bars, then today's overdue reminders, then the rest). The chosen day: Surface, no blue. Clicking a day scrolls the List to it. A letter or flight opens as a sheet over Upcoming with **Done** (Esc); no Back bar. States: full; quiet month (rows fill the window); busy month (scrolls); access off (rows in the List, calendar empty); loading (system progress).
+- **States:** no letter selected ("No letter selected" / "Choose a letter from the list."), except in a folder, where the right side shows the folder home; all sorted (the list shows "All sorted." and the detail stays empty); dragging files over Inbox (Inbox row and list highlighted with a Dom blue outline, "Drop to add to Inbox"); editing (pages stay on the right, fields replace the card).
+
+## Settings bits
+
+- **Settings** (iPhone: sheet from the `gearshape` button in the Inbox toolbar, Done to close, Edit on the left while there are rules; Mac: Dom › Settings… window, at least 460 × 560): Paper, rows on Surface, four sections with section headers. **Sorting rules**: each rule a row, title "From HKV" in ink, folder "Car › Insurance" muted, then "Not made yet" (muted, `folder.badge.plus`) or "Folder not found" (ink, `exclamationmark.circle`); "Add a rule…" (ink semibold, `plus`); the footer line, or the empty line. **Topics**: top folders (`folder`) with a muted count, pushing a folder's topics ("Made" / "Not made yet", "Add topic…" asking for a name in an alert; Rename… and Remove in each topic's menu, swipe and VoiceOver actions; Rename… is one alert with the name field, **Rename** and Cancel, naming the letters that move when its folder is made; Remove asks first, naming the letters that stay, when its folder is made). **Dom Sorter**: Status, Last letter, AI model, Mac as label and muted value. **Upcoming**: "Calendars and lists" with "3 shown" and a chevron, opening Show in Upcoming as a sheet.
+- **Rule editor** (sheet "New Rule" / "Edit Rule"): From / To segmented, Name (label and field, prompt "Sender" or "Name on the address"), a muted line saying what it matches and, for a name under 2 letters or numbers, `exclamationmark.circle` "Use at least 2 letters or numbers."; Folder row opening the folder list; footer "The rule only sets the suggestion. Nothing is filed until you tap File." Cancel and Save (off until there is a name and a folder).
+
+- **Show in Upcoming** (sheet): Show all / Hide all, then calendars and lists by account, each with its colour dot and an ink switch; Birthdays switch. Unchanged behaviour, new look.
+- **Edit Folders** (sheet): folders as rows, Rename, **Add Folder**; the rename confirmation keeps its words.
+- **Folder picker** sheet: Paper sheet, rows on Surface, a "Search folders" field, then Suggested, Recent (the last 5 folders filed into on this device, without the suggestion) and Folders (the tree, then New folder…). Typing shows one flat list of full paths ("Car › Insurance"), "Made when you file" kept; nothing found: muted "No folder called “Garden”" and New folder… with the typed words filled in. Opened for a rule: no Suggested, no New folder….
+- **Reader status** on the Mac sidebar footer (see Mac window).

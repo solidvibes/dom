@@ -1,0 +1,195 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.98431,0.98039,0.97255,1.00000",
+          "extended-srgb:0.92549,0.90196,0.87059,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.18039,0.16078,0.14118,1.00000",
+          "extended-srgb:0.08627,0.07843,0.07059,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Test",
+      "layers": [
+        {
+          "name": "band",
+          "glass": false,
+          "hidden": false,
+          "opacity": 1,
+          "image-name": "band.png",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Pocket",
+      "layers": [
+        {
+          "name": "pocket",
+          "glass": true,
+          "hidden": false,
+          "opacity": 1,
+          "image-name": "pocket.svg",
+          "image-name-specializations": [
+            {
+              "value": "pocket.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "pocket-dark.svg"
+            }
+          ],
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Letter",
+      "layers": [
+        {
+          "name": "dot",
+          "glass": true,
+          "hidden": false,
+          "opacity": 1,
+          "image-name": "dot.svg",
+          "image-name-specializations": [
+            {
+              "value": "dot.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "dot-dark.svg"
+            }
+          ],
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "letter",
+          "glass": true,
+          "hidden": false,
+          "opacity": 1,
+          "image-name": "letter.svg",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Flap",
+      "layers": [
+        {
+          "name": "flap",
+          "glass": true,
+          "hidden": false,
+          "opacity": 1,
+          "image-name": "flap.svg",
+          "image-name-specializations": [
+            {
+              "value": "flap.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "flap-dark.svg"
+            }
+          ],
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

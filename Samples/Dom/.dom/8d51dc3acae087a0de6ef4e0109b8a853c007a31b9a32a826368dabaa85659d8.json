@@ -1,0 +1,29 @@
+{
+  "addedAt" : "2026-11-05T17:02:11Z",
+  "amount" : {
+    "currency" : "USD",
+    "minor" : 124018
+  },
+  "documentDate" : "2026-11-05",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-11-05 · Harborlight Card · Statement · October.pdf",
+  "fileSize" : 26482,
+  "folder" : "Bank & Tax/Bank",
+  "id" : "8d51dc3acae087a0de6ef4e0109b8a853c007a31b9a32a826368dabaa85659d8",
+  "originalFileName" : "Scan 2026-11-05 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "payment" : "paid",
+  "readAt" : "2026-11-05T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Harborlight Card",
+  "senderFull" : "Harborlight Card Services",
+  "state" : "filed",
+  "subject" : "October",
+  "suggestedFolder" : "Bank & Tax/Bank",
+  "type" : "Statement"
+}

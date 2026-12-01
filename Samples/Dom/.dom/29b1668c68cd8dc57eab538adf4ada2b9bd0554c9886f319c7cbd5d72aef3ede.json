@@ -1,0 +1,25 @@
+{
+  "addedAt" : "2026-11-18T17:02:11Z",
+  "documentDate" : "2026-11-18",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-11-18 · Linden County Tax Office · Notice · Tax 2025.pdf",
+  "fileSize" : 25634,
+  "folder" : "Inbox",
+  "id" : "29b1668c68cd8dc57eab538adf4ada2b9bd0554c9886f319c7cbd5d72aef3ede",
+  "originalFileName" : "Scan 2026-11-18 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-11-18T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Linden County Tax Office",
+  "senderFull" : "Linden County Tax Office",
+  "state" : "ready",
+  "subject" : "Tax 2025",
+  "suggestedByRule" : "sample-rule-linden-county",
+  "suggestedFolder" : "Bank & Tax/Tax",
+  "type" : "Notice"
+}

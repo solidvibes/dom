@@ -1,0 +1,35 @@
+{
+  "addedAt" : "2026-11-24T17:02:11Z",
+  "amount" : {
+    "currency" : "USD",
+    "minor" : 8420
+  },
+  "documentDate" : "2026-11-24",
+  "done" : {
+    "event" : false,
+    "reminder" : false,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "dueDate" : "2026-12-15",
+  "fileName" : "2026-11-24 · Tallow Creek Electric · Electric bill · November.pdf",
+  "fileSize" : 25635,
+  "folder" : "Inbox",
+  "id" : "754236c97e6d132afce0ec4201ae3910ca796009cb922bd417667bb9b2682c9b",
+  "labels" : [
+    "Electricity"
+  ],
+  "originalFileName" : "Scan 2026-11-24 at 18.02.11.pdf",
+  "pageCount" : 1,
+  "payment" : "toPay",
+  "readAt" : "2026-11-24T17:03:41Z",
+  "schema" : 1,
+  "sender" : "Tallow Creek Electric",
+  "senderFull" : "Tallow Creek Electric Co-op",
+  "state" : "ready",
+  "subject" : "November",
+  "suggestedByRule" : "sample-rule-tallow-creek",
+  "suggestedFolder" : "Apartment/Energy",
+  "toDo" : "Pay Tallow Creek Electric $84.20",
+  "type" : "Electric bill"
+}
