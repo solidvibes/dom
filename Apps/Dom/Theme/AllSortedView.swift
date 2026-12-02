@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// Inbox when it is empty: "All sorted." big and centred on Paper, with one muted line. No picture.
+/// Inbox when it is empty: "All sorted." (or "Ready for your first letter." before any) big and centred on Paper, with one muted line. No picture.
 /// It fades in and grows from 96 %; under Reduce Motion it only fades.
 struct AllSortedView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var tracking: CGFloat = -0.6
     @State private var isShown = false
+    var title = "All sorted."
     let message: String
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("All sorted.")
+            Text(title)
                 .font(.largeTitle.weight(.semibold))
                 .tracking(tracking)
                 .foregroundStyle(DomTheme.ink)

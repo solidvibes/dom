@@ -76,26 +76,28 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 }
 #endif
 
-/// On the Mac's first run, welcome and reading setup around the folder pick. The folder pick until there is a folder, then the tabs (the Mac window on the Mac), refreshed every 10 seconds while in front.
+/// On a first open, the first-run screens around the folder pick. The folder pick until there is a folder, then the tabs (the Mac window on the Mac), refreshed every 10 seconds while in front.
 struct ContentRoot: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
-            #if os(macOS)
-            if model.firstRun == .welcome {
-                WelcomeView()
-            } else if model.firstRun == .reading {
-                ReadingSetupView(reader: model.reading)
+            if let step = model.firstRun, step != .folder {
+                FirstRunView(step: step)
+                    .id(step)
+                    .transition(reduceMotion ? .opacity : .asymmetric(
+                        insertion: .move(edge: .trailing).combined(with: .opacity),
+                        removal: .move(edge: .leading).combined(with: .opacity)
+                    ))
             } else {
                 folderOrTabs
             }
-            #else
-            folderOrTabs
-            #endif
         }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.4), value: model.firstRun)
+        .sensoryFeedback(.selection, trigger: model.firstRun)
         .sensoryFeedback(.success, trigger: model.filedCount)
         .sensoryFeedback(.warning, trigger: model.notice?.id) { _, id in id != nil }
         .alert(

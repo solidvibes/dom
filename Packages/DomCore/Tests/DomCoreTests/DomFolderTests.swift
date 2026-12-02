@@ -27,6 +27,49 @@ struct DomFolderTests {
         #expect(try temp.names(in: dom.root) == [".dom", "Inbox", "Insurance"])
     }
 
+    @Test func aPickedDomFolderIsUsedAsItIs() throws {
+        let temp = try TempFolder()
+        let dom = temp.url.appending(path: "Dom", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dom, withIntermediateDirectories: true)
+        #expect(try DomFolder.root(forPick: dom, name: "Dom", otherName: "Dom Test", inboxMeansOurs: true) == dom)
+        #expect(try temp.names(in: dom).isEmpty)
+    }
+
+    @Test func aPickedFolderWithAnInboxIsUsedAsItIs() throws {
+        let temp = try TempFolder()
+        try FileManager.default.createDirectory(at: temp.url.appending(path: "Inbox"), withIntermediateDirectories: true)
+        #expect(try DomFolder.root(forPick: temp.url, name: "Dom", otherName: "Dom Test", inboxMeansOurs: true) == temp.url)
+    }
+
+    @Test func anyOtherFolderGetsADomFolderInside() throws {
+        let temp = try TempFolder()
+        try temp.file("Tax 2025.pdf")
+        let root = try DomFolder.root(forPick: temp.url, name: "Dom", otherName: "Dom Test", inboxMeansOurs: true)
+        #expect(root.lastPathComponent == "Dom")
+        #expect(try temp.names(in: temp.url) == ["Dom", "Tax 2025.pdf"])
+        #expect(try DomFolder.root(forPick: temp.url, name: "Dom", otherName: "Dom Test", inboxMeansOurs: true) == root)
+    }
+
+    @Test func theOtherAppsFolderIsRefused() throws {
+        let temp = try TempFolder()
+        let test = temp.url.appending(path: "Dom Test", directoryHint: .isDirectory)
+        let real = temp.url.appending(path: "Dom", directoryHint: .isDirectory)
+        let renamed = temp.url.appending(path: "Papers", directoryHint: .isDirectory)
+        for folder in [test, real, renamed.appending(path: "Inbox")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        #expect(throws: DomFolder.PickError.otherAppsFolder) {
+            try DomFolder.root(forPick: test, name: "Dom", otherName: "Dom Test", inboxMeansOurs: true)
+        }
+        #expect(throws: DomFolder.PickError.otherAppsFolder) {
+            try DomFolder.root(forPick: real, name: "Dom Test", otherName: "Dom", inboxMeansOurs: false)
+        }
+        #expect(throws: DomFolder.PickError.otherAppsFolder) {
+            try DomFolder.root(forPick: renamed, name: "Dom Test", otherName: "Dom", inboxMeansOurs: false)
+        }
+        #expect(try temp.names(in: real).isEmpty)
+    }
+
     @Test func laterRunsOnlyBringBackInboxAndData() throws {
         let temp = try TempFolder()
         let dom = DomFolder(root: temp.url)
