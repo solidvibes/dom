@@ -1,5 +1,6 @@
 {
   "addedAt" : "2023-04-08T17:02:11Z",
+  "cardsRead" : "2023-04-08T17:04:11Z",
   "documentDate" : "2023-04-08",
   "done" : {
     "event" : true,
@@ -7,19 +8,10 @@
     "renamed" : true,
     "tagged" : true
   },
-  "facts" : {
-    "fields" : {
-      "firstRegistration" : "2023-04-08",
-      "makeAndModel" : "Trailmark SUV",
-      "plate" : "8LMN204"
-    },
-    "kind" : "vehicle",
-    "thing" : "Trailmark SUV · 8LMN204"
-  },
   "fileName" : "2023-04-08 · State Motor Vehicles · Registration · Trailmark SUV.pdf",
   "fileSize" : 24178,
   "folder" : "Car/Purchase & Leasing",
-  "id" : "2b431350570ac6277dcb7e2115d6350fa14b1db70a8fb7e81e48a512f1cbf405",
+  "id" : "c1c09941e4cafdf016fd251823b23e003b5fa4d25d5c3b7b6b6be83df1b4fef9",
   "originalFileName" : "Scan 2023-04-08 at 18.02.11.pdf",
   "pageCount" : 1,
   "readAt" : "2023-04-08T17:03:41Z",

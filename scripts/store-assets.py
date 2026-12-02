@@ -188,22 +188,17 @@ def draw_screen(canvas: Image.Image, layout: Layout, shot: Image.Image) -> None:
     canvas.alpha_composite(screen, (inset, top))
 
 
-def without_sidebar(shot: Image.Image) -> Image.Image:
-    """The Mac window's sidebar glass draws black when the app pictures its own window: start where the list starts."""
-    y = shot.size[1] // 2
-    x = next((x for x in range(shot.size[0] // 2) if shot.getpixel((x, y)) != (0, 0, 0)), 0)
-    return shot.crop((x, 0, shot.size[0], shot.size[1]))
-
-
 def compose(device: str, source: Path) -> Image.Image:
     layout = LAYOUTS[device]
     kicker, caption = CAPTIONS[device][source.stem]
     canvas = Image.new("RGBA", layout.canvas, PAPER)
-    shot = Image.open(source).convert("RGB")
+    shot = Image.open(source).convert("RGBA")
+    # A captured Mac window has see-through rounded corners: lay it on paper.
+    shot = Image.alpha_composite(Image.new("RGBA", shot.size, PAPER), shot).convert("RGB")
     if device == "iphone-duo" and shot.size[0] < shot.size[1]:
         # The Duo's inner screen is landscape, but its capture comes as the panel's portrait pixels.
         shot = shot.rotate(-90, expand=True)
-    draw_screen(canvas, layout, without_sidebar(shot) if device == "mac" else shot)
+    draw_screen(canvas, layout, shot)
     draw_caption(canvas, layout, kicker, caption)
     return canvas.convert("RGB")
 
