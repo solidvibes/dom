@@ -5,8 +5,11 @@ import UniformTypeIdentifiers
 #if os(iOS)
 /// Inbox · Upcoming · Folders · Search: a floating glass bar sized like iOS 26's own, with the round + button beside it.
 /// + opens a small sheet with Scan and Browse; Scan zooms from + into the scanner and back. The bar steps aside while a screen is pushed, so its actions stay clear.
+/// On a wide screen (the iPhone Duo open) iOS's own tab bar takes over: a column on the right edge, under the screen's actions,
+/// as Mail does on the Duo. + is its last item, so it stays at the bottom on every screen.
 struct RootTabView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var scanZoom
     /// The sample bar and the tab bar float over the tabs; a tab's screens don't take a TabView's inset, so each keeps clear itself.
@@ -20,18 +23,21 @@ struct RootTabView: View {
     var body: some View {
         @Bindable var model = model
         @Bindable var navigation = model.navigation
-        TabView(selection: $navigation.tab) {
-            Tab(DomTab.inbox.title, systemImage: DomTab.inbox.systemImage, value: DomTab.inbox) {
-                InboxView().hidingSystemTabBar()
+        TabView(selection: selection) {
+            Tab(DomTab.inbox.title, systemImage: DomTab.inbox.systemImage, value: RootTab.tab(.inbox)) {
+                InboxView().hidingSystemTabBar(!usesSystemTabBar)
             }
-            Tab(DomTab.upcoming.title, systemImage: DomTab.upcoming.systemImage, value: DomTab.upcoming) {
-                UpcomingView().hidingSystemTabBar()
+            Tab(DomTab.upcoming.title, systemImage: DomTab.upcoming.systemImage, value: RootTab.tab(.upcoming)) {
+                UpcomingView().hidingSystemTabBar(!usesSystemTabBar)
             }
-            Tab(DomTab.folders.title, systemImage: DomTab.folders.systemImage, value: DomTab.folders) {
-                FoldersView().hidingSystemTabBar()
+            Tab(DomTab.folders.title, systemImage: DomTab.folders.systemImage, value: RootTab.tab(.folders)) {
+                FoldersView().hidingSystemTabBar(!usesSystemTabBar)
             }
-            Tab(DomTab.search.title, systemImage: DomTab.search.systemImage, value: DomTab.search) {
-                SearchView().hidingSystemTabBar()
+            Tab(DomTab.search.title, systemImage: DomTab.search.systemImage, value: RootTab.tab(.search)) {
+                SearchView().hidingSystemTabBar(!usesSystemTabBar)
+            }
+            if usesSystemTabBar {
+                Tab("Add", systemImage: "plus", value: RootTab.add) { DomTheme.paper }
             }
         }
         .environment(\.floatingBarsHeight, barsHeight)
@@ -52,7 +58,7 @@ struct RootTabView: View {
                             .clipShape(.capsule)
                             .padding(.horizontal, 21)
                     }
-                    if !isPushed {
+                    if !isPushed && !usesSystemTabBar {
                         DomTabBar(selection: $navigation.tab, scanZoom: scanZoom, add: { showsAdd = true }, choose: start)
                         .frame(maxWidth: DomTheme.readableWidth)
                         .padding(.bottom, DomTabBar.bottomGap - bottomInset)
@@ -67,6 +73,9 @@ struct RootTabView: View {
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: isPushed)
         }
         .sensoryFeedback(.selection, trigger: model.navigation.tab)
+        .onChange(of: model.navigation.tab) { _, tab in
+            if tab == .search && model.navigation.searchPath.isEmpty { model.navigation.isSearchPresented = true }
+        }
         .sheet(isPresented: $showsAdd, onDismiss: {
             if let choice = addChoice {
                 addChoice = nil
@@ -89,6 +98,20 @@ struct RootTabView: View {
         }
     }
 
+    private var usesSystemTabBar: Bool { sizeClass == .regular }
+
+    /// Picking + in iOS's tab bar opens the add sheet and leaves the tab as it was.
+    private var selection: Binding<RootTab> {
+        Binding {
+            .tab(model.navigation.tab)
+        } set: { picked in
+            switch picked {
+            case .tab(let tab): model.navigation.tab = tab
+            case .add: showsAdd = true
+            }
+        }
+    }
+
     private func start(_ choice: AddChoice) {
         switch choice {
         case .scan: Task { await model.startScan() }
@@ -106,9 +129,14 @@ struct RootTabView: View {
     }
 }
 
+private enum RootTab: Hashable {
+    case tab(DomTab)
+    case add
+}
+
 private extension View {
-    func hidingSystemTabBar() -> some View {
-        toolbarVisibility(.hidden, for: .tabBar)
+    func hidingSystemTabBar(_ hidden: Bool) -> some View {
+        toolbarVisibility(hidden ? .hidden : .automatic, for: .tabBar)
     }
 }
 

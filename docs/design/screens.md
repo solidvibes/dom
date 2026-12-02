@@ -151,7 +151,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Ba
 
 **Purpose:** find anything by name, detail or the letter's words.
 
-- **Where things sit:** the system search field ("Names, senders, words in a letter"); results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
+- **Where things sit:** the system search field ("Names, senders, words in a letter"), ready to type as soon as the Search tab opens; results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
 - **States:** before typing ("Search file names, details such as sender or type, and the words in each letter."); results; no results (the system's "No Results for “Babel”" with its spelling hint); index still loading (system progress).
 
 ## Scan
@@ -160,6 +160,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Ba
 
 - **Entry:** the round ink + button beside the tab bar (iPhone) opens "Add to Inbox", a small sheet sized to its content: two Surface tiles side by side, **Scan** (`doc.viewfinder`, "Paper letters") and **Browse** (`folder`, "PDFs and photos"), radius 24, Line while pressed, stacked at large text sizes; under them "Or share a PDF to Dom from any app." (muted). Scan zooms from + into Apple's scanner; Browse opens the Files picker. Siri "Scan mail in Dom". Add from Files is also in the Inbox toolbar, beside Settings.
 - **Tab bar (iPhone):** its bottom sits 21 pt above the screen's bottom edge on every iOS version, like the system bar; it is placed from the measured safe area, not by ignoring it.
+- **Wide screen (iPhone Duo open or half open):** iOS's own tab bar instead of Dom's: a column of icons on the right edge, under the screen's own buttons, as Mail does there. + is its last item, always at the bottom, on every screen including a letter; it opens the same "Add to Inbox" sheet and the tab stays as it was.
 - **Letter saved sheet:** Paper sheet; "Letter 1 saved", "2 pages · in Inbox" muted; **Next letter** (ink) and **Done** (secondary).
 - **States:** saving ("Saving letter…" with progress); saved; failed ("This letter wasn't saved" / "Scan it again. If it keeps failing, check that iCloud Drive has space.", **Scan again**).
 
