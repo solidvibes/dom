@@ -133,7 +133,7 @@ struct ContentRoot: View {
             #endif
             .task(id: scenePhase) {
                 if scenePhase == .active {
-                    model.refreshToDoAccess()
+                    model.details.refreshToDoAccess()
                     await model.keepFresh()
                 }
             }

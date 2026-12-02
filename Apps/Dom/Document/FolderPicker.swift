@@ -32,7 +32,7 @@ struct FolderPicker: View {
 
     /// Up to 5, without the suggestion, only folders still on disk or on the list.
     private var recent: [FolderPath] {
-        model.recentFolders.paths
+        model.filing.recentFolders.paths
             .compactMap(FolderPath.init(path:))
             .map { $0.matched(in: paths) }
             .filter { path in

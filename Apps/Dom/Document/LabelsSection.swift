@@ -61,6 +61,6 @@ struct LabelsSection: View {
 
     private func remove(_ label: String) {
         removed += 1
-        Task { await model.removeLabel(label, from: item) }
+        Task { await model.details.removeLabel(label, from: item) }
     }
 }

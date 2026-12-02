@@ -27,7 +27,7 @@ struct RuleOfferToast: View {
                         Text("Filed in \(offer.folder.display).")
                             .font(.subheadline)
                             .foregroundStyle(DomTheme.muted)
-                        Text(AppModel.ruleQuestion(offer))
+                        Text(FilingModel.ruleQuestion(offer))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(DomTheme.ink)
                     }
@@ -61,7 +61,7 @@ struct RuleOfferToast: View {
         guard !isSaving else { return }
         isSaving = always
         Task {
-            await model.answerRuleOffer(always: always)
+            await model.filing.answerRuleOffer(always: always)
             isSaving = false
         }
     }

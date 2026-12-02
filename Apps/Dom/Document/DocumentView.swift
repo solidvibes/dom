@@ -205,7 +205,7 @@ struct DocumentView: View {
         isSaving = true
         Task {
             if current != DetailsEdit(details) {
-                await model.save(current, for: item)
+                await model.details.save(current, for: item)
             }
             swap(to: nil)
             isSaving = false
@@ -216,7 +216,7 @@ struct DocumentView: View {
         guard let folder, !isFiling else { return }
         isFiling = true
         Task {
-            if await model.file(item, in: folder.path) {
+            if await model.filing.file(item, in: folder.path) {
                 model.closeDocument()
             }
             isFiling = false
@@ -231,7 +231,7 @@ struct DocumentView: View {
     private func readAgain(_ id: DocumentID) {
         isAsking = true
         Task {
-            await model.readAgain(id)
+            await model.details.readAgain(id)
             isAsking = false
         }
     }
@@ -240,7 +240,7 @@ struct DocumentView: View {
         guard let suggestion = model.placement.moveSuggestion(for: item), !isFiling else { return }
         isFiling = true
         Task {
-            await model.move(item, to: suggestion.path)
+            await model.filing.move(item, to: suggestion.path)
             isFiling = false
         }
     }

@@ -1,0 +1,14 @@
+---
+name: app-models
+description: Use when code changes the Dom app's models or adds app logic — AppModel, FilingModel, OrganizeModel, DetailsModel, Notice, UndoOffer, RuleOffer, FolderPlacement, RecentFolders, LibrarySnapshot, or a view calling `model.filing`, `model.organize` or `model.details`.
+---
+
+# The app's models
+
+> This rule covers: `Apps/Dom/{AppModel,FilingModel,OrganizeModel,DetailsModel}.swift` and the pure decisions they call in `Packages/DomCore` (`FolderPlacement`, `RecentFolders`, `LibrarySnapshot`, `InboxWriter.addDropped`, `TidyResult.stayedMessage`).
+
+- `AppModel` is the root and holds only what every screen shares: folder access, sample letters, first run, `library`, `topics`, `rules`, `tidySuggestions`, `heartbeat`, `reader`, `searchIndex`, `load`, `refreshes`, `refresh()`, `notice`, `filedCount`, `placement`, `sortSoon()`, the lookups over the library, iPhone letter heads and scan, and drop into Inbox. It never resolves the folder bookmark or reads `UserDefaults.standard` itself: `DomApp` resolves the folder and passes the defaults.
+- A feature goes in its own `@MainActor @Observable final class` holding `unowned let app: AppModel`, created by `AppModel` as `@ObservationIgnored private(set) lazy var`. Views keep `@Environment(AppModel.self)` and call `model.filing.…`; App Intents keep `@Dependency var model: AppModel`. Never put a child model in the environment on its own.
+- A child writes shared state only through `app` (`app.notice`, `app.filedCount`, `app.rules` for an instant reorder) and ends each change with `await app.refresh()`.
+- A pure decision (where a letter goes, what to count, which sentence) goes in DomCore with Swift Testing tests, not in an app model; there is no app unit test target. Words the owner reads stay in the app, unless a sentence is built from core values only (`InboxSentence`, `TidyResult.stayedMessage`). Moved words keep their exact text.
+- Every move goes through `Filer` or `Tidier`, every folder through `FolderEditor`, every rule through `RuleStore` (see the `dom-folder` rule); copies into Inbox through `InboxWriter`; the models never move, rename or copy a file themselves.

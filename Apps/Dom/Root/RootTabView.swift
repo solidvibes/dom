@@ -34,11 +34,11 @@ struct RootTabView: View {
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let offer = model.ruleOffer {
+                if let offer = model.filing.ruleOffer {
                     RuleOfferToast(offer: offer)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if let offer = model.undoOffer {
+                if let offer = model.filing.undoOffer {
                     UndoToast(offer: offer)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
@@ -58,9 +58,9 @@ struct RootTabView: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barsHeight = $0 }
             }
-            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.undoOffer?.id)
-            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.ruleOffer?.id)
-            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: model.ruleOffer?.saved)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.filing.undoOffer?.id)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: model.filing.ruleOffer?.id)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: model.filing.ruleOffer?.saved)
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: isPushed)
         }
         .sensoryFeedback(.selection, trigger: model.tab)
@@ -194,7 +194,7 @@ struct UndoToast: View {
             .font(.subheadline.weight(.medium))
             Spacer(minLength: 8)
             Button("Undo") {
-                Task { await model.undoFiling() }
+                Task { await model.filing.undoFiling() }
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(DomTheme.ink)

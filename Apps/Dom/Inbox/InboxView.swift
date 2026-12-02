@@ -88,7 +88,7 @@ struct InboxContent: View {
                         RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader, suggestion: suggestion) }
                             .accessibilityActions {
                                 if let suggestion, !suggestion.isNew {
-                                    Button("File in \(suggestion.path.name)") { Task { await model.file(item, in: suggestion.path) } }
+                                    Button("File in \(suggestion.path.name)") { Task { await model.filing.file(item, in: suggestion.path) } }
                                 }
                             }
                     }
@@ -132,10 +132,10 @@ private struct FileAllButton: View {
 
     var body: some View {
         Button("File all as suggested") {
-            Task { await model.fileAllAsSuggested() }
+            Task { await model.filing.fileAllAsSuggested() }
         }
-        .buttonStyle(PrimaryButtonStyle(isBusy: model.isFilingAll))
-        .disabled(model.fileableAsSuggested.isEmpty || model.isFilingAll)
+        .buttonStyle(PrimaryButtonStyle(isBusy: model.filing.isFilingAll))
+        .disabled(model.filing.fileableAsSuggested.isEmpty || model.filing.isFilingAll)
         .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 6, trailing: 0))
         .listRowSeparator(.hidden)
         #if os(iOS)

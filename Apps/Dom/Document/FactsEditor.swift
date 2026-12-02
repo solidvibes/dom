@@ -140,7 +140,7 @@ struct FactsEditor: View {
             Text("Replaces \(ReplacementsToCheck.title(old))")
             Spacer(minLength: 8)
             Button("Remove") {
-                Task { await model.removeReplaces(for: details.id) }
+                Task { await model.details.removeReplaces(for: details.id) }
             }
             .buttonStyle(.borderless)
             .frame(minWidth: 44, minHeight: 44)

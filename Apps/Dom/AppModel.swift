@@ -66,45 +66,11 @@ struct Notice: Identifiable {
     static func denied(_ kind: AccessKind) -> Notice {
         Notice(title: kind.deniedTitle, message: kind.deniedMessage, access: kind)
     }
-}
 
-/// "Filed 3 letters" or "Moved to Apartment" with Undo, shown for 8 seconds.
-struct UndoOffer: Identifiable {
-    let id = UUID()
-    let filings: [Filing]
-    let message: String
-    /// A tidy-up: Undo puts the letters and their labels back.
-    var tidy: TidyResult?
-    /// Replace or Keep both: Undo takes the answer back.
-    var replacement: ReplacementAnswer?
-
-    init(filings: [Filing], message: String? = nil) {
-        self.filings = filings
-        self.message = message ?? (filings.count == 1 ? "Filed 1 letter" : "Filed \(filings.count) letters")
+    /// A new one each time, so the same notice can show again.
+    static var waitingForICloud: Notice {
+        Notice(title: "Waiting for iCloud to finish syncing this letter", message: "Another device changed it. Try again in a minute.")
     }
-
-    init(tidy: TidyResult) {
-        let count = tidy.filings.count
-        self.init(filings: [], message: "Moved \(count == 1 ? "1 letter" : "\(count) letters") to \(tidy.to.display)")
-        self.tidy = tidy
-    }
-
-    init(replacement: ReplacementAnswer) {
-        self.init(filings: [], message: replacement.choice == .replace ? "Replaced" : "Kept both")
-        self.replacement = replacement
-    }
-}
-
-/// After filing a letter somewhere other than Dom's suggestion: "Always put letters from HKV in Car › Insurance?"
-/// Once answered Always, `saved` says what the rule does now.
-struct RuleOffer: Identifiable {
-    let id = UUID()
-    let details: DocumentDetails
-    let sender: String
-    let folder: FolderPath
-    /// That sender's From rule, which Always changes instead of adding one.
-    let existing: String?
-    var saved: String?
 }
 
 extension SortingRule {
@@ -140,8 +106,6 @@ final class AppModel {
     #endif
 
     static let refreshInterval: Duration = .seconds(10)
-    static let undoDuration: Duration = .seconds(8)
-    static let recentFoldersKey = "recentFolders"
 
     private(set) var access: Access
     /// The sample letters are open, not the owner's folder.
@@ -149,18 +113,10 @@ final class AppModel {
     private(set) var library: Library?
     /// The topics per area, read with the folder; the starter list until the first refresh.
     private(set) var topics = TopicList.starter
-    /// The owner's sorting rules, read with the folder.
-    private(set) var rules = SortingRules()
-    /// The last folders filed or moved into on this device.
-    private(set) var recentFolders: RecentFolders
-    /// The question after filing elsewhere; stays until answered or the next filing.
-    private(set) var ruleOffer: RuleOffer?
+    /// The owner's sorting rules, read with the folder; Settings changes the order at once, before the file is written.
+    var rules = SortingRules()
     /// Suggested moves out of old folders, from Dom Sorter's guesses; most letters first.
     private(set) var tidySuggestions: [TidySuggestion] = []
-    /// The tidy-up being moved now; every tidy-up card waits meanwhile.
-    private(set) var tidying: TidySuggestion.ID?
-    /// After a tidy-up where letters stayed: why, per suggestion, shown on its card.
-    private(set) var tidyStayed: [TidySuggestion.ID: String] = [:]
     private(set) var reader: ReaderStatus = .neverSeen
     /// Dom Sorter's last heartbeat: when it was seen and what it is doing.
     private(set) var heartbeat: ReaderHeartbeat?
@@ -186,10 +142,9 @@ final class AppModel {
     private(set) var searchIndex = SearchIndex()
     var searchQuery = ""
     var isSearchPresented = false
-    private(set) var undoOffer: UndoOffer?
     var notice: Notice?
     /// Goes up with each filing, for the success haptic.
-    private(set) var filedCount = 0
+    var filedCount = 0
     #if os(iOS)
     let scan = ScanSession()
     /// The Files picker for adding PDFs and photos to Inbox, from the Inbox toolbar or the Scan button's menu.
@@ -204,20 +159,20 @@ final class AppModel {
     private(set) var firstRun: FirstRun?
     #endif
 
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Filing, moving, tidying and Undo. The references never change; each model's own state is observed.
+    @ObservationIgnored private(set) lazy var filing = FilingModel(app: self)
+    /// Rules, topics and folders.
+    @ObservationIgnored private(set) lazy var organize = OrganizeModel(app: self)
+    /// Details edits, switches, links and Reminders and Calendar access.
+    @ObservationIgnored private(set) lazy var details = DetailsModel(app: self)
+
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false
     /// Asked for while a refresh was running (after an own action): run once more so the result isn't stale.
     @ObservationIgnored private var refreshAgain = false
-    private(set) var isFilingAll = false
-    /// Made again after access is granted: a store made before that sees no lists.
-    @ObservationIgnored private var toDoWriter = ToDoWriter(name: Flavor.current.toDoName)
-    @ObservationIgnored private var toDoAccess = AppModel.currentToDoAccess()
-    /// With the sample letters, nothing reaches Reminders or Calendar.
-    private var toDoSync: any ToDoSyncing { isSample ? SampleToDos() : toDoWriter }
 
     init(start: FolderAccess.Resolved, defaults: UserDefaults) {
         self.defaults = defaults
-        recentFolders = RecentFolders(defaults.stringArray(forKey: Self.recentFoldersKey) ?? [])
         switch start {
         case .neverChosen:
             access = .choose(nil)
@@ -380,16 +335,9 @@ final class AppModel {
         #endif
     }
 
-    // MARK: Filing
-
     /// Where letters go, from the folders on disk and the topic list.
     var placement: FolderPlacement {
         FolderPlacement(folderPaths: library?.folderPaths ?? [], topics: topics)
-    }
-
-    /// Ready letters "File all as suggested" would move.
-    var fileableAsSuggested: [LibraryItem] {
-        placement.fileableAsSuggested(library?.inbox ?? [])
     }
 
     /// Before the Mac reads a new letter: the folder of the owner's first rule whose name is on its first page, as
@@ -424,215 +372,9 @@ final class AppModel {
     }
     #endif
 
-    func file(_ item: LibraryItem, in path: FolderPath) async -> Bool {
-        guard let folder else { return false }
-        let offer = ruleOffer(for: item, filedIn: path)
-        do {
-            _ = try Filer(folder: folder).file(item, in: path)
-        } catch {
-            notice = switch error as? FilerError {
-            case .noSuchFolder:
-                Notice(title: "That folder was renamed", message: "Pick it again. The letter is still in Inbox.")
-            case .folderNameTooLong:
-                Notice(title: "That folder name is too long", message: "Folder names can be up to \(FolderPath.maxNameLength) characters. Choose a shorter one.")
-            default:
-                Notice(title: "Couldn't file this letter", message: "It's still in Inbox. Pull down to refresh, then try again.")
-            }
-            await refresh()
-            return false
-        }
-        filedCount += 1
-        remember(path)
-        ruleOffer = offer
-        let filed = "Filed in \(path.name)"
-        AccessibilityNotification.Announcement(offer.map { "\(filed). \(Self.ruleQuestion($0))" } ?? filed).post()
-        await refresh()
-        return true
-    }
-
-    // MARK: Rules
-
     /// The rule that set this letter's suggestion, while it is still one of the owner's rules.
     func suggestingRule(for item: LibraryItem) -> SortingRule? {
         item.details?.suggestedByRule.flatMap(rules.rule(id:))
-    }
-
-    private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, let check = placement.ruleOffer(for: item, filedIn: path, rules: rules) else { return nil }
-        return RuleOffer(details: details, sender: check.sender, folder: check.folder, existing: check.existing)
-    }
-
-    /// "Always put letters from HKV in Car › Insurance?"
-    static func ruleQuestion(_ offer: RuleOffer) -> String {
-        "Always put letters from \(offer.sender) in \(offer.folder.display)?"
-    }
-
-    /// Always changes that sender's From rule, or adds one at the bottom, then says whether it wins for this letter.
-    /// Just this once remembers nothing.
-    func answerRuleOffer(always: Bool) async {
-        guard let offer = ruleOffer else { return }
-        guard always, let folder else {
-            ruleOffer = nil
-            return
-        }
-        let store = RuleStore(folder: folder)
-        let saved: SortingRule
-        do {
-            if let id = offer.existing, var rule = store.read().rule(id: id) {
-                rule.folder = offer.folder
-                saved = rule
-                try store.update(rule)
-            } else {
-                saved = SortingRule(kind: .from, name: offer.sender, folder: offer.folder)
-                try store.add(saved)
-            }
-        } catch {
-            ruleOffer = nil
-            notice = Notice(title: "Couldn't save the rule", message: "Try again from Settings.")
-            return
-        }
-        let winner = store.read().firstMatch(
-            sender: offer.details.sender, senderFull: offer.details.senderFull, addressee: offer.details.addressee,
-            folders: library?.folderPaths ?? []
-        )
-        let message = switch winner {
-        case let rule? where rule.id != saved.id:
-            "Saved. Your rule “\(rule.title)” comes first for this letter. Change the order in Settings."
-        default:
-            "Saved. Dom puts the next letter from \(offer.sender) in \(offer.folder.display)."
-        }
-        var answered = offer
-        answered.saved = message
-        ruleOffer = answered
-        AccessibilityNotification.Announcement(message).post()
-        sortSoon()
-        Task {
-            try? await Task.sleep(for: Self.undoDuration)
-            if ruleOffer?.id == offer.id { ruleOffer = nil }
-        }
-        await refresh()
-    }
-
-    // MARK: Settings
-
-    /// Adds the rule at the bottom, or changes the one with its id. `nil` when it worked, otherwise what to tell the owner.
-    func saveRule(_ rule: SortingRule) async -> String? {
-        await changeRules { store in
-            if store.read().rule(id: rule.id) == nil {
-                try store.add(rule)
-            } else {
-                try store.update(rule)
-            }
-        }
-    }
-
-    func removeRule(id: String) async -> String? {
-        rules.rules.removeAll { $0.id == id }
-        return await changeRules { try $0.remove(id: id) }
-    }
-
-    /// Shown in the new order at once, so a drag doesn't jump back while the file is written.
-    func moveRules(fromOffsets offsets: IndexSet, toOffset: Int) async -> String? {
-        rules.rules.move(fromOffsets: offsets, toOffset: toOffset)
-        return await changeRules { try $0.move(fromOffsets: offsets, toOffset: toOffset) }
-    }
-
-    /// Dom Sorter on this Mac applies the change to Inbox at once.
-    private func changeRules(_ change: (RuleStore) throws -> Void) async -> String? {
-        guard let folder else { return nil }
-        let message: String?
-        do {
-            try change(RuleStore(folder: folder))
-            sortSoon()
-            message = nil
-        } catch {
-            message = switch error as? RuleStoreError {
-            case .waitingForICloud: "iCloud is still bringing your rules from another device. Try again in a minute."
-            case .newerSchema: "A newer version of \(Flavor.current.appName) saved your rules. Update it on this device to change them."
-            case .broken: "The rules file in your folder can't be read, and \(Flavor.current.appName) won't overwrite it."
-            case nil: "Check that iCloud Drive is on, then try again."
-            }
-        }
-        await refresh()
-        return message
-    }
-
-    /// Adds a topic to a top folder's list (the topics for every employer in Work); its folder is made when a letter
-    /// is filed into it. `nil` when it worked, otherwise what to tell the owner.
-    func addTopic(_ name: String, to area: String) async -> String? {
-        guard let folder else { return nil }
-        guard let cleaned = FolderPath.cleanName(name) else {
-            return FileNamer.clean(name).isEmpty
-                ? "Type a name for the topic."
-                : "Topic names can be up to \(FolderPath.maxNameLength) characters. Choose a shorter one."
-        }
-        if topics(ofArea: area).contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) {
-            return "There's already a topic called “\(cleaned)”."
-        }
-        let message: String?
-        do {
-            try TopicStore(folder: folder).addTopic(cleaned, to: area)
-            message = nil
-        } catch {
-            message = Self.message(for: error as? TopicStoreError)
-        }
-        await refresh()
-        return message
-    }
-
-    /// Renames the topic on the list and, where it is made, its folders (every employer folder for a work topic);
-    /// letters, suggestions, rules and Recent follow. `nil` when it worked, otherwise what to tell the owner.
-    func renameTopic(_ name: String, in area: String, to newName: String) async -> String? {
-        guard let folder else { return nil }
-        let message: String?
-        do {
-            let renames = try await Task.detached { try FolderEditor(folder: folder).renameTopic(name, in: area, to: newName) }.value
-            renameRecent(renames)
-            sortSoon()
-            message = nil
-        } catch let error as TopicStoreError {
-            message = Self.message(for: error)
-        } catch {
-            message = switch error as? FolderEditorError {
-            case .emptyName: "Type a name for the topic."
-            case .nameTooLong: "Topic names can be up to \(FolderPath.maxNameLength) characters. Choose a shorter one."
-            case .nameTaken: "There's already a topic or folder called “\(FolderPath.cleanName(newName) ?? newName)” there. Choose another name."
-            case .notFound: "This topic isn't on the list any more."
-            case .renameUndone: "Nothing was moved. Check that iCloud Drive is on, then try again."
-            case .renamePartlyUndone:
-                #if os(macOS)
-                "Some of its folders kept the new name. You can rename them back in Finder."
-                #else
-                "Some of its folders kept the new name. You can rename them back in Files."
-                #endif
-            case .inbox, .tooDeep, nil: "Check that iCloud Drive is on, then try again."
-            }
-        }
-        await refresh()
-        return message
-    }
-
-    /// Stops suggesting the topic; its folders and letters stay where they are. `nil` when it worked, otherwise what to
-    /// tell the owner.
-    func removeTopic(_ name: String, from area: String) async -> String? {
-        guard let folder else { return nil }
-        let message: String?
-        do {
-            try TopicStore(folder: folder).removeTopic(name, from: area)
-            message = nil
-        } catch {
-            message = Self.message(for: error as? TopicStoreError)
-        }
-        await refresh()
-        return message
-    }
-
-    private static func message(for error: TopicStoreError?) -> String {
-        switch error {
-        case .waitingForICloud: "iCloud is still bringing your topics from another device. Try again in a minute."
-        case .newerSchema: "A newer version of \(Flavor.current.appName) saved your topics. Update it on this device to change them."
-        case nil: "Check that iCloud Drive is on, then try again."
-        }
     }
 
     /// A top folder's topics, or the topics for every employer in the employer area.
@@ -640,134 +382,9 @@ final class AppModel {
         topics.isEmployerArea(area) ? topics.listedWorkTopics : FolderPath([area]).flatMap(topics.topics(in:)) ?? []
     }
 
-    // MARK: Recent folders
-
-    private func remember(_ path: FolderPath) {
-        recentFolders.remember(placement.place(path).path.path)
-        defaults.set(recentFolders.paths, forKey: Self.recentFoldersKey)
-    }
-
-    private func renameRecent(_ renames: [FolderRename]) {
-        recentFolders.rename(renames)
-        defaults.set(recentFolders.paths, forKey: Self.recentFoldersKey)
-    }
-
-    func fileAllAsSuggested() async {
-        guard let folder, !isFilingAll else { return }
-        isFilingAll = true
-        defer { isFilingAll = false }
-        let filings = Filer(folder: folder).fileAllAsSuggested(fileableAsSuggested)
-        await refresh()
-        guard !filings.isEmpty else { return }
-        filedCount += 1
-        offerUndo(UndoOffer(filings: filings))
-    }
-
-    /// Moves a filed letter into another folder, making it when it is new; Undo puts it back.
-    func move(_ item: LibraryItem, to path: FolderPath) async {
-        guard let folder else { return }
-        do {
-            let filing = try Filer(folder: folder).file(item, in: path)
-            filedCount += 1
-            remember(path)
-            offerUndo(UndoOffer(filings: [filing], message: "Moved to \(path.name)"))
-        } catch {
-            notice = switch error as? FilerError {
-            case .folderNameTooLong:
-                Notice(title: "That folder name is too long", message: "Folder names can be up to \(FolderPath.maxNameLength) characters.")
-            default:
-                Notice(title: "Couldn't move this letter", message: "It's still in \(FolderPath.display(of: item.folder)). Pull down to refresh, then try again.")
-            }
-        }
-        await refresh()
-    }
-
-    private func offerUndo(_ offer: UndoOffer) {
-        undoOffer = offer
-        AccessibilityNotification.Announcement(offer.message).post()
-        Task {
-            try? await Task.sleep(for: Self.undoDuration)
-            if undoOffer?.id == offer.id { undoOffer = nil }
-        }
-    }
-
-    func undoFiling() async {
-        guard let folder, let offer = undoOffer else { return }
-        undoOffer = nil
-        if let answer = offer.replacement {
-            do {
-                try DetailsEditor(folder: folder).undoReplacementAnswer(answer)
-                sortSoon()
-            } catch is DetailsStore.WaitingForICloud {
-                notice = Self.waitingForICloud
-            } catch {
-                notice = Notice(title: "Couldn't undo", message: "Pull down to refresh, then try again.")
-            }
-            await refresh()
-            return
-        }
-        if let tidy = offer.tidy {
-            tidyStayed = [:]
-            let stayed = await Task.detached { Tidier(folder: folder).undo(tidy) }.value
-            if stayed > 0 {
-                notice = Notice(
-                    title: "Couldn't undo all of it",
-                    message: "\(Self.letters(stayed)) stayed in \(tidy.to.display). You can move them back in Files."
-                )
-            }
-            await refresh()
-            return
-        }
-        do {
-            try Filer(folder: folder).undo(offer.filings)
-        } catch {
-            notice = Notice(title: "Couldn't undo", message: "Some letters stayed in their folders. You can move them back in Files.")
-        }
-        await refresh()
-    }
-
-    func dismissUndo() {
-        undoOffer = nil
-    }
-
-    // MARK: Tidy up
-
     /// The tidy-ups out of one old folder.
     func tidySuggestions(from path: String) -> [TidySuggestion] {
         tidySuggestions.filter { $0.from.path == path }
-    }
-
-    /// Moves the suggestion's letters on the owner's tap; Undo puts them and their labels back.
-    /// Letters that stayed (name taken, move failed) are named on the card.
-    func tidy(_ suggestion: TidySuggestion) async {
-        guard let folder, let items = library?.items, tidying == nil else { return }
-        tidying = suggestion.id
-        tidyStayed[suggestion.id] = nil
-        defer { tidying = nil }
-        let outcome = await Task.detached { () -> Result<TidyResult, Error> in
-            Result { try Tidier(folder: folder).move(suggestion, items: items) }
-        }.value
-        switch outcome {
-        case .success(let result):
-            if !result.filings.isEmpty {
-                filedCount += 1
-                offerUndo(UndoOffer(tidy: result))
-            }
-            if result.left > 0 {
-                let stayed = result.stayedMessage
-                tidyStayed[suggestion.id] = stayed
-                AccessibilityNotification.Announcement(stayed).post()
-            } else if result.filings.isEmpty {
-                notice = Notice(title: "Nothing was moved", message: "These letters changed meanwhile. Pull down to refresh.")
-            }
-        case .failure:
-            notice = Notice(title: "Nothing was moved", message: "This tidy-up changed meanwhile. Pull down to refresh.")
-        }
-        await refresh()
-    }
-
-    private static func letters(_ count: Int) -> String {
-        count == 1 ? "1 letter" : "\(count) letters"
     }
 
     #if os(iOS)
@@ -791,100 +408,9 @@ final class AppModel {
     }
     #endif
 
-    // MARK: Details
-
-    /// Saves the edit; a changed to-do or due date also updates the reminder and event Dom made.
-    func save(_ edit: DetailsEdit, for item: LibraryItem) async {
-        guard let folder, let details = item.details else { return }
-        if edit.toDo != details.toDo || edit.dueDate != details.dueDate {
-            await askForToDoAccess()
-        }
-        do {
-            let saved = try await DetailsEditor(folder: folder).save(edit, for: item, syncing: toDoSync)
-            if saved.toDoFailed {
-                notice = Notice(
-                    title: "Saved, but the to-do didn't change",
-                    message: "\(Flavor.current.appName) couldn't update the reminder or calendar event. Turn the switch off and on again to retry."
-                )
-            }
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't save your changes", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    /// Saved at once. To pay makes sure there is a to-do and a reminder, Paid turns Dom's reminder off.
-    func setPayment(_ mark: PaymentMark?, for item: LibraryItem) async {
-        guard let folder, let details = item.details else { return }
-        let touchesReminder = switch mark {
-        case .toPay: details.toDo == nil || details.reminderOff == true
-        case .paid: details.reminder != nil
-        case nil: false
-        }
-        if touchesReminder { await askForToDoAccess() }
-        do {
-            let saved = try await DetailsEditor(folder: folder).setPayment(mark, for: item, syncing: toDoSync)
-            if saved.toDoFailed {
-                notice = Notice(
-                    title: "Saved, but the reminder didn't change",
-                    message: "\(Flavor.current.appName) couldn't update the reminder. Turn the switch off and on again to retry."
-                )
-            }
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't save the payment", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    func setReminder(_ on: Bool, for id: DocumentID) async {
-        guard let folder else { return }
-        guard await ensure(.reminders) else { return }
-        do {
-            if try await DetailsEditor(folder: folder).setReminder(on, for: id, syncing: toDoSync) == nil {
-                notice = .denied(.reminders)
-            }
-        } catch {
-            notice = Notice(title: "Couldn't change the reminder", message: "Check that Reminders works, then try again.")
-        }
-        await refresh()
-    }
-
-    func setEvent(_ on: Bool, for id: DocumentID) async {
-        guard let folder else { return }
-        guard await ensure(.calendar) else { return }
-        do {
-            if try await DetailsEditor(folder: folder).setEvent(on, for: id, syncing: toDoSync) == nil {
-                notice = .denied(.calendar)
-            }
-        } catch {
-            notice = Notice(title: "Couldn't change the calendar event", message: "Check that Calendar works, then try again.")
-        }
-        await refresh()
-    }
-
-    /// Saved at once; on the Mac its Finder tag goes too, on the iPhone Dom Sorter removes it later.
-    func removeLabel(_ label: String, from item: LibraryItem) async {
-        guard let folder else { return }
-        do {
-            try DetailsEditor(folder: folder).removeLabel(label, from: item)
-        } catch {
-            notice = Notice(title: "Couldn't remove the label", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
     /// An Inbox letter whose details Dom Sorter couldn't read: it leaves the letter alone, so it isn't "being read".
     func detailsUnreadable(_ item: LibraryItem) -> Bool {
         item.details == nil && item.folder == DomFolder.inboxName && heartbeat?.unreadable?.contains(item.fileName) == true
-    }
-
-    /// A new one each time, so the same notice can show again.
-    static var waitingForICloud: Notice {
-        Notice(title: "Waiting for iCloud to finish syncing this letter", message: "Another device changed it. Try again in a minute.")
     }
 
     /// Dom Sorter leaves the letter alone until iCloud brings a newer version of its details from another device.
@@ -894,7 +420,7 @@ final class AppModel {
     }
 
     /// Reading on this Mac starts a pass now instead of at its next minute; a request from the iPhone comes by iCloud.
-    private func sortSoon() {
+    func sortSoon() {
         #if os(macOS)
         reading.rescan()
         #endif
@@ -927,140 +453,6 @@ final class AppModel {
         Replacement.replacedBy(details.id, among: libraryDetails)
     }
 
-    /// Saves the answer on the newer letter (the old one is never touched); Undo takes it back, and Dom Sorter looks again
-    /// at the old letter's deadline reminder.
-    func answerReplacement(_ answer: ReplacementAnswer) async {
-        guard let folder else { return }
-        do {
-            if try DetailsEditor(folder: folder).answerReplacement(answer) == nil {
-                notice = Notice(title: "Couldn't save the answer", message: "Pull down to refresh, then try again.")
-            } else {
-                offerUndo(UndoOffer(replacement: answer))
-                sortSoon()
-            }
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't save the answer", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    /// Leaves a request in the letter's details; Dom Sorter reads it again on its next pass.
-    func readAgain(_ id: DocumentID) async {
-        guard let folder else { return }
-        do {
-            try DetailsEditor(folder: folder).requestReadAgain(for: id)
-            sortSoon()
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't ask to read it again", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    /// Read folder again: a facts-only request on every letter in the folder and below; Dom Sorter reads 3 per pass.
-    func readFolderAgain(_ path: String) async {
-        guard let folder else { return }
-        do {
-            try DetailsEditor(folder: folder).requestFactsReadAgain(for: folderHome(path).lettersToReadAgain)
-            sortSoon()
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't ask to read the folder again", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    /// The Replaces row's Remove in Edit: saved at once, the old letter shows on its folder home again.
-    func removeReplaces(for id: DocumentID) async {
-        guard let folder else { return }
-        do {
-            try DetailsEditor(folder: folder).removeReplaces(for: id)
-            sortSoon()
-        } catch is DetailsStore.WaitingForICloud {
-            notice = Self.waitingForICloud
-        } catch {
-            notice = Notice(title: "Couldn't remove it", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    func setPaperCopy(_ paperCopy: PaperCopy, for id: DocumentID) async {
-        guard let folder else { return }
-        do {
-            try DetailsEditor(folder: folder).setPaperCopy(paperCopy, for: id)
-        } catch {
-            notice = Notice(title: "Couldn't save the paper copy", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    // MARK: Folders
-
-    /// `nil` when it worked, otherwise what to tell the owner.
-    func addFolder(_ name: String) async -> String? {
-        guard let folder else { return nil }
-        let message: String?
-        do {
-            try FolderEditor(folder: folder).add(name)
-            message = nil
-        } catch {
-            message = Self.message(for: error, name: name)
-        }
-        await refresh()
-        return message
-    }
-
-    /// Makes a folder inside `parent` (a path such as `Work`). `nil` when it worked, otherwise what to tell the owner.
-    func addSubfolder(_ name: String, in parent: String) async -> String? {
-        guard let folder, let parent = FolderPath(path: parent) else { return nil }
-        let message: String?
-        do {
-            try FolderEditor(folder: folder).addSubfolder(name, in: parent)
-            message = nil
-        } catch {
-            message = Self.message(for: error, name: name)
-        }
-        await refresh()
-        return message
-    }
-
-    /// `nil` when it worked, otherwise what to tell the owner.
-    func renameFolder(_ oldName: String, to newName: String) async -> String? {
-        guard let folder else { return nil }
-        let message: String?
-        do {
-            let renamed = try FolderEditor(folder: folder).rename(oldName, to: newName)
-            if let from = FolderPath([oldName]), let to = FolderPath([renamed]) {
-                renameRecent([FolderRename(from: from, to: to)])
-            }
-            #if os(macOS)
-            if sidebar == .folder(oldName) { sidebar = .folder(renamed) }
-            #endif
-            message = nil
-        } catch {
-            message = Self.message(for: error, name: newName)
-        }
-        await refresh()
-        return message
-    }
-
-    private static func message(for error: Error, name: String) -> String {
-        switch error as? FolderEditorError {
-        case .emptyName: "Type a name for the folder."
-        case .nameTaken: "There's already a folder called “\(FileNamer.clean(name))”. Choose another name."
-        case .inbox: "Inbox is where new letters arrive. Choose another name."
-        case .notFound: "This folder isn't there any more. Pull down to refresh."
-        case .nameTooLong: "Folder names can be up to \(FolderPath.maxNameLength) characters. Choose a shorter one."
-        case .tooDeep: "Folders can go 3 levels deep. Make this one a level higher."
-        case .renameUndone, .renamePartlyUndone: "Check that iCloud Drive is on, then try again."
-        case nil: "Check that iCloud Drive is on, then try again."
-        }
-    }
-
     // MARK: Add to Inbox
 
     /// Copies PDFs and photos dropped on the Mac window or picked in Files on the iPhone into Inbox, also from inside
@@ -1078,60 +470,5 @@ final class AppModel {
             )
         }
         await refresh()
-    }
-
-    // MARK: Links
-
-    func link(_ id: DocumentID, toEvent externalID: String) async {
-        guard let folder else { return }
-        do {
-            try DocumentLinks(folder: folder).link(id, toEvent: externalID)
-        } catch {
-            notice = Notice(title: "Couldn't link the letter", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    func unlink(_ id: DocumentID, fromEvent externalID: String) async {
-        guard let folder else { return }
-        do {
-            try DocumentLinks(folder: folder).unlink(id, fromEvent: externalID)
-        } catch {
-            notice = Notice(title: "Couldn't remove the link", message: "Pull down to refresh, then try again.")
-        }
-        await refresh()
-    }
-
-    // MARK: Access
-
-    private static func currentToDoAccess() -> [Bool] {
-        [AccessKind.reminders.isGranted, AccessKind.calendar.isGranted]
-    }
-
-    /// A writer made before access was granted stays blind, so the owner's switch in System Settings needs a new one.
-    func refreshToDoAccess() {
-        let now = Self.currentToDoAccess()
-        guard now != toDoAccess else { return }
-        toDoAccess = now
-        toDoWriter = ToDoWriter(name: Flavor.current.toDoName)
-    }
-
-    private func ensure(_ kind: AccessKind) async -> Bool {
-        if isSample { return true }
-        guard await kind.ensure() else {
-            notice = .denied(kind)
-            return false
-        }
-        // Access may have come from elsewhere (Settings › Reading, System Settings) since the writer was made.
-        refreshToDoAccess()
-        return true
-    }
-
-    /// The first edit of a to-do asks for Reminders and Calendar; a no just means the edit saves without them.
-    private func askForToDoAccess() async {
-        guard !isSample else { return }
-        _ = await AccessKind.reminders.ensure()
-        _ = await AccessKind.calendar.ensure()
-        refreshToDoAccess()
     }
 }

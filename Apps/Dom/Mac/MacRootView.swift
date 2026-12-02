@@ -43,10 +43,10 @@ struct MacRootView: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let offer = model.ruleOffer {
+                if let offer = model.filing.ruleOffer {
                     RuleOfferToast(offer: offer)
                 }
-                if let offer = model.undoOffer {
+                if let offer = model.filing.undoOffer {
                     UndoToast(offer: offer)
                 }
             }

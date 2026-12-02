@@ -164,7 +164,7 @@ struct TopicsView: View {
         guard to.caseInsensitiveCompare(from) != .orderedSame else { return }
         isWorking = true
         Task {
-            if let message = await model.renameTopic(from, in: area, to: to) {
+            if let message = await model.organize.renameTopic(from, in: area, to: to) {
                 problem = Problem(title: "Couldn't rename \(from)", message: message)
             }
             isWorking = false
@@ -194,7 +194,7 @@ struct TopicsView: View {
     private func remove(_ topic: String) {
         isWorking = true
         Task {
-            if let message = await model.removeTopic(topic, from: area) {
+            if let message = await model.organize.removeTopic(topic, from: area) {
                 problem = Problem(title: "Couldn't remove \(topic)", message: message)
             }
             isWorking = false
@@ -206,7 +206,7 @@ struct TopicsView: View {
     private func add() {
         isWorking = true
         Task {
-            if let message = await model.addTopic(name, to: area) {
+            if let message = await model.organize.addTopic(name, to: area) {
                 problem = Problem(title: "Couldn't add the topic", message: message)
             }
             isWorking = false

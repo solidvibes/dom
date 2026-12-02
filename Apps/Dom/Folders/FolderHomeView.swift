@@ -155,7 +155,7 @@ extension View {
         let name = FolderPath(path: home.path)?.name ?? home.path
         return alert(count == 1 ? "Read 1 letter again?" : "Read \(count) letters again?", isPresented: isPresented) {
             Button(count == 1 ? "Read 1 Letter Again" : "Read \(count) Letters Again") {
-                Task { await model.readFolderAgain(home.path) }
+                Task { await model.details.readFolderAgain(home.path) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
