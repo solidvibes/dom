@@ -15,7 +15,7 @@ struct CardsHomeTests {
         try f.makeFolder("Car/Repairs")
     }
 
-    func letter(_ folder: String, _ name: String, day: Int, read: Bool = true) throws -> DocumentDetails {
+    @discardableResult func letter(_ folder: String, _ name: String, day: Int, read: Bool = true) throws -> DocumentDetails {
         var details = try f.document(folder, name, state: .filed, text: "Made-up letter \(name)")
         details.documentDate = Day(year: 2026, month: 11, day: day)
         details.cardsRead = read ? now : nil
@@ -61,7 +61,7 @@ struct CardsHomeTests {
     }
 
     @Test func questionsAreGroupedAndOneACardNowMatchesIsLeftToTheReader() throws {
-        func ask(_ name: String, plate: String, day: Int) throws -> DocumentDetails {
+        @discardableResult func ask(_ name: String, plate: String, day: Int) throws -> DocumentDetails {
             var details = try letter("Car", name, day: day)
             details.cardQuestion = CardQuestion(kind: .car, title: "BMW 320d · \(plate)", slot: "insurance", identity: ["plate": plate], values: [:])
             try f.store.write(details)
@@ -70,7 +70,7 @@ struct CardsHomeTests {
         let first = try ask("A.pdf", plate: "B-CD 567", day: 1)
         let second = try ask("B.pdf", plate: "B CD567", day: 2)
         try ask("C.pdf", plate: "K-AB 1234", day: 3)
-        try cards.create(kind: .car, title: "VW Golf · K-AB 1234", inTopFolder: "Car")
+        _ = try cards.create(kind: .car, title: "VW Golf · K-AB 1234", inTopFolder: "Car")
         var golf = try #require(cards.cards().first)
         golf.file.setValue("K-AB 1234", atLine: try #require(golf.slot("vehicle")?.field("plate")?.line))
         try cards.write(golf)
@@ -87,7 +87,7 @@ struct CardsHomeTests {
         try letter("Car/Repairs", "Report.pdf", day: 11)
         let golf = try cards.create(kind: .car, title: "VW Golf", inTopFolder: "Car")
         try fill(golf, policy, slot: "insurance", ["insurer": "Kestrel"])
-        try cards.create(kind: .car, title: "Opel Corsa", inTopFolder: "Car")
+        _ = try cards.create(kind: .car, title: "Opel Corsa", inTopFolder: "Car")
 
         #expect(try home("Car/Insurance").cards.map(\.title) == ["VW Golf"])
         #expect(try home("Car/Repairs").cards.isEmpty)
