@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - Dom for iPhone adds PDFs and photos from the Files app to Inbox, several at once, from the Inbox toolbar or by holding Scan.
 - Allowing Calendar or Reminders on the iPhone works at once, instead of saying Dom can't reach them until the app is reopened.
 - The iPhone tab bar sits as low as the system's on iOS 26, where it floated a home-indicator height too high.

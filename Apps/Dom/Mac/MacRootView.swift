@@ -55,6 +55,7 @@ struct MacRootView: View {
         }
         .sheet(isPresented: $isEditingFolders) { EditFoldersView() }
         .task { await WindowShots.runIfAsked(model) }
+        .task { await PreviewTour.runIfAsked(model) }
     }
 
     private var sidebar: some View {
