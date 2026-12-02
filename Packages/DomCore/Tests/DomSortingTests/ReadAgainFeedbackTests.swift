@@ -153,7 +153,8 @@ struct ReadAgainFeedbackTests {
         let h = try Harness()
         let first = try readAgainTests.letter(h, in: "Work")
         let saw = Mutex<ReaderHeartbeat?>(nil)
-        h.model.whileAnswering = { saw.withLock { $0 = ReaderHeartbeat.read(in: h.folder) } }
+        // The read's own call; the card question after it reads no letter in Inbox.
+        h.model.whileAnswering = { saw.withLock { $0 = $0 ?? ReaderHeartbeat.read(in: h.folder) } }
         await h.sorter().sortInbox()
         let seen = saw.withLock { $0 }
 

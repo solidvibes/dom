@@ -319,6 +319,30 @@ struct DetailsStoreTests {
         #expect(facts["extra"] == .array([.object(["label": .string("Parking space"), "value": .string("no. 14")])]))
     }
 
+    @Test func cardFieldsRoundTripAndAClearedPickStaysCleared() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        var details = sample()
+        details.cardsRead = Date(timeIntervalSince1970: 1_793_500_000)
+        details.readCardsAgain = Date(timeIntervalSince1970: 1_793_600_000)
+        details.cardQuestion = CardQuestion(
+            kind: .car, title: "BMW 320d · B-CD 567", slot: "insurance", identity: ["plate": "B-CD 567"],
+            values: ["insurer": "Allianz"], picked: CardID(hex: "5f2c9e1a7b3d4e60")
+        )
+        try store.write(details)
+        #expect(try store.read(id) == details)
+        guard case .object(let question)? = try rawFields(store)["cardQuestion"] else { Issue.record("cardQuestion is not an object"); return }
+        #expect(question["kind"] == .string("car"))
+        #expect(question["picked"] == .string("5f2c9e1a7b3d4e60"))
+
+        details.cardQuestion?.picked = nil
+        try store.write(details)
+        #expect(try store.read(id)?.cardQuestion?.picked == nil)
+        details.cardQuestion = nil
+        try store.write(details)
+        #expect(try rawFields(store)["cardQuestion"] == nil)
+    }
+
     @Test func factsWithAnUnknownKindAreKeptAsTheyWere() throws {
         let temp = try TempFolder()
         let store = DetailsStore(folder: DomFolder(root: temp.url))

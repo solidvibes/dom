@@ -6,185 +6,186 @@ import Testing
 struct DeadlineRemindersTests {
     static let today = Day(year: 2026, month: 11, day: 29)!
     static let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12))!
+    static let deadline = Day(year: 2027, month: 11, day: 30)!
 
     static func id(_ n: Int) -> DocumentID {
         DocumentID(hex: String(repeating: String(format: "%02x", n), count: 32))!
     }
 
-    static func policy(end: Day = Day(year: 2027, month: 12, day: 31)!, covers: String = "car") -> Facts {
-        var facts = Facts(kind: .insurance, thing: "VW Golf · K-AB 1234")
-        facts["insurer"] = .text("Kestrel")
-        facts["covers"] = .text(covers)
-        facts["end"] = .day(end)
-        facts["noticePeriod"] = .period(FactPeriod(count: 1, unit: .month))
-        return facts
+    static func letter(_ n: Int, year: Int = 2026) -> CardLetter {
+        CardLetter(id: id(n), day: Day(year: year, month: 11, day: 1)!, added: now)
     }
 
-    static func letter(_ n: Int, folder: String = "Car/Insurance", date: Day, facts: Facts?) -> DocumentDetails {
+    /// An old letter with an open reminder from before cards.
+    static func oldLetter(_ n: Int, folder: String = "Car/Insurance", read: Bool, readAgain: Bool = false) -> DocumentDetails {
         var details = DocumentDetails(
-            id: id(n), state: folder == DomFolder.inboxName ? .ready : .filed, folder: folder, fileName: "Policy \(n).pdf",
-            fileSize: 1, originalFileName: "Scan.pdf", addedAt: now
+            id: id(n), state: .filed, folder: folder, fileName: "Policy \(n).pdf", fileSize: 1, originalFileName: "Scan.pdf",
+            addedAt: now
         )
-        details.documentDate = date
-        details.facts = facts
+        details.deadlineReminder = DeadlineReminder(deadline: deadline, externalID: "old-\(n)")
+        details.cardsRead = read ? now : nil
+        details.readCardsAgain = readAgain ? now : nil
         return details
     }
 
     let temp: TempFolder
+    let folder: DomFolder
     let store: DetailsStore
+    let cards: CardStore
     let toDo = FakeToDo()
 
     init() throws {
         temp = try TempFolder()
-        store = DetailsStore(folder: DomFolder(root: temp.url))
+        folder = DomFolder(root: temp.url)
+        try folder.setUp()
+        store = DetailsStore(folder: folder)
+        cards = CardStore(folder: folder)
     }
 
-    /// Writes the letters, runs one reconcile, and returns every letter as stored afterwards.
+    /// A car card whose Insurance section a letter filled.
     @discardableResult
-    func run(_ letters: [DocumentDetails], today: Day = DeadlineRemindersTests.today) async throws -> [DocumentDetails] {
+    func golf(end: String = "2027-12-31") throws -> Card {
+        let card = try cards.create(kind: .car, title: "VW Golf · K-AB 1234", inTopFolder: "Car")
+        return try fill(card, ["insurer": "Kestrel", "end": end, "noticePeriod": "1 month"])
+    }
+
+    @discardableResult
+    func fill(_ card: Card, _ values: [String: String], slot: String = "insurance", year: Int = 2026) throws -> Card {
+        try cards.write(CardFiller.fill(card, with: CardReading(letter: Self.letter(year - 2000, year: year), slot: slot, values: values), now: Self.now))
+    }
+
+    /// Writes the letters, runs one pass of the reminders, and returns every letter as stored afterwards.
+    @discardableResult
+    func run(_ letters: [DocumentDetails] = [], today: Day = DeadlineRemindersTests.today) async throws -> [DocumentDetails] {
         for letter in letters where try store.read(letter.id) == nil { try store.write(letter) }
         let library = try letters.map { try #require(try store.read($0.id)) }
-        _ = await DeadlineReminders(store: store, writer: toDo).run(library: library, today: today, now: Self.now)
+        _ = await DeadlineReminders(store: store, cardStore: cards, writer: toDo).run(library: library, cards: cards.cards(), today: today, now: Self.now)
         return try letters.map { try #require(try store.read($0.id)) }
     }
 
+    func recorded(_ card: Card, _ slot: String = "insurance", _ field: String = "end") throws -> CardSources.SlotReminder? {
+        try #require(cards.cards().first { $0.id == card.id }).sources.slots[slot]?.reminders[field]
+    }
+
     @Test func oneReminderAndASecondRunMakesNone() async throws {
-        let letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy())
-        let stored = try await run([letter])
+        let card = try golf()
+        try await run()
         #expect(toDo.deadlineCalls == [.save(DeadlineItem(
-            id: letter.id, title: "Last day to cancel Kestrel car insurance: 30 Nov 2027",
-            dueDay: Day(year: 2027, month: 11, day: 2)!, fileName: "Policy 1.pdf", existing: nil
+            link: DomLink.cardURL(for: card.id, slot: "insurance"), title: "Last day to cancel Kestrel insurance (VW Golf): 30 Nov 2027",
+            dueDay: Day(year: 2027, month: 11, day: 2)!, label: "VW Golf · K-AB 1234", existing: nil
         ))])
-        #expect(stored[0].deadlineReminder == DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "deadline-1"))
-        try await run([letter])
+        #expect(try recorded(card) == CardSources.SlotReminder(deadline: Self.deadline, externalID: "deadline-1"))
+        try await run()
         #expect(toDo.deadlineCalls.count == 1)
     }
 
-    @Test func aRestartMakesNone() async throws {
-        let h = try Harness()
-        let url = h.folder.root.appending(path: "Car/Policy.pdf")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("Made-up policy".utf8).write(to: url)
-        var details = DocumentDetails(
-            id: try DocumentID.of(fileAt: url), state: .filed, folder: "Car", fileName: "Policy.pdf", fileSize: 14,
-            originalFileName: "Scan.pdf", addedAt: Harness.today
-        )
-        details.facts = Self.policy()
-        try DetailsStore(folder: h.folder).write(details)
-        await h.sorter().sortInbox()
-        await h.sorter().sortInbox()
-        #expect(h.toDo.deadlineCalls.count == 1)
-        #expect(try DetailsStore(folder: h.folder).read(details.id)?.deadlineReminder?.externalID == "deadline-1")
+    @Test func aNewerLetterMovesIt() async throws {
+        let card = try golf()
+        try await run()
+        try fill(try #require(try cards.read(card.path)), ["insurer": "Kestrel", "end": "2028-12-31"], year: 2027)
+        try await run()
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["save", "update"])
+        guard case .update(let item)? = toDo.deadlineCalls.last else { Issue.record("not an update"); return }
+        #expect(item.existing == ExternalItem(externalID: "deadline-1"))
+        #expect(item.title == "Last day to cancel Kestrel insurance (VW Golf): 30 Nov 2028")
+        #expect(try recorded(card)?.deadline == Day(year: 2028, month: 11, day: 30))
     }
 
-    @Test func aPastDeadlineGetsNone() async throws {
-        var facts = Facts(kind: .checkDue)
-        facts["what"] = .text("TÜV")
-        facts["nextDue"] = .day(Day(year: 2026, month: 11, day: 1)!)
-        try await run([Self.letter(1, folder: "Car", date: Day(year: 2024, month: 11, day: 1)!, facts: facts)])
-        #expect(toDo.deadlineCalls.isEmpty)
-    }
-
-    @Test func aRolledForwardDeadlineGetsANewOne() async throws {
-        var letter = Self.letter(1, date: Day(year: 2025, month: 11, day: 1)!, facts: Self.policy(end: Day(year: 2025, month: 12, day: 31)!))
-        letter.deadlineReminder = DeadlineReminder(deadline: Day(year: 2025, month: 11, day: 30)!, externalID: "old")
-        let stored = try await run([letter])
-        #expect(toDo.deadlineCalls == [.save(DeadlineItem(
-            id: letter.id, title: "Last day to cancel Kestrel car insurance: 30 Nov 2026",
-            dueDay: Self.today, fileName: "Policy 1.pdf", existing: nil
-        ))])
-        #expect(stored[0].deadlineReminder == DeadlineReminder(deadline: Day(year: 2026, month: 11, day: 30)!, externalID: "deadline-1"))
-    }
-
-    @Test func pastTheTwoYearCapTheOpenOneIsCompleted() async throws {
-        var letter = Self.letter(1, date: Day(year: 2023, month: 11, day: 1)!, facts: Self.policy(end: Day(year: 2023, month: 12, day: 31)!))
-        letter.deadlineReminder = DeadlineReminder(deadline: Day(year: 2025, month: 11, day: 30)!, externalID: "open")
-        let stored = try await run([letter])
-        #expect(toDo.deadlineCalls.map(\.kindName) == ["complete"])
-        #expect(stored[0].deadlineReminder == DeadlineReminder(deadline: Day(year: 2025, month: 11, day: 30)!, externalID: "open", completed: true))
-        try await run([letter])
-        #expect(toDo.deadlineCalls.count == 1)
-    }
-
-    @Test func anEditedDeadlineIsUpdated() async throws {
-        var letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy(end: Day(year: 2028, month: 12, day: 31)!))
-        letter.deadlineReminder = DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "open")
-        let stored = try await run([letter])
-        #expect(toDo.deadlineCalls == [.update(DeadlineItem(
-            id: letter.id, title: "Last day to cancel Kestrel car insurance: 30 Nov 2028",
-            dueDay: Day(year: 2028, month: 11, day: 2)!, fileName: "Policy 1.pdf", existing: ExternalItem(externalID: "open")
-        ))])
-        #expect(stored[0].deadlineReminder == DeadlineReminder(deadline: Day(year: 2028, month: 11, day: 30)!, externalID: "open"))
-    }
-
-    @Test func aDeadlineRemovedInEditIsCompleted() async throws {
-        var facts = Self.policy()
-        facts["end"] = nil
-        var letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: facts)
-        letter.factsEdited = true
-        letter.deadlineReminder = DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "open")
-        let stored = try await run([letter])
-        #expect(toDo.deadlineCalls.map(\.kindName) == ["complete"])
-        #expect(stored[0].deadlineReminder?.completed == true)
-    }
-
-    @Test func replacedOnceTheNewLetterIsFiledIsCompletedOnce() async throws {
-        var old = Self.letter(1, date: Day(year: 2025, month: 11, day: 10)!, facts: Self.policy())
-        old.deadlineReminder = DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "old")
-        var new = Self.letter(2, folder: DomFolder.inboxName, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy(end: Day(year: 2028, month: 12, day: 31)!))
-        new.replaces = old.id
-
-        try await run([old, new])
-        #expect(!toDo.deadlineCalls.contains { $0.kindName == "complete" }, "Nothing yet while the new letter is in Inbox")
-        #expect(toDo.deadlineCalls.map(\.kindName) == ["save"])
-
-        var filed = try #require(try store.read(new.id))
-        filed.folder = "Car/Insurance"
-        filed.state = .filed
-        try store.write(filed)
-        let stored = try await run([old, new])
+    @Test func aPastCardTicksItsReminderDoneOnce() async throws {
+        let card = try golf()
+        try await run()
+        var sold = try #require(try cards.read(card.path))
+        sold.file.setStatus(.past("sold", Day(year: 2026, month: 11, day: 20)))
+        try cards.write(sold)
+        try await run()
         #expect(toDo.deadlineCalls.map(\.kindName) == ["save", "complete"])
-        #expect(stored[0].deadlineReminder?.completed == true)
-
-        try await run([old, new])
+        #expect(try recorded(card)?.completed == true)
+        try await run()
         #expect(toDo.deadlineCalls.count == 2)
     }
 
-    @Test func theOlderSideOfAnOpenSuggestionGetsNone() async throws {
-        let old = Self.letter(1, date: Day(year: 2025, month: 11, day: 10)!, facts: Self.policy(end: Day(year: 2027, month: 12, day: 31)!))
-        let new = Self.letter(2, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy(end: Day(year: 2028, month: 12, day: 31)!))
-        let stored = try await run([old, new])
-        #expect(toDo.deadlineCalls.map(\.kindName) == ["save"])
-        #expect(stored[0].deadlineReminder == nil)
-        #expect(stored[1].deadlineReminder?.deadline == Day(year: 2028, month: 11, day: 30))
+    @Test func aRemovedSectionTicksItsReminderDone() async throws {
+        let card = try golf()
+        try await run()
+        let read = try #require(try cards.read(card.path))
+        let text = read.file.text.replacingOccurrences(of: "## Insurance\n", with: "## Insured things\n")
+        try text.write(to: folder.root.appending(path: card.path), atomically: true, encoding: .utf8)
+        try await run()
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["save", "complete"])
+        #expect(try recorded(card)?.completed == true)
     }
 
-    @Test func noNewOneWhileItsTopFolderIsReadAgain() async throws {
-        let letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy())
-        var asked = Self.letter(2, folder: "Car", date: Day(year: 2026, month: 1, day: 1)!, facts: nil)
-        asked.readFactsAgain = Self.now
-        let elsewhere = Self.letter(3, folder: "Apartment", date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy())
-        try await run([letter, asked, elsewhere])
-        #expect(toDo.deadlineCalls.count == 1)
-        #expect(try store.read(letter.id)?.deadlineReminder == nil)
-        #expect(try store.read(elsewhere.id)?.deadlineReminder != nil)
+    @Test func aPastDeadlineGetsNone() async throws {
+        let card = try cards.create(kind: .car, title: "VW Golf", inTopFolder: "Car")
+        try fill(card, ["lastDone": "2024-11-01", "nextDue": "2026-11-01"], slot: "tuv")
+        try await run()
+        #expect(toDo.deadlineCalls.isEmpty)
+    }
+
+    @Test func aMeCardAddsNoName() async throws {
+        let card = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: "Other")
+        try fill(card, ["expiresOn": "2027-06-01"], slot: "passport")
+        try await run()
+        guard case .save(let item)? = toDo.deadlineCalls.first else { Issue.record("no reminder"); return }
+        #expect(item.title == "Passport expires: 1 Jun 2027")
+        #expect(item.link == DomLink.cardURL(for: card.id, slot: "passport"))
+    }
+
+    @Test func noneWhileItsTopFolderIsReadAgain() async throws {
+        try golf()
+        var asked = Self.oldLetter(1, read: false, readAgain: true)
+        asked.deadlineReminder = nil
+        try await run([asked])
+        #expect(toDo.deadlineCalls.isEmpty)
+    }
+
+    @Test func oldLetterRemindersStayFrozenUntilTheLetterWasReadForCards() async throws {
+        try golf()
+        let stored = try await run([Self.oldLetter(1, read: false)])
+        #expect(toDo.deadlineCalls.isEmpty, "Neither ticked nor a card reminder next to it")
+        #expect(stored[0].deadlineReminder?.completed == nil)
+    }
+
+    @Test func oldLetterRemindersAreTickedBeforeTheCardMakesItsOwn() async throws {
+        let card = try golf()
+        let elsewhere = Self.oldLetter(2, folder: "Apartment", read: false)
+        let stored = try await run([Self.oldLetter(1, read: true), elsewhere])
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["complete", "save"])
+        guard case .complete(let old)? = toDo.deadlineCalls.first else { Issue.record("not ticked"); return }
+        #expect(old.link == DomLink.deadlineURL(for: Self.id(1)))
+        #expect(old.existing == ExternalItem(externalID: "old-1"))
+        #expect(stored[0].deadlineReminder == DeadlineReminder(deadline: Self.deadline, externalID: "old-1", completed: true))
+        #expect(stored[1].deadlineReminder?.completed == nil, "Another top folder waits for its own Read folder again")
+        #expect(try recorded(card)?.externalID == "deadline-2")
+
+        try await run([Self.oldLetter(1, read: true), elsewhere])
+        #expect(toDo.deadlineCalls.count == 2, "Ticked once, never deleted")
     }
 
     @Test func accessOffRecordsNothingAndTheNextRunMakesIt() async throws {
-        let letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy())
+        let card = try golf()
         toDo.access = ToDoAccess(reminders: false, calendar: true)
-        let stored = try await run([letter])
-        #expect(stored[0].deadlineReminder == nil)
+        try await run()
         #expect(toDo.deadlineCalls.isEmpty)
+        #expect(try recorded(card) == nil)
         toDo.access = ToDoAccess(reminders: true, calendar: true)
-        #expect(try await run([letter])[0].deadlineReminder?.externalID == "deadline-1")
+        try await run()
+        #expect(try recorded(card)?.externalID == "deadline-1")
     }
 
-    @Test func aCompletedOneIsNeverTouchedAgain() async throws {
-        var letter = Self.letter(1, date: Day(year: 2026, month: 11, day: 12)!, facts: Self.policy(end: Day(year: 2028, month: 12, day: 31)!))
-        letter.deadlineReminder = DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "done", completed: true)
-        try await run([letter])
-        #expect(toDo.deadlineCalls.isEmpty)
+    @Test func steps() {
+        let open = CardSources.SlotReminder(deadline: Self.deadline, externalID: "a")
+        let done = CardSources.SlotReminder(deadline: Self.deadline, externalID: "a", completed: true)
+        let next = Deadline(day: Self.deadline, title: "Book TÜV")
+        let later = Deadline(day: Day(year: 2028, month: 1, day: 1)!, title: "Book TÜV")
+        #expect(DeadlineReminders.step(recorded: nil, next: next, today: Self.today) == .make(next))
+        #expect(DeadlineReminders.step(recorded: open, next: next, today: Self.today) == .none)
+        #expect(DeadlineReminders.step(recorded: open, next: later, today: Self.today) == .update(open, later))
+        #expect(DeadlineReminders.step(recorded: open, next: nil, today: Self.today) == .complete(open))
+        #expect(DeadlineReminders.step(recorded: done, next: next, today: Self.today) == .none)
+        #expect(DeadlineReminders.step(recorded: done, next: later, today: Self.today) == .make(later))
+        #expect(DeadlineReminders.step(recorded: done, next: nil, today: Self.today) == .none)
+        #expect(DeadlineReminders.step(recorded: open, next: later, today: Day(year: 2027, month: 12, day: 1)!) == .make(later))
     }
 }
 

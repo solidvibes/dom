@@ -58,7 +58,7 @@ struct ReadAgainWaitTests {
         )
         details.done = Done(renamed: renamed, tagged: true)
         details.readAgain = asked
-        details.readFactsAgain = asked
+        details.cardsRead = asked
         details.readAgainFailed = .noAnswer
         details.suggestedFolder = "Apartment"
         return details
@@ -68,7 +68,7 @@ struct ReadAgainWaitTests {
         let result = ReadResult(
             sender: "Lichtwerke", type: "Electricity bill", documentDate: Day(year: 2026, month: 10, day: 28)!,
             amount: Amount(minor: 8420, currency: "EUR"), toDo: "Pay Lichtwerke €84.20", suggestedFolder: "Apartment/Energy",
-            labels: ["Electricity"], payment: .toPay, keepTrack: .insurance
+            labels: ["Electricity"], payment: .toPay
         )
         return ReadAgainUpdate(result: result, asked: asked, model: "mistral", pageCount: 2, usedOCR: true, now: now)
     }
@@ -81,13 +81,13 @@ struct ReadAgainWaitTests {
         #expect(updated.suggestedFolder == "Apartment/Energy")
         #expect(updated.payment == .toPay)
         #expect(updated.toDo == "Pay Lichtwerke €84.20")
-        #expect(updated.factsPending == .insurance)
         #expect(updated.pageCount == 2)
         #expect(updated.readAt == later)
         #expect(updated.rereadAt == later)
         #expect(updated.readWith == ReadWith(model: "mistral", ocr: true))
         #expect(updated.readAgain == nil)
-        #expect(updated.readFactsAgain == nil)
+        #expect(updated.cardsRead == nil)
+        #expect(updated.readCardsAgain == later, "Read for cards again too")
         #expect(updated.readAgainFailed == nil)
     }
 

@@ -24,7 +24,7 @@ Nothing you have to do gets forgotten. Apple's apps keep the data (decision `202
 - If Contacts access is limited, only the shared contacts' birthdays show, and the screen says so.
 - Flights (an event with "Flight"/"Flug" or an airport pair like MUC–SOF) get a plane and their own screen: route and times when found, linked documents, "Link a document…", "Open in Calendar".
 
-- Deadline reminders (`folder-home.md`): Dom Sorter's reminders for a last day to cancel, a check or an expiry sit in the Dom list and show as Dom to-dos with Open letter; they don't hide the letter's own due-date event.
+- Deadline reminders (`folder-home.md`): Dom Sorter's reminders for a last day to cancel, a check or an expiry sit in the Dom list and show as Dom to-dos with Open letter; they don't hide the letter's own due-date event. Reminders from cards (`sorter.md`) carry `dom://card/…` instead and count as deadline reminders too; Open card comes with the card page.
 
 ## Calendar views
 

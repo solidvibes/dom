@@ -43,7 +43,7 @@ public struct CardFile: Equatable, Sendable {
         }
     }
 
-    static let instanceSeparator = " · "
+    public static let instanceSeparator = " · "
     static let maxLabel = 40
     static let maxFileName = 80
 

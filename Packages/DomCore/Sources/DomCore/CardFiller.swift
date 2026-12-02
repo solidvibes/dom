@@ -53,6 +53,10 @@ public struct CardQuestion: Codable, Equatable, Sendable {
         self.picked = picked
     }
 
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case kind, title, slot, identity, values, picked
+    }
+
     /// Letters with the same normalised identity show as one question.
     public var group: String {
         let identity = kind.identityKeys.lazy.compactMap { self.identity[$0].map(Card.normalised) }.first { !$0.isEmpty }

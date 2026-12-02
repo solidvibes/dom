@@ -20,7 +20,7 @@ struct ReadAgainTests {
         try Data(text.utf8).write(to: url)
         var details = DocumentDetails(
             id: try DocumentID.of(fileAt: url), state: state, folder: folderName, fileName: Self.statement,
-            fileSize: Int64(text.utf8.count), originalFileName: "Scan.pdf", addedAt: Harness.today
+            fileSize: Int64(text.utf8.count), originalFileName: "Scan.pdf", addedAt: Harness.today.addingTimeInterval(-86_400)
         )
         details.done = state == .needsLook ? Done() : Done(renamed: true, tagged: true, reminder: true, event: true)
         details.needsLookReason = state == .needsLook ? .modelTimeout : nil
@@ -64,12 +64,13 @@ struct ReadAgainTests {
         #expect(try names(h, in: "Apartment").isEmpty)
         #expect(h.toDo.reminders.isEmpty)
         #expect(h.toDo.events.isEmpty)
-        #expect(h.model.calls.count == 1)
+        #expect(h.model.calls.count == 2, "The read, then the card question")
+        #expect(h.model.pickCalls.count == 1)
         #expect(FileManager.default.fileExists(atPath: h.folder.textURL(for: before.id).path(percentEncoded: false)))
         #expect(await sorter.status.activity == .allSorted)
 
         await sorter.sortInbox()
-        #expect(h.model.calls.count == 1, "The request was cleared, so it is read once")
+        #expect(h.model.calls.count == 2, "The request was cleared, so it is read once")
     }
 
     @Test func keptTextIsReadInsteadOfThePDF() async throws {
@@ -180,56 +181,46 @@ struct ReadAgainTests {
         #expect(details.toDo == "Pay Lichtwerke €84.20")
     }
 
-    @Test func aFullReadAgainClearsReadFactsAgainAndAsksTheFacts() async throws {
+    @Test func aFullReadAgainOfAFiledLetterReadsItForCardsAgain() async throws {
         let h = try Harness()
+        let made = try SorterCardTests.car(h)
         var before = try letter(h, in: "Car", text: "Made-up car insurance policy")
-        before.readFactsAgain = Self.asked
+        before.cardsRead = Self.asked
         try DetailsStore(folder: h.folder).write(before)
         await h.sorter().sortInbox()
 
         let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
         #expect(details.readAgain == nil)
-        #expect(details.readFactsAgain == nil)
-        #expect(details.factsPending == nil)
-        #expect(details.facts?.text("insurer") == "Kestrel")
-        #expect(h.model.factsCalls.count == 1)
+        #expect(details.readCardsAgain == nil)
+        #expect(details.cardsRead == Harness.today)
+        #expect(h.model.pickCalls.count == 1)
+        #expect(try SorterCardTests.card(h, made.id).slot("insurance")?.field("insurer")?.text == "Kestrel")
         #expect(details.folder == "Car")
     }
 
-    @Test func theOwnersFactsStayOnAFullReadAgain() async throws {
+    @Test func aReadAgainThatCantReachOllamaForCardsKeepsAskingOnALaterPass() async throws {
         let h = try Harness()
-        var before = try letter(h, in: "Car", text: "Made-up car insurance policy")
-        let mine = Facts(kind: .insurance, thing: "Fiat 500")
-        before.facts = mine
-        before.factsEdited = true
-        try DetailsStore(folder: h.folder).write(before)
+        try SorterCardTests.car(h)
+        let before = try letter(h, in: "Car", text: "Made-up car insurance policy")
+        h.model.fieldsAnswer = "away"
         await h.sorter().sortInbox()
+        let waiting = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(waiting.readAgain == nil)
+        #expect(waiting.readCardsAgain == Harness.today)
+        #expect(waiting.cardsRead == nil)
 
-        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.type == "Insurance policy")
-        #expect(details.facts == mine)
-        #expect(details.factsPending == nil)
-        #expect(h.model.factsCalls.isEmpty)
-    }
-
-    @Test func aReadAgainWithoutAKindKeepsTheFacts() async throws {
-        let h = try Harness()
-        var before = try letter(h, in: "Car")
-        let earlier = Facts(kind: .insurance, thing: "VW Golf")
-        before.facts = earlier
-        try DetailsStore(folder: h.folder).write(before)
+        h.model.fieldsAnswer = FakeModel.policyFields
         await h.sorter().sortInbox()
-
         let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.facts == earlier)
-        #expect(details.factsPending == nil)
+        #expect(details.readCardsAgain == nil)
+        #expect(details.cardsRead == Harness.today)
     }
 }
 
-struct ReadFactsAgainTests {
+struct ReadCardsAgainTests {
     static let asked = Date(timeIntervalSince1970: 1_793_000_000)
 
-    /// A filed letter in `folderName` Dom read before facts existed, with a Read folder again request and its text kept.
+    /// A filed letter in `folderName` Dom read before cards existed, with a Read folder again request and its text kept.
     @discardableResult
     func letter(
         _ h: Harness, in folderName: String = "Car", text: String = "Made-up car insurance policy",
@@ -243,7 +234,7 @@ struct ReadFactsAgainTests {
         try (url as NSURL).setResourceValue(["Car", "Kestrel"], forKey: .tagNamesKey)
         var details = DocumentDetails(
             id: try DocumentID.of(fileAt: url), state: .filed, folder: folderName, fileName: name,
-            fileSize: Int64(text.utf8.count), originalFileName: "Scan.pdf", addedAt: Harness.today
+            fileSize: Int64(text.utf8.count), originalFileName: "Scan.pdf", addedAt: Harness.today.addingTimeInterval(-86_400)
         )
         details.done = Done(renamed: true, tagged: true, reminder: true, event: true)
         details.sender = "Kestrel"
@@ -256,7 +247,7 @@ struct ReadFactsAgainTests {
         details.suggestedFolder = "Car/Insurance"
         details.labels = ["Kestrel"]
         details.labelTags = ["Kestrel"]
-        details.readFactsAgain = Self.asked
+        details.readCardsAgain = Self.asked
         let store = DetailsStore(folder: h.folder)
         try store.write(details)
         if keepText { try store.writeText(text, for: details.id) }
@@ -268,106 +259,71 @@ struct ReadFactsAgainTests {
             .filter { !$0.hasPrefix(".") }.sorted()
     }
 
-    @Test func onlyTheFactsChange() async throws {
+    @Test func onlyTheCardChanges() async throws {
         let h = try Harness()
+        let made = try SorterCardTests.car(h)
         let before = try letter(h)
         let url = h.folder.root.appending(path: "Car/\(before.fileName)")
         await h.sorter().sortInbox()
 
         let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.facts?.text("insurer") == "Kestrel")
-        #expect(details.readFactsAgain == nil)
+        #expect(try SorterCardTests.card(h, made.id).slot("insurance")?.field("insurer")?.text == "Kestrel")
+        #expect(details.readCardsAgain == nil)
+        #expect(details.cardsRead == Harness.today)
         var unchanged = details
-        unchanged.facts = nil
-        unchanged.readFactsAgain = Self.asked
-        unchanged.deadlineReminder = nil
+        unchanged.cardsRead = nil
+        unchanged.readCardsAgain = Self.asked
         #expect(unchanged == before, "Name, folder, labels, to-do, reminder and event IDs, rereadAt and readAgainFailed stay")
-        #expect(details.rereadAt == nil)
-        #expect(details.readAgainFailed == nil)
-        #expect(try names(h, in: "Car") == [before.fileName])
+        #expect(try names(h, in: "Car") == [before.fileName, "VW Golf · K-AB 1234.md"])
         #expect(try url.resourceValues(forKeys: [.tagNamesKey]).tagNames == ["Car", "Kestrel"])
         #expect(!FileManager.default.fileExists(atPath: h.folder.thumbnailURL(for: before.id).path(percentEncoded: false)))
         #expect(h.toDo.reminders.isEmpty)
         #expect(h.toDo.events.isEmpty)
-        #expect(h.model.kindCalls.count == 1)
-        #expect(h.model.factsCalls.count == 1)
+        #expect(h.model.pickCalls.count == 1)
+        #expect(h.model.fieldsCalls.count == 1)
         #expect(h.model.calls.count == 2)
-    }
-
-    @Test func aDeadlineItFindsGetsAReminder() async throws {
-        let h = try Harness()
-        let before = try letter(h)
-        await h.sorter().sortInbox()
-        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.deadlineReminder?.deadline == Day(year: 2027, month: 11, day: 30))
-        #expect(h.toDo.deadlineCalls.count == 1)
-    }
-
-    @Test func aLetterWithoutAKindKeepsItsFacts() async throws {
-        let h = try Harness()
-        var before = try letter(h, text: "Made-up electricity bill")
-        let earlier = Facts(kind: .contract, thing: "Lindenstr. 12")
-        before.facts = earlier
-        try DetailsStore(folder: h.folder).write(before)
-        await h.sorter().sortInbox()
-
-        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.facts == earlier)
-        #expect(details.readFactsAgain == nil)
-        #expect(h.model.kindCalls.count == 1)
-        #expect(h.model.factsCalls.isEmpty)
-    }
-
-    @Test func theOwnersFactsAreSkipped() async throws {
-        let h = try Harness()
-        var before = try letter(h)
-        let mine = Facts(kind: .insurance, thing: "Fiat 500")
-        before.facts = mine
-        before.factsEdited = true
-        try DetailsStore(folder: h.folder).write(before)
-        await h.sorter().sortInbox()
-
-        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.facts == mine)
-        #expect(details.readFactsAgain == nil)
-        #expect(h.model.calls.isEmpty)
     }
 
     @Test func aFailureOnlyClearsTheRequest() async throws {
         let h = try Harness()
+        try SorterCardTests.car(h)
         let before = try letter(h, text: "Made-up nonsense")
         await h.sorter().sortInbox()
 
         let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(h.model.kindCalls.count == 2, "An invalid answer is sent back once")
-        #expect(h.model.kindCalls[1].last?.content.contains("the field keepTrack is missing") == true)
+        #expect(h.model.pickCalls.count == 2, "An invalid answer is sent back once")
+        #expect(h.model.pickCalls[1].last?.content.contains("the answer is not a JSON object") == true)
         var cleared = before
-        cleared.readFactsAgain = nil
+        cleared.readCardsAgain = nil
+        cleared.cardsRead = Harness.today
         #expect(details == cleared)
     }
 
     @Test func aPDFWithoutKeptTextIsRead() async throws {
         let h = try Harness()
-        let before = try letter(h, keepText: false)
+        let made = try SorterCardTests.car(h)
+        try letter(h, keepText: false)
         await h.sorter().sortInbox()
-        #expect(try DetailsStore(folder: h.folder).read(before.id)?.facts?.text("insurer") == "Kestrel")
+        #expect(try SorterCardTests.card(h, made.id).slot("insurance")?.field("insurer")?.text == "Kestrel")
     }
 
     @Test func ollamaAwayKeepsTheRequest() async throws {
         let h = try Harness()
+        try SorterCardTests.car(h)
         let before = try letter(h)
-        h.model.factsAnswer = "away"
+        h.model.pickAnswer = "away"
         let sorter = h.sorter()
         await sorter.sortInbox()
 
         let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
-        #expect(details.readFactsAgain == Self.asked)
-        #expect(details.facts == nil)
+        #expect(details.readCardsAgain == Self.asked)
+        #expect(details.cardsRead == nil)
         #expect(await sorter.status.activity == .waitingForOllama)
     }
 
-    @Test func threePerPassOldestDocumentFirst() async throws {
+    @Test func threePerPassOldestLetterFirst() async throws {
         let h = try Harness()
+        try SorterCardTests.car(h)
         let letters = try [5, 1, 4, 2, 3].map { month in
             try letter(h, text: "Made-up car insurance policy \(month)", date: Day(year: 2026, month: month, day: 1)!)
         }
@@ -375,43 +331,42 @@ struct ReadFactsAgainTests {
         await sorter.sortInbox()
 
         let store = DetailsStore(folder: h.folder)
-        let asked = try letters.filter { try store.read($0.id)?.readFactsAgain != nil }.compactMap(\.documentDate?.month)
+        let asked = try letters.filter { try store.read($0.id)?.readCardsAgain != nil }.compactMap(\.documentDate?.month)
         #expect(asked.sorted() == [4, 5])
-        #expect(h.model.kindCalls.map { $0[1].content.contains("policy 1") } == [true, false, false])
-        #expect(h.model.kindCalls[1][1].content.contains("policy 2"))
-        #expect(h.model.kindCalls[2][1].content.contains("policy 3"))
+        #expect(h.model.pickCalls.map { $0[1].content.contains("policy 1") } == [true, false, false])
+        #expect(h.model.pickCalls[1][1].content.contains("policy 2"))
+        #expect(h.model.pickCalls[2][1].content.contains("policy 3"))
 
         await sorter.sortInbox()
-        #expect(try letters.allSatisfy { try store.read($0.id)?.readFactsAgain == nil })
-        #expect(h.model.kindCalls.count == 5)
+        #expect(try letters.allSatisfy { try store.read($0.id)?.readCardsAgain == nil })
+        #expect(h.model.pickCalls.count == 5)
     }
 
-    @Test func afterInboxFullReadAgainAndPendingFacts() async throws {
+    @Test func afterInboxFullReadAgainAndNewFiledLetters() async throws {
         let h = try Harness()
+        try SorterCardTests.car(h)
         try h.inboxFile("Scan.pdf", "Made-up electricity bill for October")
         var full = try letter(h, in: "Apartment", text: "Made-up electricity bill")
-        full.readFactsAgain = nil
+        full.readCardsAgain = nil
         full.readAgain = Self.asked
         try DetailsStore(folder: h.folder).write(full)
-        var pending = try letter(h, in: "Car/Insurance", text: "Made-up car insurance policy pending")
-        pending.readFactsAgain = nil
-        pending.factsPending = .insurance
-        try DetailsStore(folder: h.folder).write(pending)
+        try SorterCardTests.filedLetter(h, text: "Made-up car insurance policy new", addedAt: Harness.today.addingTimeInterval(3600))
         for month in 1...4 {
             try letter(h, text: "Made-up car insurance policy \(month)", date: Day(year: 2026, month: month, day: 1)!)
         }
         await h.sorter().sortInbox()
 
         let kinds = h.model.calls.map { call -> String in
-            if call[0].content.contains("say what the owner keeps track of") { return "kind" }
-            if call[0].content.contains("write down the facts") { return call[1].content.contains("pending") ? "pending" : "facts" }
+            if call[0].content.contains("Pick the card the letter is about") { return call[1].content.contains("new") ? "new" : "again" }
+            if call[0].content.contains("write down what it says for the section") { return "fields" }
             return "read"
         }
-        #expect(kinds == ["read", "read", "pending", "kind", "facts", "kind", "facts", "kind", "facts"])
+        #expect(kinds == ["read", "read", "again", "new", "fields", "again", "fields", "again", "fields", "again", "fields"])
     }
 
     @Test func lettersCardsAndTheQueueSayNothing() async throws {
         let h = try Harness()
+        try SorterCardTests.car(h)
         let before = try letter(h)
         let saw = Mutex<ReaderHeartbeat?>(nil)
         h.model.whileAnswering = { saw.withLock { $0 = ReaderHeartbeat.read(in: h.folder) } }

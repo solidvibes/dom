@@ -130,6 +130,21 @@ public struct CardStore: Sendable {
         return Card(id: card.id, path: card.path, file: card.file, sources: sources)
     }
 
+    /// Reads the card with this ID right before the write, changes it and writes it; when it changed in between
+    /// (`ChangedSinceRead`), reads it again and redoes the change, up to 3 times. `nil` when the card is gone.
+    @discardableResult
+    public func update(_ id: CardID, _ change: (Card) -> Card) throws -> Card? {
+        var attempt = 1
+        while true {
+            guard let path = Self.winners(in: folder)[id], let card = try read(path) else { return nil }
+            do {
+                return try write(change(card))
+            } catch is ChangedSinceRead where attempt < 3 {
+                attempt += 1
+            }
+        }
+    }
+
     /// A new card in the top folder with the kind's starter sections, named by its title; a taken name gets
     /// " (2)", " (3)"…, never replacing a file (an iCloud placeholder counts as taken).
     public func create(kind: CardKind, title: String, inTopFolder topFolder: String) throws -> Card {

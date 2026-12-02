@@ -186,6 +186,12 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var readFactsAgain: Date?
     /// The one deadline reminder Dom Sorter made. Written by Dom Sorter only.
     public var deadlineReminder: DeadlineReminder?
+    /// When the reader last read the filed letter for cards, also when nothing was found.
+    public var cardsRead: Date?
+    /// When the owner asked, with Read folder again, for the letter to be read for cards; cleared by the reader.
+    public var readCardsAgain: Date?
+    /// "New car: …?", waiting for the owner, or for a card that comes to match it.
+    public var cardQuestion: CardQuestion?
 
     public init(
         id: DocumentID,
@@ -275,6 +281,9 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         keepsBoth = optional(.keepsBoth)
         readFactsAgain = optional(.readFactsAgain)
         deadlineReminder = optional(.deadlineReminder)
+        cardsRead = optional(.cardsRead)
+        readCardsAgain = optional(.readCardsAgain)
+        cardQuestion = optional(.cardQuestion)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -289,7 +298,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              documentDate, amount, dueDate, toDo, suggestedFolder, reminder, calendarEvent, paperCopy, linkedEvents,
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited, factsPending, replaces, keepsBoth,
-             readFactsAgain, deadlineReminder, addressee, suggestedByRule
+             readFactsAgain, deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -298,5 +307,6 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         CodingKeys.paperCopy.stringValue: Set(PaperCopy.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.facts.stringValue: Set(Facts.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.deadlineReminder.stringValue: Set(DeadlineReminder.CodingKeys.allCases.map(\.stringValue)),
+        CodingKeys.cardQuestion.stringValue: Set(CardQuestion.CodingKeys.allCases.map(\.stringValue)),
     ]
 }

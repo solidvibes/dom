@@ -72,6 +72,39 @@ struct FixtureLetters {
         ]
     }
 
+    /// Five yearly car insurance letters for one made-up car: the car and the insurer spelled differently each year, the
+    /// last one from another insurer. The answer is what a good model gives for the Insurance section.
+    struct YearlyLetter {
+        let year: Int
+        let lines: [String]
+        let answer: String
+    }
+
+    static let yearlyInsurance: [YearlyLetter] = [
+        (2022, "VHV Allgemeine Versicherung AG", "VW Golf 1.5 TSI", "K-JW 4821", "980,00", "V-77310"),
+        (2023, "VHV Versicherungen", "Volkswagen Golf", "K JW4821", "1.010,00", "V-77310"),
+        (2024, "VHV", "VW Golf VIII", "KJW 4821", "1.050,00", "V-77310"),
+        (2025, "VHV Allgemeine", "Golf", "K-JW-4821", "1.100,00", "V 77310"),
+        (2026, "Allianz Versicherungs-AG", "VW Golf", "K-JW 4821", "1.212,00", "AS-123-456"),
+    ].map { year, insurer, car, plate, premium, policy in
+        let euros = premium.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+        return YearlyLetter(
+            year: year,
+            lines: [
+                insurer, "Kundenservice Kfz", "", "Herrn Jonas Weidmann", "Birkenweg 7", "50667 Köln", "",
+                "Datum: 10.11.\(year)", "Versicherungsschein-Nr. \(policy)", "",
+                "Beitragsrechnung Kfz-Versicherung \(year + 1)", "Fahrzeug: \(car), amtl. Kennzeichen \(plate)",
+                "Haftpflicht und Vollkasko", "Versicherungszeitraum: 01.01.\(year + 1) bis 31.12.\(year + 1)",
+                "Jahresbeitrag: \(premium) EUR", "Kündigungsfrist: 1 Monat zum Ablauf", "Ihre \(insurer)",
+            ],
+            answer: """
+            {"insurer": "\(insurer)", "covers": "car", "policyNumber": "\(policy)", \
+            "costPerYear": {"value": \(euros), "currency": "EUR"}, "start": "\(year + 1)-01-01", "end": "\(year + 1)-12-31", \
+            "noticePeriod": {"count": 1, "unit": "month"}, "makeAndModel": "\(car)", "plate": "\(plate)", "vin": null}
+            """
+        )
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_LETTERS"] == "1"))
     func write() throws {
         let root = URL(filePath: #filePath)

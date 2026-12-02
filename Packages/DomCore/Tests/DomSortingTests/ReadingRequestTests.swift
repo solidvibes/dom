@@ -29,16 +29,13 @@ struct ReadingRequestTests {
               case .object(let properties) = schema["properties"],
               case .object(let folder) = properties["suggestedFolder"]
         else { Issue.record("schema shape"); return }
-        #expect(required.count == 14)
+        #expect(required.count == 13)
         #expect(required.contains(.string("payment")))
         #expect(required.contains(.string("addressee")))
         #expect(properties["addressee"] == .object(["type": .array([.string("string"), .string("null")])]))
         #expect(request.systemPrompt.contains("- addressee: who the letter is addressed to, from the address block"))
-        #expect(required.contains(.string("keepTrack")))
-        #expect(properties["keepTrack"] == .object(["type": .string("string"), "enum": .array(
-            ["vehicle", "lease", "insurance", "contract", "checkDue", "expires", "none"].map(JSONValue.string)
-        )]))
-        #expect(request.systemPrompt.contains("Payslips, bills, bank statements and tax letters are none"))
+        #expect(properties["keepTrack"] == nil)
+        #expect(!request.systemPrompt.contains("keepTrack"))
         let apartment = ["Apartment/Rent", "Apartment/Energy", "Apartment/Internet & Phone", "Apartment/Insurance", "Apartment/Building"]
         #expect(folder["enum"] == .array((apartment + ["Apartment/+ new topic", "Holidays", "Other"]).map(JSONValue.string)))
         #expect(properties["newSubfolder"] == .object(["type": .array([.string("string"), .string("null")])]))

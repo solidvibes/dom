@@ -10,11 +10,6 @@ public struct ReadingRequest: Sendable {
     public static let newTopic = "+ new topic"
     /// The last part of the choice for a new employer (`Work/+ new employer`).
     public static let newEmployer = "+ new employer"
-    /// Also the whole question of Read folder again (`FactsRequest.KindOnly`).
-    static let keepTrackLine = """
-    - keepTrack: what the owner keeps track of from this letter: insurance (an insurance policy or its yearly renewal), contract (a contract that runs on, such as electricity, phone, internet or a gym), lease (a rental agreement for a home), vehicle (a vehicle registration or purchase paper), checkDue (a check that is due again, such as a TÜV inspection or a boiler service), expires (a document that expires, such as a passport or an ID card). Payslips, bills, bank statements and tax letters are none, and so is everything else.
-    """
-
     /// The places the model picks from: each top folder, its topics, and employer folders with the work topics
     /// (`Car`, `Car/Insurance`, `Work/Norvik GmbH/Payroll`). Old folders aren't places. Top folders are always
     /// kept; places past 100 are left out.
@@ -93,7 +88,6 @@ public struct ReadingRequest: Sendable {
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
         - payment: toPay only when the letter asks the owner to pay money now (an unpaid invoice, a fine, a back payment). paid when it says an amount was already paid or received (a payment confirmation, a receipt, a payout or refund sent to the owner), also an invoice already paid by card, in cash or by direct debit. If the text says paid, never toPay. none for everything else: payslips (the salary is not a payment mark), offers, notices, terms changes, and amounts collected by a direct debit.
         - labels: up to 3; the sender is added for you, so give a person or a topic.
-        \(Self.keepTrackLine)
 
         Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: a topic, never just an area or an employer. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
         whoever sent it. In \(employerArea), pick the employer's folder and then its topic: a payslip goes to \
@@ -129,7 +123,6 @@ public struct ReadingRequest: Sendable {
             ? string
             : .object(["type": .string("string"), "enum": .array(choices.map(JSONValue.string))])
         let payment: JSONValue = .object(["type": .string("string"), "enum": .array(ModelAnswer.paymentValues.map(JSONValue.string))])
-        let keepTrack: JSONValue = .object(["type": .string("string"), "enum": .array(ModelAnswer.keepTrackValues.map(JSONValue.string))])
         let labels: JSONValue = .object([
             "type": .string("array"),
             "items": string,
@@ -149,7 +142,6 @@ public struct ReadingRequest: Sendable {
             "newSubfolder": nullableString,
             "payment": payment,
             "labels": labels,
-            "keepTrack": keepTrack,
         ]
         return .object([
             "type": .string("object"),
