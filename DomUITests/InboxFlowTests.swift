@@ -44,6 +44,15 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Inbox")
     }
 
+    func testAddOffersScanAndBrowse() {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        app.descendants(matching: .any)["Add"].tap()
+        XCTAssertTrue(app.buttons["Scan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Browse"].exists)
+        XCTAssertTrue(element("Or share a PDF to Dom Test from any app.").exists)
+        screenshot("Add to Inbox")
+    }
+
     func testCardsShowTheFirstPageOrAPlaceholder() {
         let bill = card("Lichtwerke")
         XCTAssertTrue(bill.waitForExistence(timeout: 10))
