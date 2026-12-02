@@ -141,7 +141,6 @@ final class AppModel {
 
     static let refreshInterval: Duration = .seconds(10)
     static let undoDuration: Duration = .seconds(8)
-    static let recentCount = 5
     static let recentFoldersKey = "recentFolders"
 
     private(set) var access: Access
@@ -152,8 +151,8 @@ final class AppModel {
     private(set) var topics = TopicList.starter
     /// The owner's sorting rules, read with the folder.
     private(set) var rules = SortingRules()
-    /// The last folders filed or moved into on this device, newest first, as stored paths.
-    private(set) var recentFolders: [String] = UserDefaults.standard.stringArray(forKey: AppModel.recentFoldersKey) ?? []
+    /// The last folders filed or moved into on this device.
+    private(set) var recentFolders: RecentFolders
     /// The question after filing elsewhere; stays until answered or the next filing.
     private(set) var ruleOffer: RuleOffer?
     /// Suggested moves out of old folders, from Dom Sorter's guesses; most letters first.
@@ -205,6 +204,7 @@ final class AppModel {
     private(set) var firstRun: FirstRun?
     #endif
 
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false
     /// Asked for while a refresh was running (after an own action): run once more so the result isn't stale.
     @ObservationIgnored private var refreshAgain = false
@@ -215,12 +215,14 @@ final class AppModel {
     /// With the sample letters, nothing reaches Reminders or Calendar.
     private var toDoSync: any ToDoSyncing { isSample ? SampleToDos() : toDoWriter }
 
-    init() {
-        switch FolderAccess.resolve() {
+    init(start: FolderAccess.Resolved, defaults: UserDefaults) {
+        self.defaults = defaults
+        recentFolders = RecentFolders(defaults.stringArray(forKey: Self.recentFoldersKey) ?? [])
+        switch start {
         case .neverChosen:
             access = .choose(nil)
             #if os(macOS)
-            if !UserDefaults.standard.bool(forKey: Self.firstRunDoneKey) { firstRun = .welcome }
+            if !defaults.bool(forKey: Self.firstRunDoneKey) { firstRun = .welcome }
             #endif
         case .lost:
             access = .choose(.lost)
@@ -252,7 +254,7 @@ final class AppModel {
             reading.use(url)
             if firstRun == .chooseFolder {
                 firstRun = .reading
-                UserDefaults.standard.set(true, forKey: Self.firstRunDoneKey)
+                defaults.set(true, forKey: Self.firstRunDoneKey)
             }
             #endif
         } catch {
@@ -274,29 +276,20 @@ final class AppModel {
             refreshAgain = false
             guard let current = library else { return }
             let index = searchIndex
-            let result = await Task.detached { () -> (Library, ReaderHeartbeat?, SearchIndex, TopicList, [TidySuggestion], SortingRules)? in
-                var library = current
-                guard (try? library.refresh()) != nil else { return nil }
-                var index = index
-                index.update(library)
-                let topics = TopicStore(folder: library.folder).read()
-                let rules = RuleStore(folder: library.folder).read()
-                let tidy = TidyPlan.suggestions(library: library, topics: topics, rules: rules, guesses: TidyGuesses.read(in: library.folder))
-                return (library, ReaderHeartbeat.read(in: library.folder), index, topics, tidy, rules)
-            }.value
+            let snapshot = await Task.detached { LibrarySnapshot.read(current, index: index) }.value
             // The folder was chosen again meanwhile: read the new one.
             guard current.folder == library?.folder else {
                 refreshAgain = true
                 continue
             }
-            if let (fresh, heartbeat, index, topics, tidy, rules) = result {
-                library = fresh
-                self.topics = topics
-                self.rules = rules
-                tidySuggestions = tidy
-                self.heartbeat = heartbeat
-                reader = ReaderStatus(heartbeat, now: .now)
-                searchIndex = index
+            if let snapshot {
+                library = snapshot.library
+                topics = snapshot.topics
+                rules = snapshot.rules
+                tidySuggestions = snapshot.tidySuggestions
+                heartbeat = snapshot.heartbeat
+                reader = ReaderStatus(snapshot.heartbeat, now: .now)
+                searchIndex = snapshot.index
                 load = .loaded
                 refreshes += 1
                 #if os(iOS)
@@ -389,15 +382,14 @@ final class AppModel {
 
     // MARK: Filing
 
-    /// Ready letters "File all as suggested" would move: their suggested folder exists or is a topic already on the list.
-    var fileableAsSuggested: [LibraryItem] {
-        library?.inbox.filter { $0.status == .ready && suggestion(for: $0)?.isNew == false } ?? []
+    /// Where letters go, from the folders on disk and the topic list.
+    var placement: FolderPlacement {
+        FolderPlacement(folderPaths: library?.folderPaths ?? [], topics: topics)
     }
 
-    /// Dom Sorter's suggested folder as spelled on disk, and whether it would be a new folder.
-    func suggestion(for item: LibraryItem) -> (path: FolderPath, isNew: Bool)? {
-        guard let path = item.details?.suggestedFolder.flatMap(FolderPath.init(path:)) else { return nil }
-        return place(path)
+    /// Ready letters "File all as suggested" would move.
+    var fileableAsSuggested: [LibraryItem] {
+        placement.fileableAsSuggested(library?.inbox ?? [])
     }
 
     /// Before the Mac reads a new letter: the folder of the owner's first rule whose name is on its first page, as
@@ -407,7 +399,7 @@ final class AppModel {
         guard item.status == .beingRead, let head = letterHeads[item.id],
               let rule = rules.firstMatch(letterHead: head, folders: library?.folderPaths ?? [])
         else { return nil }
-        return place(rule.folder)
+        return placement.place(rule.folder)
         #else
         return nil
         #endif
@@ -431,39 +423,6 @@ final class AppModel {
         }
     }
     #endif
-
-    /// The folder as spelled on disk, and whether it is new: not on disk and not a topic on the list.
-    /// A list topic whose folder isn't made yet is filed into without being new.
-    func place(_ path: FolderPath) -> (path: FolderPath, isNew: Bool) {
-        let paths = library?.folderPaths ?? []
-        let matched = path.matched(in: paths)
-        return (matched, !paths.contains(matched.path) && !topics.isOnList(matched, folders: paths))
-    }
-
-    /// What a new folder is called to the owner: a topic joins its area's list, an employer is a folder in Work.
-    enum NewFolderKind {
-        case topic, employer, folder
-
-        var noun: String {
-            switch self {
-            case .topic: "topic"
-            case .employer: "employer"
-            case .folder: "folder"
-            }
-        }
-    }
-
-    func newKind(of path: FolderPath) -> NewFolderKind {
-        guard path.depth > 1 else { return .folder }
-        if path.depth == 2, topics.isEmployerArea(path.top) { return .employer }
-        return topics.topics(in: path.prefix(path.depth - 1)) != nil ? .topic : .folder
-    }
-
-    /// The list topics whose folders aren't made yet, in tree order with the folders on disk.
-    func unmadeTopics() -> Set<String> {
-        let paths = library?.folderPaths ?? []
-        return Set(topics.places(in: paths).map(\.path).filter { !paths.contains($0) })
-    }
 
     func file(_ item: LibraryItem, in path: FolderPath) async -> Bool {
         guard let folder else { return false }
@@ -498,16 +457,9 @@ final class AppModel {
         item.details?.suggestedByRule.flatMap(rules.rule(id:))
     }
 
-    /// Asked when the letter has a sender a rule can fit, the folder isn't the suggestion (as spelled on disk, ignoring
-    /// case), and no To rule made the suggestion.
     private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, let sender = details.sender else { return nil }
-        let chosen = place(path).path
-        guard SortingRule(kind: .from, name: sender, folder: chosen).fits(sender),
-              suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,
-              suggestingRule(for: item)?.kind != .to
-        else { return nil }
-        return RuleOffer(details: details, sender: sender, folder: chosen, existing: rules.fromRule(forSender: sender)?.id)
+        guard let details = item.details, let check = placement.ruleOffer(for: item, filedIn: path, rules: rules) else { return nil }
+        return RuleOffer(details: details, sender: check.sender, folder: check.folder, existing: check.existing)
     }
 
     /// "Always put letters from HKV in Car › Insurance?"
@@ -690,17 +642,14 @@ final class AppModel {
 
     // MARK: Recent folders
 
-    /// Newest first, at most 5, each folder once.
     private func remember(_ path: FolderPath) {
-        let stored = place(path).path.path
-        recentFolders = Array(([stored] + recentFolders.filter { $0.caseInsensitiveCompare(stored) != .orderedSame }).prefix(Self.recentCount))
-        UserDefaults.standard.set(recentFolders, forKey: Self.recentFoldersKey)
+        recentFolders.remember(placement.place(path).path.path)
+        defaults.set(recentFolders.paths, forKey: Self.recentFoldersKey)
     }
 
-    /// A folder was renamed (a top folder, or a topic in each folder it is made in): recent folders in it follow.
     private func renameRecent(_ renames: [FolderRename]) {
-        recentFolders = recentFolders.map { path in renames.lazy.compactMap { $0.apply(to: path) }.first ?? path }
-        UserDefaults.standard.set(recentFolders, forKey: Self.recentFoldersKey)
+        recentFolders.rename(renames)
+        defaults.set(recentFolders.paths, forKey: Self.recentFoldersKey)
     }
 
     func fileAllAsSuggested() async {
@@ -712,14 +661,6 @@ final class AppModel {
         guard !filings.isEmpty else { return }
         filedCount += 1
         offerUndo(UndoOffer(filings: filings))
-    }
-
-    /// The folder Dom Sorter suggested when it read a filed letter again, when that isn't where the letter is.
-    func moveSuggestion(for item: LibraryItem) -> (path: FolderPath, isNew: Bool)? {
-        guard item.status == .filed, item.details?.rereadAt != nil, let suggestion = suggestion(for: item),
-              suggestion.path.path != item.folder
-        else { return nil }
-        return suggestion
     }
 
     /// Moves a filed letter into another folder, making it when it is new; Undo puts it back.
@@ -813,7 +754,7 @@ final class AppModel {
                 offerUndo(UndoOffer(tidy: result))
             }
             if result.left > 0 {
-                let stayed = Self.stayedMessage(result)
+                let stayed = result.stayedMessage
                 tidyStayed[suggestion.id] = stayed
                 AccessibilityNotification.Announcement(stayed).post()
             } else if result.filings.isEmpty {
@@ -823,22 +764,6 @@ final class AppModel {
             notice = Notice(title: "Nothing was moved", message: "This tidy-up changed meanwhile. Pull down to refresh.")
         }
         await refresh()
-    }
-
-    /// "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance."
-    static func stayedMessage(_ result: TidyResult) -> String {
-        let moved = result.filings.count
-        let start = moved == 0
-            ? "\(letters(result.left)) stayed in \(result.from.display)"
-            : "Moved \(moved) of \(letters(moved + result.left)). \(result.left) stayed in \(result.from.display)"
-        let why = switch (result.nameTaken, result.left) {
-        case (0, _): "."
-        case (1, 1): " because a file with the same name is already in \(result.to.display)."
-        case let (taken, left) where taken == left: " because files with the same names are already in \(result.to.display)."
-        case (1, _): ". 1 has the same name as a file already in \(result.to.display)."
-        case let (taken, _): ". \(taken) have the same names as files already in \(result.to.display)."
-        }
-        return start + why
     }
 
     private static func letters(_ count: Int) -> String {
@@ -1142,26 +1067,7 @@ final class AppModel {
     /// folders; the originals stay where they are. Files already in the Dom folder are left alone, so filed letters aren't read twice.
     func addToInbox(_ dropped: [URL]) async {
         guard let folder else { return }
-        let domPath = folder.root.resolvingSymlinksInPath().path(percentEncoded: false)
-        let domPrefix = domPath.hasSuffix("/") ? domPath : domPath + "/"
-        let (added, skipped) = await Task.detached { () -> (Int, Int) in
-            var added = 0
-            var skipped = 0
-            for item in dropped {
-                let accessing = item.startAccessingSecurityScopedResource()
-                defer { if accessing { item.stopAccessingSecurityScopedResource() } }
-                for file in InboxWriter.files(in: [item]) where !file.resolvingSymlinksInPath().path(percentEncoded: false).hasPrefix(domPrefix) {
-                    do {
-                        _ = try InboxWriter.kind(of: file)
-                        try InboxWriter.copy(file, named: file.lastPathComponent, into: folder)
-                        added += 1
-                    } catch {
-                        skipped += 1
-                    }
-                }
-            }
-            return (added, skipped)
-        }.value
+        let (added, skipped) = await Task.detached { InboxWriter.addDropped(dropped, into: folder) }.value
         if added > 0 {
             AccessibilityNotification.Announcement(added == 1 ? "Added 1 file to Inbox" : "Added \(added) files to Inbox").post()
         }

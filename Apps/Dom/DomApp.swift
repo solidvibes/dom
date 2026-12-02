@@ -13,7 +13,7 @@ struct DomApp: App {
     @State private var upcoming = UpcomingModel()
 
     init() {
-        let model = AppModel()
+        let model = AppModel(start: FolderAccess.resolve(), defaults: .standard)
         _model = State(initialValue: model)
         AppDependencyManager.shared.add(dependency: model)
         // Read-only copies from the last run's Open PDF and previews; only Dom's own temporary folder.

@@ -84,7 +84,7 @@ struct InboxContent: View {
             if !ready.isEmpty {
                 Section {
                     ForEach(ready) { item in
-                        let suggestion = model.suggestion(for: item)
+                        let suggestion = model.placement.suggestion(for: item)
                         RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader, suggestion: suggestion) }
                             .accessibilityActions {
                                 if let suggestion, !suggestion.isNew {
