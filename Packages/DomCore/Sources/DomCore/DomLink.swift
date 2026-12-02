@@ -42,6 +42,13 @@ public enum DomLink {
         return (id, parts.count == 2 ? String(parts[1]).removingPercentEncoding : nil)
     }
 
+    /// The first card link in a reminder's notes.
+    public static func card(inNotes notes: String?) -> (id: CardID, slot: String?)? {
+        guard let notes, let range = notes.range(of: "\(scheme)://\(cardHost)/") else { return nil }
+        let link = notes[range.lowerBound...].prefix { !$0.isWhitespace }
+        return URL(string: String(link)).flatMap(card(from:))
+    }
+
     /// The link as a whole word: `dom://card/…/bank` never matches inside `dom://card/…/bank·de89…`.
     public static func notes(_ notes: String, containLink link: URL) -> Bool {
         let link = link.absoluteString

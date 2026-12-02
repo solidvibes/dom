@@ -43,6 +43,8 @@ struct DomLinkTests {
         #expect(DomLink.card(from: URL(string: "dom://card/xyz/bank")!) == nil)
         #expect(DomLink.card(from: DomLink.url(for: id)) == nil)
         #expect(DomLink.isDeadline(notes: "VW Golf\n\(url.absoluteString)"))
+        #expect(DomLink.card(inNotes: "VW Golf · K-AB 1234\n\(url.absoluteString)")?.slot == "own·parking")
+        #expect(DomLink.card(inNotes: "Policy.pdf\n\(DomLink.url(for: id).absoluteString)") == nil)
     }
 
     @Test func aCardDeadlineIsOwnedByItsCardOnly() {

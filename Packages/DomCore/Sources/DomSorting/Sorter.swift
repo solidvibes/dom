@@ -740,12 +740,11 @@ public actor Sorter {
     }
 
     private func isFiled(_ details: DocumentDetails) -> Bool {
-        details.state == .filed && details.folder != DomFolder.inboxName && details.readAgain == nil
+        CardsWaiting.isFiled(details)
     }
 
-    /// Still to be read for cards: filed since `cardsSince` and not read yet, or asked by Read folder again.
     private func waitsForCards(_ details: DocumentDetails) -> Bool {
-        isFiled(details) && (details.readCardsAgain != nil || details.cardsRead == nil && details.addedAt >= cardsSince)
+        CardsWaiting.isWaiting(details, cardsSince: cardsSince)
     }
 
     /// Filed letters not yet read for cards, oldest first, after Inbox and full Read again requests.
@@ -844,7 +843,7 @@ public actor Sorter {
     /// of every pass.
     private func deadlineReminders() async {
         let outcome = await DeadlineReminders(store: store, cardStore: cardStore, writer: toDoWriter)
-            .run(library: Array(known.values), cards: cardStore.cards(), today: Day(date: now()), now: now())
+            .run(library: Array(known.values), cards: cardStore.cards(), cardsSince: cardsSince, today: Day(date: now()), now: now())
         for details in outcome.completedLetters {
             known[details.id] = details
             log.info("\(details.id.short, privacy: .public) letter deadline reminder completed")

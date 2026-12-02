@@ -4,6 +4,20 @@
     "currency" : "EUR",
     "minor" : 149064
   },
+  "cardQuestion" : {
+    "identity" : {
+      "makeAndModel" : "BMW 320d",
+      "plate" : "B-CD 567"
+    },
+    "kind" : "car",
+    "slot" : "insurance",
+    "title" : "BMW 320d · B-CD 567",
+    "values" : {
+      "costPerYear" : "1490.64 EUR",
+      "insurer" : "HKV"
+    }
+  },
+  "cardsRead" : "2026-11-30T09:00:00Z",
   "documentDate" : "2026-11-02",
   "done" : {
     "event" : true,

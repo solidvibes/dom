@@ -2,8 +2,8 @@ import DomCore
 import Foundation
 import Observation
 
-/// The owner's edits to a letter's details, its switches, labels, replaces, paper copy and event links, asks to read
-/// again, and access to Reminders and Calendar.
+/// The owner's edits to a letter's details, its switches, labels, paper copy and event links, asks to read again, and
+/// access to Reminders and Calendar.
 @MainActor
 @Observable
 final class DetailsModel {
@@ -117,30 +117,16 @@ final class DetailsModel {
         await app.refresh()
     }
 
-    /// Read folder again: a facts-only request on every letter in the folder and below; Dom Sorter reads 3 per pass.
+    /// Read folder again: every filed letter in the folder and below is read for cards again, 3 per pass.
     func readFolderAgain(_ path: String) async {
         guard let folder = app.folder else { return }
         do {
-            try DetailsEditor(folder: folder).requestFactsReadAgain(for: app.folderHome(path).lettersToReadAgain)
+            try DetailsEditor(folder: folder).requestCardsReadAgain(for: app.cardsHome(path).lettersToReadAgain)
             app.sortSoon()
         } catch is DetailsStore.WaitingForICloud {
             app.notice = .waitingForICloud
         } catch {
             app.notice = Notice(title: "Couldn't ask to read the folder again", message: "Pull down to refresh, then try again.")
-        }
-        await app.refresh()
-    }
-
-    /// The Replaces row's Remove in Edit: saved at once, the old letter shows on its folder home again.
-    func removeReplaces(for id: DocumentID) async {
-        guard let folder = app.folder else { return }
-        do {
-            try DetailsEditor(folder: folder).removeReplaces(for: id)
-            app.sortSoon()
-        } catch is DetailsStore.WaitingForICloud {
-            app.notice = .waitingForICloud
-        } catch {
-            app.notice = Notice(title: "Couldn't remove it", message: "Pull down to refresh, then try again.")
         }
         await app.refresh()
     }

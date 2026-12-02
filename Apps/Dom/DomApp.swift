@@ -27,7 +27,11 @@ struct DomApp: App {
                 .environment(upcoming)
                 .tint(DomTheme.ink)
                 .onOpenURL { url in
-                    if let id = DomLink.id(from: url) { model.navigation.open(id) }
+                    if let id = DomLink.id(from: url) {
+                        model.navigation.open(id)
+                    } else if let card = DomLink.card(from: url) {
+                        model.navigation.openCard(card.id, slot: card.slot)
+                    }
                 }
         }
         #if os(macOS)

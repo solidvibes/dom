@@ -5,6 +5,11 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A folder page shows one card per car, home, person or employer, filled from your letters, with where each value came from, the next deadlines and past cards under Earlier.
+- "New car: BMW 320d · B-CD 567?" is answered on the folder page or the letter with Add car or It's the VW Golf, and every letter asking it fills that card.
+- A letter says which card it filled ("Filled VW Golf › Insurance"), and a card's deadline in Upcoming opens the card.
+- A folder whose older letters were never read for cards asks you to Read folder again, and an old letter's deadline reminder stays open until a card reminder takes its place.
+- The Facts group, Replace and Keep both are gone from letters and folder pages; cards take their place.
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.
 - Settings on the Mac has three tabs, Sorting, Reading and General, with one Model menu and one status line instead of repeats.

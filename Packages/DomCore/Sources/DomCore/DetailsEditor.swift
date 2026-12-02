@@ -9,10 +9,6 @@ public struct DetailsEdit: Equatable, Sendable {
     public var amount: Amount?
     public var dueDate: Day?
     public var toDo: String?
-    /// `nil` is no facts (kind None).
-    public var facts: Facts?
-    /// The facts when Edit opened, so facts Dom Sorter wrote meanwhile stay unless the owner changed them.
-    let factsAtStart: Facts?
 
     public init(_ details: DocumentDetails) {
         sender = details.sender
@@ -22,11 +18,8 @@ public struct DetailsEdit: Equatable, Sendable {
         amount = details.amount
         dueDate = details.dueDate
         toDo = details.toDo
-        facts = details.facts
-        factsAtStart = details.facts
     }
 
-    /// Changed facts are checked by `FactRules` and marked as the owner's (`factsEdited`), in the same write.
     func applied(to details: DocumentDetails, today: Day) -> DocumentDetails {
         var details = details
         details.sender = Self.clean(sender)
@@ -36,13 +29,6 @@ public struct DetailsEdit: Equatable, Sendable {
         details.amount = amount
         details.dueDate = dueDate
         details.toDo = Self.clean(toDo)
-        if facts != factsAtStart {
-            let cleaned = facts.map { FactRules.cleaned($0, today: today) }
-            if cleaned != details.facts {
-                details.facts = cleaned
-                details.factsEdited = true
-            }
-        }
         return details
     }
 
@@ -275,54 +261,41 @@ public struct DetailsEditor {
         }
     }
 
-    /// Read folder again: asks Dom Sorter to read these letters again for facts only. A letter with a full Read again
-    /// waiting is left out, since that read asks for its facts too. Returns how many were asked.
+    /// Read folder again: asks the reader to read these letters for cards again. Only filed letters: one in Inbox
+    /// carrying the request would hold its folder's card reminders back for good. A letter with a full Read again
+    /// waiting is left out; that read asks for its cards too. Returns how many were asked.
     @discardableResult
-    public func requestFactsReadAgain(for ids: [DocumentID], now: Date = .now) throws -> Int {
+    public func requestCardsReadAgain(for ids: [DocumentID], now: Date = .now) throws -> Int {
         var asked = 0
         for id in ids {
-            guard var details = try store.read(id), details.readAgain == nil, details.state != .reading else { continue }
-            details.readFactsAgain = now
+            guard var details = try store.read(id), CardsWaiting.isFiled(details) else { continue }
+            details.readCardsAgain = now
             try store.write(details)
             asked += 1
         }
         return asked
     }
 
-    /// The owner's answer to a replacement question, saved on the newer letter only; the old letter is never
-    /// touched. Returns the details, or `nil` when the letter is gone.
+    /// The owner's answer to "New car: …?": Add makes the card in the letters' top folder, It's the … picks one.
+    /// Each letter still asking this question then fills that card with what it read (the card read again right
+    /// before each write) and its question is cleared. Returns the card, or `nil` when no letter asks any more.
     @discardableResult
-    public func answerReplacement(_ answer: ReplacementAnswer) throws -> DocumentDetails? {
-        try update(answer.letter) { details in
-            switch answer.choice {
-            case .replace:
-                details.replaces = answer.old
-            case .keepBoth:
-                details.keepsBoth = (details.keepsBoth ?? []).filter { $0 != answer.old } + [answer.old]
-            }
+    public func answerCardQuestion(group: String, letters: [DocumentID], choice: CardChoice, now: Date = .now) throws -> CardID? {
+        let cards = CardStore(folder: folder)
+        let waiting = try letters.compactMap { try store.read($0) }.filter { $0.cardQuestion?.group == group }
+        guard let first = waiting.first, let question = first.cardQuestion, let top = FolderPath(path: first.folder)?.top
+        else { return nil }
+        let id = switch choice {
+        case .add: try cards.create(kind: question.kind, title: question.title, inTopFolder: top).id
+        case .card(let picked): picked
         }
-    }
-
-    /// Takes the answer back (Undo), only where it is still as the answer left it.
-    @discardableResult
-    public func undoReplacementAnswer(_ answer: ReplacementAnswer) throws -> DocumentDetails? {
-        try update(answer.letter) { details in
-            switch answer.choice {
-            case .replace where details.replaces == answer.old:
-                details.replaces = nil
-            case .replace:
-                break
-            case .keepBoth:
-                let kept = (details.keepsBoth ?? []).filter { $0 != answer.old }
-                details.keepsBoth = kept.isEmpty ? nil : kept
-            }
+        for details in waiting {
+            guard let asked = details.cardQuestion,
+                  try cards.update(id, { CardFiller.fill($0, with: asked.reading(for: CardLetter(details: details)), now: now) }) != nil
+            else { return nil }
+            _ = try update(details.id) { if $0.cardQuestion == asked { $0.cardQuestion = nil } }
         }
-    }
-
-    /// The Replaces row's Remove in Edit: a wrong Replace undone later.
-    @discardableResult
-    public func removeReplaces(for id: DocumentID) throws -> DocumentDetails? {
-        try update(id) { $0.replaces = nil }
+        return id
     }
 
     public func setPaperCopy(_ paperCopy: PaperCopy, for id: DocumentID) throws {
@@ -332,20 +305,9 @@ public struct DetailsEditor {
     }
 }
 
-/// The owner's answer to "Does this letter replace that one?".
-public struct ReplacementAnswer: Equatable, Sendable {
-    public enum Choice: Equatable, Sendable {
-        case replace, keepBoth
-    }
-
-    /// The newer letter, which stores the answer.
-    public let letter: DocumentID
-    public let old: DocumentID
-    public let choice: Choice
-
-    public init(letter: DocumentID, old: DocumentID, choice: Choice) {
-        self.letter = letter
-        self.old = old
-        self.choice = choice
-    }
+/// The owner's answer to "New car: …?".
+public enum CardChoice: Equatable, Sendable {
+    case add
+    /// "It's the VW Golf".
+    case card(CardID)
 }

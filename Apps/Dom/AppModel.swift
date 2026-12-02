@@ -73,6 +73,8 @@ final class AppModel {
     var rules = SortingRules()
     /// Suggested moves out of old folders, from Dom Sorter's guesses; most letters first.
     private(set) var tidySuggestions: [TidySuggestion] = []
+    /// Every card in the top folders, read with the folder.
+    private(set) var cards: [Card] = []
     private(set) var reader: ReaderStatus = .neverSeen
     /// Dom Sorter's last heartbeat: when it was seen and what it is doing.
     private(set) var heartbeat: ReaderHeartbeat?
@@ -107,6 +109,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var organize = OrganizeModel(app: self)
     /// Details edits, switches, links and Reminders and Calendar access.
     @ObservationIgnored private(set) lazy var details = DetailsModel(app: self)
+    /// Answers to "New car: …?".
+    @ObservationIgnored private(set) lazy var cardQuestions = CardQuestionsModel(app: self)
 
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false
@@ -184,6 +188,7 @@ final class AppModel {
                 topics = snapshot.topics
                 rules = snapshot.rules
                 tidySuggestions = snapshot.tidySuggestions
+                cards = snapshot.cards
                 heartbeat = snapshot.heartbeat
                 reader = ReaderStatus(snapshot.heartbeat, now: .now)
                 searchIndex = snapshot.index
@@ -320,31 +325,18 @@ final class AppModel {
         #endif
     }
 
-    /// What a folder holds now, from its letters' facts.
-    func folderHome(_ path: String) -> FolderHome {
-        FolderHome(path: path, items: library?.items ?? [], topics: topics, today: Day(date: .now))
+    /// A folder home from the top folder's cards and the folder's letters.
+    func cardsHome(_ path: String) -> CardsHome {
+        CardsHome(path: path, items: library?.items ?? [], cards: cards, cardsSince: heartbeat?.cardsSince, today: Day(date: .now))
     }
 
-    /// Every letter's details, with `folder` where the file is now (Inbox included), for replacements.
-    private var libraryDetails: [DocumentDetails] {
-        Replacement.library(library?.items ?? [])
+    func card(_ id: CardID) -> Card? {
+        cards.first { $0.id == id }
     }
 
-    /// The older letter this one may replace, until the owner answers.
-    func replacementSuggestion(for item: LibraryItem) -> DocumentDetails? {
-        guard var details = item.details else { return nil }
-        details.folder = item.folder
-        return Replacement.suggestion(for: details, among: libraryDetails)
-    }
-
-    /// The letter this one replaced after Replace.
-    func replacedLetter(of details: DocumentDetails) -> DocumentDetails? {
-        details.replaces.flatMap { id in libraryDetails.first { $0.id == id } }
-    }
-
-    /// The letter that replaces this one, once it is out of Inbox.
-    func replacingLetter(of details: DocumentDetails) -> DocumentDetails? {
-        Replacement.replacedBy(details.id, among: libraryDetails)
+    /// The card and section a letter filled: "Filled VW Golf › Insurance".
+    func filledCard(by id: DocumentID) -> (card: Card, slot: CardSlot)? {
+        Card.filled(by: id, in: cards)
     }
 
     // MARK: Add to Inbox

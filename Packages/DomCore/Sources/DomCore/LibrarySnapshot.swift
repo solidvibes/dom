@@ -1,7 +1,7 @@
 import Foundation
 
 /// One refresh of the Dom folder, read off the main thread: the library, its search index, topics, rules, tidy-up
-/// suggestions and the reader's heartbeat. Only changed details files are read again.
+/// suggestions, the cards and the reader's heartbeat. Only changed details files are read again.
 public struct LibrarySnapshot: Sendable {
     public let library: Library
     public let heartbeat: ReaderHeartbeat?
@@ -9,6 +9,7 @@ public struct LibrarySnapshot: Sendable {
     public let topics: TopicList
     public let rules: SortingRules
     public let tidySuggestions: [TidySuggestion]
+    public let cards: [Card]
 
     /// `nil` when the folder can't be read.
     public static func read(_ library: Library, index: SearchIndex) -> LibrarySnapshot? {
@@ -21,7 +22,7 @@ public struct LibrarySnapshot: Sendable {
         let tidy = TidyPlan.suggestions(library: library, topics: topics, rules: rules, guesses: TidyGuesses.read(in: library.folder))
         return LibrarySnapshot(
             library: library, heartbeat: ReaderHeartbeat.read(in: library.folder), index: index, topics: topics, rules: rules,
-            tidySuggestions: tidy
+            tidySuggestions: tidy, cards: CardStore(folder: library.folder).cards()
         )
     }
 }

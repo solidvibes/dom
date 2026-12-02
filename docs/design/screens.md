@@ -76,9 +76,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
   - Payment: under the Amount and Due chips, a Payment menu button (`creditcard` / `checkmark.circle` in a Paper capsule, 44 pt high) showing To pay, Paid or No payment; the menu lists the three with a check on the current one.
   - Editing: the card and labels row give way to the fields (From, Type, Subject, Date, Amount, To do, Due date); the pages stay visible above the fields (smaller), so you can read while you fix; Filing stays with the live file name; toolbar Cancel / Done (⌘↩ on the Mac).
   - Getting from iCloud: pages area shows "Getting the letter from iCloud…"; Open PDF is disabled until it is here.
-  - Replacement question (`docs/how-it-works/folder-home.md`): a Surface card under the summary card: "Replaces your 2025 Kestrel car insurance?" (heading), "Car will show this one. The old letter stays where it is." (muted; in Inbox: "Car will show this one once you file it. The old letter stays where it is."), **Replace** (ink) and **Keep both** (secondary). After a tap the card leaves and the Undo toast shows "Replaced" or "Kept both" for 8 seconds.
-  - Facts: a Facts group after Details on Surface: heading = the kind ("Car insurance"), the thing, one row per set field (label muted, value ink, tabular digits), extra facts as one small muted line, then "Replaces Kestrel · Insurance policy, 10 Nov 2025 ›" or "Replaced by Kestrel · Insurance policy, 12 Nov 2026 ›" (opens that letter). No facts: no group.
-  - Editing facts: a Facts group after the other fields: Kind (menu: None and the six kinds), Thing, the kind's fields (dates with a clear button, amounts like Amount, notice as a number and a unit), Extra facts (up to 3 label and value rows, Add extra fact, remove), and Replaces with Remove when set.
+  - Card line (`docs/how-it-works/folder-home.md`): a Surface row after Details, "Filled VW Golf › Insurance" with a chevron, opening the card at that section. A letter that asks a question shows it there instead (see Folder home, To check). A letter that filled no card: nothing.
 - **Open PDF:** opens a read-only copy, never the original: Quick Look full screen on the iPhone (no Markup), the Mac's PDF app on the Mac (Preview shows it as locked). Mac help text: "Opens a copy, so the original stays as it is."
 
 ## Upcoming
@@ -114,19 +112,27 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
 
 ## Folder home
 
-**Purpose:** what you have now in this folder, read from its letters (`docs/how-it-works/folder-home.md`). Mockups: `.solidvibes/visuals/folder-home-pages.html`.
+**Purpose:** the top folder's cards: one per car, home, person or employer (`docs/how-it-works/folder-home.md`). Mockups: `.solidvibes/visuals/folder-things-plan.html`.
 
-- **Where it sits:** Mac: the right side while no letter is picked, title = folder name (title role), "What you have now, from 3 letters" muted under it. iPhone: the first section of the folder screen, under the path line, above subfolders.
-- **Order:** To check (when any), groups by thing, Coming up, **Read folder again** (secondary button; iPhone also in the toolbar ⋯ menu).
-- **Group:** heading = the thing ("VW Golf" semibold, "K-AB 1234" muted; a home: "Lindenstr. 12" with the city muted), plus the subfolder path muted when all of it sits in one subfolder that isn't a topic ("Work › Norvik GmbH"); topic subfolders get no line. Facts about no thing come first under the folder's name.
-- **Fact tile:** a flat Surface card, card radius: kind in small caps muted ("CAR INSURANCE"), the provider (heading), up to 3 rows (label muted left, value ink right, tabular digits) including the deadline row ("Cancel by 30 Nov 2027"), extra facts as one small muted line ("Also: Parking space no. 14"), a hairline, then the source muted ("From Kestrel · Insurance policy, Nov 2026 · replaces 2025"). The whole tile is one button that opens the letter (pressed: Line fill, ink text). Mac: two columns, one at accessibility text sizes; iPhone: one column. No blue.
-- **To check:** a Surface group, heading "To check" with its count; each row "Kestrel · Insurance policy, 12 Nov 2026" over "Replaces 10 Nov 2025?" muted, with **Replace** (ink) and **Keep both** (secondary) under it.
-- **Coming up:** a Surface group, heading "Coming up" with its count; rows: title left ("Book TÜV", "Last day to cancel Kestrel car insurance"), date right muted with tabular digits; tap opens the letter.
+- **Where it sits:** Mac: the right side while no letter or card is picked, title = folder name (title role), the count muted under it ("2 cars · 1 current"). iPhone: the first section of the folder screen, under the path line, the count muted, above subfolders.
+- **Order:** the Read folder again banner (when old letters wait), To check (when any), the current cards, Coming up, Earlier (folded), **Read folder again** (secondary button; iPhone also in the toolbar ⋯ menu).
+- **Card:** a flat Surface card, card radius: the short title ("VW Golf", headline ink) over the rest muted ("K-AB 1234 · 2019"; a past card adds "sold 2023"), the title a button to the card page. Then per section, after a hairline: the heading (subheadline semibold) left, its key values right ("Kestrel · €624.00", tabular digits); a Dom-blue 8 pt dot with "Cancel by 30 Nov 2036" in ink when the section has a deadline its values don't show; then the source in footnote muted: "from Kestrel insurance policy, Nov 2026" (underlined, opens the letter), "you typed this" or "not known yet". A section row opens the card page at that section. Mac: two columns, one at accessibility text sizes; iPhone: one column. Blue only for the deadline dot.
+- **Read folder again banner:** a Surface card, "Car now keeps one card per car. Read folder again to fill the cards from your 14 older letters." in ink, **Read folder again** (ink) under it.
+- **To check:** a Surface group, heading "To check" with its count; each question "New car: BMW 320d · B-CD 567?" (headline) over "From 3 letters" muted when several letters ask it, then **Add car** (ink, a spinner while it works) and **It's the VW Golf** (secondary; with several current cards a menu "It's one of these"; a person card "It's Me"). Success haptic when it filled a card.
+- **Coming up:** a Surface group, heading "Coming up" with its count; rows: title left ("Book TÜV (VW Golf)", "Last day to cancel Kestrel insurance (VW Golf)"), date right muted with tabular digits; tap opens the card at its section.
+- **Earlier:** a disclosure "Earlier" with its count, folded; past cards as above.
 - **States:**
   - Full: as above.
-  - Empty (no facts, nothing to check): `tray` symbol, "Nothing to keep track of yet" / "Insurance cards, contracts and check-ups you file here show up on this page." Mac: centred in the right side, with Read folder again under it. iPhone: a compact Surface card above the letters, only when the folder has letters.
-  - Reading again: a line under the title with a small spinner, "Reading Car again: 9 letters left." (or "Dom Sorter hasn't been seen since 08:02. Open it on your MacBook to finish this."); Read folder again is off meanwhile. Letter cards show nothing about it (it isn't a "Read again").
-  - Read folder again confirmation: "Read 14 letters again?" / "Dom Sorter on your MacBook reads each letter in Car again for facts and adds reminders for deadlines it finds. Names, folders and to-dos stay as they are." / **Read 14 Letters Again**, Cancel.
+  - Empty (no cards, nothing to check): "Nothing on cards yet" / "Dom fills a card for each car from the letters you file here." Mac: centred in the right side (`rectangle.stack`), with Read folder again under it. iPhone: a compact Surface card above the letters, only when the folder has letters. A folder whose letters fill no cards (not a built-in folder and no cards): "Letters in this folder don't fill cards." on the Mac, nothing on the iPhone.
+  - Reading again: a line under the title with a small spinner, "Reading Car again: 9 letters left." (or that the reader hasn't been seen); the banner and Read folder again are off meanwhile.
+  - Read folder again confirmation: "Read 14 letters again?" / "Dom on your Mac reads each letter in Car again and fills its cards, oldest first. Names, folders and to-dos stay as they are." / **Read 14 Letters Again**, Cancel.
+
+## Card page
+
+**Purpose:** the whole card. Pushed on the iPhone; the right side on the Mac. Editing comes next.
+
+- **Where things sit:** the short title (title role) over the rest muted; then one Surface group per section in the file's order, heading = the section as written: each `Label: value` line as a row (label left, value right in ink, "not known yet" muted when empty), under it "from Kestrel insurance policy, Nov 2026 ›" (footnote muted, opens the letter) or "you typed this"; lines you wrote by hand as plain rows; the section's deadlines with the Dom-blue dot ("Last day to cancel Kestrel insurance (VW Golf): 30 Nov 2036"). Opened from a section row, it scrolls to that section (no motion under Reduce Motion).
+- **States:** card not found ("Card not found" / "It isn't in your Dom folder any more, or iCloud hasn't brought it to this device yet."); loading.
 
 ## A label
 

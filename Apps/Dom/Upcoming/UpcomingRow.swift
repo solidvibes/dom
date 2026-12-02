@@ -2,13 +2,15 @@ import DomCore
 import SwiftUI
 
 /// One thing coming up: an event (a plane for a flight), a reminder with its tick, or a birthday with photo or initials.
-/// Dom's own to-dos get a button that opens their document.
+/// Dom's own to-dos get a button that opens their document; a card's deadline, one that opens the card.
 struct UpcomingRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.routeZoom) private var zoom
     @ScaledMetric(relativeTo: .headline) private var dot: CGFloat = 8
     let item: UpcomingItem
     let document: DocumentID?
+    /// `.card(id, slot:)` for a card's deadline reminder.
+    var card: Route?
     /// Off in Day and Week, whose headers name the day.
     var showsDay = true
     var tick: (() -> Void)?
@@ -52,6 +54,19 @@ struct UpcomingRow: View {
                 .buttonStyle(.borderless)
                 .routeZoomSource(.document(document), in: zoom)
                 .accessibilityLabel("Open document")
+            } else if let card {
+                Button {
+                    model.navigation.show(card)
+                } label: {
+                    Image(systemName: "rectangle.stack")
+                        .font(.title3)
+                        .foregroundStyle(DomTheme.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Open card")
+                .help("Open card")
             }
         }
         .padding(.vertical, 2)

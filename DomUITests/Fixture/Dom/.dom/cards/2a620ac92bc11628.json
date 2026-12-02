@@ -1,0 +1,131 @@
+{
+  "file" : "Car/VW Golf · K-AB 1234.md",
+  "id" : "2a620ac92bc11628",
+  "schema" : 1,
+  "slots" : {
+    "insurance" : {
+      "fields" : {
+        "costPerYear" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "612.00 EUR",
+            "624.00 EUR"
+          ]
+        },
+        "covers" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "car"
+          ]
+        },
+        "end" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "2035-12-31",
+            "2036-12-31"
+          ]
+        },
+        "insurer" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "Kestrel"
+          ]
+        },
+        "noticePeriod" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "1 month"
+          ]
+        },
+        "policyNumber" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "AL-4471102"
+          ]
+        },
+        "start" : {
+          "added" : "2026-11-12T10:05:00Z",
+          "day" : "2026-11-12",
+          "source" : "40ae921760c98ce28a9ddfa87fd52b252186ec378144b294dd80954ca7d910f0",
+          "wrote" : [
+            "2026-01-01"
+          ]
+        }
+      },
+      "history" : [
+        {
+          "added" : "2025-11-10T10:05:00Z",
+          "day" : "2025-11-10",
+          "fields" : {
+            "costPerYear" : "612.00 EUR",
+            "end" : "2035-12-31"
+          },
+          "source" : "0d15dcc73b26b8a7b03cf0bf3618993dbabe4b7ce7694b17bb7b4d1133678d7d"
+        }
+      ],
+      "updated" : "2026-11-30T09:00:00Z"
+    },
+    "tuv" : {
+      "fields" : {
+        "lastDone" : {
+          "added" : "2026-03-01T10:05:00Z",
+          "day" : "2026-03-01",
+          "source" : "719d13451e320a9dec2131641f40eec5873099f586838fe72746a812bb02dfce",
+          "wrote" : [
+            "2026-03-01"
+          ]
+        },
+        "nextDue" : {
+          "added" : "2026-03-01T10:05:00Z",
+          "day" : "2026-03-01",
+          "source" : "719d13451e320a9dec2131641f40eec5873099f586838fe72746a812bb02dfce",
+          "wrote" : [
+            "2036-03-01"
+          ]
+        }
+      },
+      "updated" : "2026-11-30T09:00:00Z"
+    },
+    "vehicle" : {
+      "fields" : {
+        "firstRegistration" : {
+          "added" : "2019-05-02T10:05:00Z",
+          "day" : "2019-05-02",
+          "source" : "1206064895fe55de79e523dbed172f3e44243e7a040b2b77db399fc50fe4b4be",
+          "wrote" : [
+            "2019-05-02"
+          ]
+        },
+        "makeAndModel" : {
+          "added" : "2019-05-02T10:05:00Z",
+          "day" : "2019-05-02",
+          "source" : "1206064895fe55de79e523dbed172f3e44243e7a040b2b77db399fc50fe4b4be",
+          "wrote" : [
+            "VW Golf"
+          ]
+        },
+        "plate" : {
+          "added" : "2019-05-02T10:05:00Z",
+          "day" : "2019-05-02",
+          "source" : "1206064895fe55de79e523dbed172f3e44243e7a040b2b77db399fc50fe4b4be",
+          "wrote" : [
+            "K-AB 1234"
+          ]
+        }
+      },
+      "updated" : "2026-11-30T09:00:00Z"
+    }
+  }
+}

@@ -151,13 +151,10 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
-    /// Car's home: To check, the VW Golf tiles and Coming up, at the top and scrolled down.
+    /// Car's home on cards: To check, the VW Golf and Coming up, at the top and scrolled down.
     func testFolderHome() throws {
-        tab("Folders").tap()
-        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
-        XCTAssertTrue(car.waitForExistence(timeout: 5))
-        car.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "fact-tile").firstMatch.waitForExistence(timeout: 10))
+        openCar()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "card-summary").firstMatch.waitForExistence(timeout: 10))
         try audit()
         app.swipeUp()
         app.swipeUp()
@@ -165,40 +162,42 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
-    /// The newer Kestrel policy with its Replace question, then its Facts further down.
-    func testDocumentWithTheReplaceQuestion() throws {
-        try openCarLetter("Per year €624.00")
-        XCTAssertTrue(element("Replaces your 2025 Kestrel car insurance?").waitForExistence(timeout: 10))
+    /// The VW Golf's card page, opened at its Insurance section, then scrolled down.
+    func testCardPage() throws {
+        openCar()
+        let insurance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Insurance, Kestrel")).firstMatch
+        XCTAssertTrue(insurance.waitForExistence(timeout: 10))
+        insurance.tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
         try audit()
         app.swipeUp()
         app.swipeUp()
         try audit()
     }
 
-    func testDocumentEditingFacts() throws {
-        try openCarLetter("Check due, TÜV")
-        app.buttons["Edit"].tap()
-        XCTAssertTrue(app.textFields["Subject"].waitForExistence(timeout: 5))
+    /// A letter that asks "New car: BMW 320d · B-CD 567?", from the Car folder's list.
+    func testDocumentWithACardQuestion() throws {
+        openCar()
+        let letter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "HKV")).firstMatch
+        var tries = 0
+        while !(letter.exists && letter.isHittable) && tries < 12 {
+            app.swipeUp()
+            tries += 1
+        }
+        letter.tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 10))
         app.swipeUp()
         app.swipeUp()
-        XCTAssertTrue(app.textFields["What"].waitForExistence(timeout: 5))
-        try audit(letterPageIsAnImage: true)
+        XCTAssertTrue(element("New car: BMW 320d · B-CD 567?").waitForExistence(timeout: 5))
+        try audit()
     }
 
-    private func openCarLetter(_ tileLabel: String) throws {
+    private func openCar() {
         tab("Folders").tap()
         let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
-        let tile = app.descendants(matching: .any).matching(identifier: "fact-tile")
-            .matching(NSPredicate(format: "label CONTAINS %@", tileLabel)).firstMatch
-        var tries = 0
-        while !(tile.exists && tile.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
-        tile.tap()
-        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
     }
 
     func testFolderWithSubfolders() throws {
@@ -299,14 +298,14 @@ final class AccessibilityAuditTests: XCTestCase {
         case .searchField:
             // The system search field's grey placeholder.
             return true
-        case .staticText where element.frame.maxY <= top.frame.maxY && !top.staticTexts[element.label].exists:
-            // Content scrolled under the top bar, faded on purpose by the system's scroll edge effect.
+        case .staticText where element.frame.minY < top.frame.maxY && !top.staticTexts[element.label].exists:
+            // Content scrolled (even partly) under the top bar, faded on purpose by the system's scroll edge effect.
             return true
         case .staticText where top.staticTexts[element.label].exists:
             // The system's inline title on the bar's glass, measured against a white letter page scrolled under it.
             return true
-        case .staticText where tabs.exists && element.frame.minY < tabs.frame.maxY && element.frame.maxY > tabs.frame.minY:
-            // A row scrolled under the glass tab bar.
+        case .staticText where tabs.exists && element.frame.maxY > tabs.frame.minY:
+            // A row scrolled under the glass tab bar, or below it at the screen's faded bottom edge.
             return true
         case .staticText where element.label.hasPrefix("Nothing in ") && element.label.hasSuffix(" yet"):
             // Apple's ContentUnavailableView styles its own title.

@@ -87,14 +87,9 @@ public struct DetailsStore: Sendable {
     }
 
     /// Field by field: where versions differ, the one modified last wins; a field only one version has is kept.
-    /// Facts the owner fixed in Edit win over a read's, whichever was written last.
     public static func merge(_ versions: [(fields: Fields, modified: Date)]) -> Fields {
-        let sorted = versions.sorted { $0.modified < $1.modified }
-        var merged = sorted.reduce(into: Fields()) { merged, version in merged.merge(version.fields) { _, newer in newer } }
-        if let owners = sorted.last(where: { $0.fields["factsEdited"] == .bool(true) }) {
-            merged["facts"] = owners.fields["facts"]
-        }
-        return merged
+        versions.sorted { $0.modified < $1.modified }
+            .reduce(into: Fields()) { merged, version in merged.merge(version.fields) { _, newer in newer } }
     }
 
     /// Known keys in the file that read as not set because their value couldn't be decoded.

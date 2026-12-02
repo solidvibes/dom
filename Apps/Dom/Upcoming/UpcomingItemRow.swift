@@ -1,8 +1,8 @@
 import DomCore
 import SwiftUI
 
-/// A thing coming up with what tapping it does: tick a reminder, open an event, a flight, a birthday's contact or a to-do's
-/// letter.
+/// A thing coming up with what tapping it does: tick a reminder, open an event, a flight, a birthday's contact, a to-do's
+/// letter or a deadline's card.
 /// Shared by List and Day.
 struct UpcomingItemRow: View {
     @Environment(AppModel.self) private var model
@@ -38,9 +38,9 @@ struct UpcomingItemRow: View {
             .accessibilityHint("Opens the contact.")
         case .reminder(let reminder) where Flavor.current.isTest && !reminder.isInDomList:
             // Dom Test ticks only its own list's reminders; the rest are shown, never changed.
-            UpcomingRow(item: item, document: document(for: reminder.documentID), showsDay: showsDay)
+            UpcomingRow(item: item, document: document(for: reminder.documentID), card: card(for: reminder), showsDay: showsDay)
         case .reminder(let reminder):
-            UpcomingRow(item: item, document: document(for: reminder.documentID), showsDay: showsDay) {
+            UpcomingRow(item: item, document: document(for: reminder.documentID), card: card(for: reminder), showsDay: showsDay) {
                 Task {
                     if !(await upcoming.complete(reminder)) {
                         model.notice = Notice(title: "Couldn't tick this reminder", message: "Check that Reminders works, then try again.")
@@ -56,6 +56,12 @@ struct UpcomingItemRow: View {
             .buttonStyle(.plain)
             .accessibilityHint("Shows the event.")
         }
+    }
+
+    /// A deadline from a card that is in the folder: its button opens the card at that section.
+    private func card(for reminder: ReminderItem) -> Route? {
+        guard let link = reminder.card, model.card(link.id) != nil else { return nil }
+        return .card(link.id, slot: link.slot)
     }
 
     /// Only a letter that is in the folder gets a button.

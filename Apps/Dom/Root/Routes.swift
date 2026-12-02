@@ -11,6 +11,7 @@ struct RouteView: View {
     var body: some View {
         switch route {
         case .document(let id): DocumentView(id: id)
+        case .card(let id, let slot): CardPage(id: id, slot: slot)
         case .flight(let event): FlightView(event: event)
         case .folder(let name): FolderDetailView(name: name)
         case .label(let name): LabelView(name: name)

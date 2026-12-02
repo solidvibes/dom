@@ -421,140 +421,78 @@ struct PaymentMarkTests {
     }
 }
 
-struct DetailsEditorFactsTests {
+struct DetailsEditorCardTests {
     let now = Date(timeIntervalSince1970: 1_795_000_000)
 
-    @Test func changedFactsAreCleanedAndMarkedTheOwnersInTheSameWrite() throws {
-        let f = try DomFixture()
-        try f.document("Car", "Policy.pdf", state: .filed)
-        let item = try #require(try f.library().items(in: "Car").first)
-        var edit = DetailsEdit(try #require(item.details))
-        var facts = FactsSample.insurance()
-        facts.thing = "  VW Golf\n· K-AB 1234 "
-        facts["noticePeriod"] = .period(FactPeriod(count: 40, unit: .month))
-        edit.facts = facts
-
-        let saved = try DetailsEditor(folder: f.folder).save(edit, for: item, now: now)
-        #expect(saved.factsEdited == true)
-        #expect(saved.facts?.thing == "VW Golf · K-AB 1234")
-        #expect(saved.facts?.period("noticePeriod") == nil)
-        #expect(saved.facts?.text("insurer") == "Kestrel")
-        #expect(try f.store.read(saved.id) == saved)
-    }
-
-    @Test func anEditThatLeavesTheFactsDoesntMarkThem() throws {
-        let f = try DomFixture()
-        var details = try f.document("Car", "Policy.pdf", state: .filed)
-        details.facts = FactsSample.insurance()
-        try f.store.write(details)
-        let item = try #require(try f.library().items(in: "Car").first)
-        var edit = DetailsEdit(try #require(item.details))
-        edit.toDo = "Check the policy"
-
-        let saved = try DetailsEditor(folder: f.folder).save(edit, for: item, now: now)
-        #expect(saved.factsEdited == nil)
-        #expect(saved.facts == FactsSample.insurance())
-    }
-
-    @Test func factsThatCleanBackToTheOldOnesDontMarkThem() throws {
-        let f = try DomFixture()
-        var details = try f.document("Car", "Policy.pdf", state: .filed)
-        details.facts = FactsSample.insurance()
-        try f.store.write(details)
-        let item = try #require(try f.library().items(in: "Car").first)
-        var edit = DetailsEdit(try #require(item.details))
-        edit.facts?.extra.append(ExtraFact(label: "", value: ""))
-
-        let saved = try DetailsEditor(folder: f.folder).save(edit, for: item, now: now)
-        #expect(saved.factsEdited == nil)
-        #expect(saved.facts == FactsSample.insurance())
-    }
-
-    @Test func factsDomSorterWroteWhileEditWasOpenStay() throws {
-        let f = try DomFixture()
-        var details = try f.document("Car", "Policy.pdf", state: .filed)
-        let item = try #require(try f.library().items(in: "Car").first)
-        var edit = DetailsEdit(try #require(item.details))
-        details.facts = FactsSample.insurance()
-        try f.store.write(details)
-        edit.toDo = "Check the policy"
-
-        let saved = try DetailsEditor(folder: f.folder).save(edit, for: item, now: now)
-        #expect(saved.facts == FactsSample.insurance())
-        #expect(saved.factsEdited == nil)
-    }
-
-    @Test func kindNoneRemovesTheFactsAndMarksThem() throws {
-        let f = try DomFixture()
-        var details = try f.document("Car", "Policy.pdf", state: .filed)
-        details.facts = FactsSample.insurance()
-        try f.store.write(details)
-        let item = try #require(try f.library().items(in: "Car").first)
-        var edit = DetailsEdit(try #require(item.details))
-        edit.facts = nil
-
-        let saved = try DetailsEditor(folder: f.folder).save(edit, for: item, now: now)
-        #expect(saved.facts == nil)
-        #expect(saved.factsEdited == true)
-        #expect(try f.store.read(saved.id)?.facts == nil)
-    }
-
-    @Test func replaceUndoAndRemove() throws {
-        let f = try DomFixture()
-        let old = try f.document("Car", "Old policy.pdf", state: .filed, text: "Made-up 2025 policy")
-        let new = try f.document("Inbox", "New policy.pdf", text: "Made-up 2026 policy")
-        let editor = DetailsEditor(folder: f.folder)
-        let answer = ReplacementAnswer(letter: new.id, old: old.id, choice: .replace)
-
-        #expect(try editor.answerReplacement(answer)?.replaces == old.id)
-        #expect(try f.store.read(old.id) == old)
-        #expect(try editor.undoReplacementAnswer(answer)?.replaces == nil)
-
-        try editor.answerReplacement(answer)
-        #expect(try editor.removeReplaces(for: new.id)?.replaces == nil)
-        #expect(try f.store.read(new.id)?.replaces == nil)
-    }
-
-    @Test func undoLeavesALaterReplaceAlone() throws {
-        let f = try DomFixture()
-        let old = try f.document("Car", "Old policy.pdf", state: .filed, text: "Made-up 2025 policy")
-        let other = try f.document("Car", "Other policy.pdf", state: .filed, text: "Made-up 2024 policy")
-        let new = try f.document("Inbox", "New policy.pdf", text: "Made-up 2026 policy")
-        let editor = DetailsEditor(folder: f.folder)
-        try editor.answerReplacement(ReplacementAnswer(letter: new.id, old: other.id, choice: .replace))
-        try editor.undoReplacementAnswer(ReplacementAnswer(letter: new.id, old: old.id, choice: .replace))
-        #expect(try f.store.read(new.id)?.replaces == other.id)
-    }
-
-    @Test func keepBothAndUndo() throws {
-        let f = try DomFixture()
-        let old = try f.document("Car", "Old policy.pdf", state: .filed, text: "Made-up 2025 policy")
-        let new = try f.document("Car", "New policy.pdf", state: .filed, text: "Made-up 2026 policy")
-        let editor = DetailsEditor(folder: f.folder)
-        let answer = ReplacementAnswer(letter: new.id, old: old.id, choice: .keepBoth)
-
-        try editor.answerReplacement(answer)
-        #expect(try editor.answerReplacement(answer)?.keepsBoth == [old.id])
-        #expect(try f.store.read(old.id)?.keepsBoth == nil)
-        #expect(try editor.undoReplacementAnswer(answer)?.keepsBoth == nil)
-    }
-
-    @Test func readFolderAgainAsksEachLetterButNotOneWithAFullReadAgain() throws {
+    @Test func readFolderAgainAsksOnlyFiledLettersWithoutAFullReadAgain() throws {
         let f = try DomFixture()
         let a = try f.document("Car", "A.pdf", state: .filed, text: "Made-up 2025 policy")
         let b = try f.document("Car", "B.pdf", state: .filed, text: "Made-up 2026 policy")
         var full = try f.document("Car", "C.pdf", state: .filed, text: "Made-up TÜV report")
         full.readAgain = Date(timeIntervalSince1970: 1_793_000_000)
         try f.store.write(full)
+        let inbox = try f.document("Inbox", "D.pdf", text: "Made-up scan")
         let asked = Date(timeIntervalSince1970: 1_793_500_000)
 
-        let count = try DetailsEditor(folder: f.folder).requestFactsReadAgain(for: [a.id, b.id, full.id], now: asked)
+        let count = try DetailsEditor(folder: f.folder).requestCardsReadAgain(for: [a.id, b.id, full.id, inbox.id], now: asked)
         #expect(count == 2)
-        #expect(try f.store.read(a.id)?.readFactsAgain == asked)
-        #expect(try f.store.read(b.id)?.readFactsAgain == asked)
-        #expect(try f.store.read(full.id)?.readFactsAgain == nil)
+        #expect(try f.store.read(a.id)?.readCardsAgain == asked)
+        #expect(try f.store.read(b.id)?.readCardsAgain == asked)
+        #expect(try f.store.read(full.id)?.readCardsAgain == nil)
+        #expect(try f.store.read(inbox.id)?.readCardsAgain == nil, "An Inbox letter would hold its folder's reminders back")
         var unchanged = try #require(try f.store.read(a.id))
-        unchanged.readFactsAgain = nil
+        unchanged.readCardsAgain = nil
         #expect(unchanged == a)
+    }
+
+    func asking(_ f: DomFixture, _ name: String, plate: String, cost: String, day: Int) throws -> DocumentDetails {
+        var details = try f.document("Car", name, state: .filed, text: "Made-up policy \(name)")
+        details.documentDate = Day(year: 2026, month: 11, day: day)
+        details.cardQuestion = CardQuestion(
+            kind: .car, title: "BMW 320d · \(plate)", slot: "insurance", identity: ["makeAndModel": "BMW 320d", "plate": plate],
+            values: ["insurer": "Allianz", "costPerYear": cost]
+        )
+        try f.store.write(details)
+        return details
+    }
+
+    @Test func addMakesTheCardAndFillsItFromEveryLetterInTheGroup() throws {
+        let f = try DomFixture()
+        let older = try asking(f, "A.pdf", plate: "B-CD 567", cost: "900.00 EUR", day: 1)
+        let newer = try asking(f, "B.pdf", plate: "B CD567", cost: "950.00 EUR", day: 20)
+        let group = try #require(older.cardQuestion?.group)
+        #expect(newer.cardQuestion?.group == group)
+
+        let id = try #require(try DetailsEditor(folder: f.folder).answerCardQuestion(group: group, letters: [older.id, newer.id], choice: .add, now: now))
+        let card = try #require(CardStore(folder: f.folder).cards(inTopFolder: "Car").first { $0.id == id })
+        #expect(card.title == "BMW 320d · B-CD 567")
+        #expect(card.slot("insurance")?.field("costPerYear")?.text == "950.00 EUR")
+        #expect(card.slot("insurance")?.sources?.history.count == 1)
+        #expect(try f.store.read(older.id)?.cardQuestion == nil)
+        #expect(try f.store.read(newer.id)?.cardQuestion == nil)
+    }
+
+    @Test func itsTheCardFillsThatCardAndNothingIsMade() throws {
+        let f = try DomFixture()
+        let golf = try CardStore(folder: f.folder).create(kind: .car, title: "VW Golf · K-AB 1234", inTopFolder: "Car")
+        let letter = try asking(f, "A.pdf", plate: "B-CD 567", cost: "900.00 EUR", day: 1)
+
+        let id = try DetailsEditor(folder: f.folder)
+            .answerCardQuestion(group: try #require(letter.cardQuestion?.group), letters: [letter.id], choice: .card(golf.id), now: now)
+        #expect(id == golf.id)
+        let cards = CardStore(folder: f.folder).cards(inTopFolder: "Car")
+        #expect(cards.count == 1)
+        #expect(cards[0].slot("insurance")?.field("insurer")?.text == "Allianz")
+        #expect(try f.store.read(letter.id)?.cardQuestion == nil)
+    }
+
+    @Test func anAnswerToAQuestionNoLetterAsksAnyMoreDoesNothing() throws {
+        let f = try DomFixture()
+        var letter = try asking(f, "A.pdf", plate: "B-CD 567", cost: "900.00 EUR", day: 1)
+        let group = try #require(letter.cardQuestion?.group)
+        letter.cardQuestion = nil
+        try f.store.write(letter)
+        #expect(try DetailsEditor(folder: f.folder).answerCardQuestion(group: group, letters: [letter.id], choice: .add, now: now) == nil)
+        #expect(CardStore(folder: f.folder).cards().isEmpty)
     }
 }

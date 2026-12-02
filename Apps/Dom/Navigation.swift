@@ -29,6 +29,8 @@ enum DomTab: String, CaseIterable, Identifiable {
 /// A screen pushed onto a tab's stack (iPhone) or shown in the detail column (Mac).
 enum Route: Hashable {
     case document(DocumentID)
+    /// A card, scrolled to a section when one is given.
+    case card(CardID, slot: String?)
     case flight(CalendarEvent)
     /// A folder path such as `Work/Norvik GmbH`.
     case folder(String)
@@ -41,7 +43,7 @@ enum Route: Hashable {
     var isList: Bool {
         switch self {
         case .folder, .label, .paperCopies: true
-        case .document, .flight, .day: false
+        case .document, .card, .flight, .day: false
         }
     }
 }
@@ -74,6 +76,16 @@ final class Navigation {
         #else
         tab = .inbox
         inboxPath = [.document(id)]
+        #endif
+    }
+
+    /// A `dom://card/<id>/<slot>` link from a deadline reminder.
+    func openCard(_ id: CardID, slot: String?) {
+        #if os(macOS)
+        show(.card(id, slot: slot))
+        #else
+        tab = .folders
+        foldersPath = [.card(id, slot: slot)]
         #endif
     }
 

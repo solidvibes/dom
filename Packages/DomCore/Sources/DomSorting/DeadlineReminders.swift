@@ -4,9 +4,9 @@ import Foundation
 /// Keeps Dom's deadline reminders in line with the cards, at the end of every pass. The reader is the only writer.
 /// One reminder per deadline field of a section, recorded in the card's companion and found by its recorded ID (then
 /// by its `dom://card/<id>/<slot>` link): made once, moved when the deadline moves, ticked done (never deleted) when
-/// it goes away or the card is past. Old letter reminders are only ever ticked done, once their letter was read for
-/// cards and its top folder isn't read again any more, and before any card reminder there is made, so two open
-/// reminders for one deadline never exist.
+/// it goes away or the card is past. An old letter reminder is only ever ticked done, and only once its letter was read
+/// for cards and a card reminder takes its place, made right after in the same pass: its letter's values sit in a
+/// section that makes a deadline, or a card in its top folder has a deadline on the same day. Any other stays open. Nothing is made, moved or ticked in a top folder whose letters still wait to be read for cards.
 struct DeadlineReminders {
     enum Step: Equatable {
         case none
@@ -27,16 +27,37 @@ struct DeadlineReminders {
         return recorded.deadline < today ? .make(next) : .update(recorded, next)
     }
 
-    /// Top folders where letters still wait for Read folder again: their cards are still being filled.
-    static func readingAgain(in library: [DocumentDetails]) -> Set<String> {
-        Set(library.filter { $0.readCardsAgain != nil }.compactMap { FolderPath(path: $0.folder)?.top })
+    /// Top folders whose cards are still being filled: a letter there waits to be read for cards, or an old letter
+    /// reminder is open from a letter not read for cards yet.
+    static func frozen(in library: [DocumentDetails], cardsSince: Date) -> Set<String> {
+        Set(library.filter { details in
+            CardsWaiting.isWaiting(details, cardsSince: cardsSince)
+                || details.deadlineReminder.map { $0.completed != true && details.cardsRead == nil } == true
+        }.map { FolderPath(path: $0.folder)?.top ?? DomFolder.inboxName })
     }
 
-    /// An old letter's open reminder is ticked done once the letter was read for cards and its top folder isn't read
-    /// again any more.
-    static func mayComplete(_ details: DocumentDetails, readingAgain: Set<String>) -> Bool {
-        guard details.cardsRead != nil, let top = FolderPath(path: details.folder)?.top else { return false }
-        return !readingAgain.contains(top)
+    /// What replaces old letter reminders: the letters whose values sit (now or in history) in a section of a current
+    /// card that makes a deadline, and each top folder's deadline days.
+    struct Replacements {
+        var letters: Set<DocumentID> = []
+        var days: [String: Set<Day>] = [:]
+
+        init(_ cards: [Card], today: Day) {
+            for card in cards where card.status.isCurrent {
+                for slot in card.slots {
+                    let deadlines = Deadline.next(card: card, slot: slot, today: today)
+                    guard !deadlines.isEmpty else { continue }
+                    days[card.topFolder, default: []].formUnion(deadlines.values.map(\.day))
+                    guard let sources = slot.sources else { continue }
+                    letters.formUnion(sources.fields.values.compactMap(\.letter?.id))
+                    letters.formUnion(sources.history.compactMap(\.letter?.id))
+                }
+            }
+        }
+
+        func replace(_ details: DocumentDetails, _ open: DeadlineReminder, top: String) -> Bool {
+            details.cardsRead != nil && (letters.contains(details.id) || days[top]?.contains(open.deadline) == true)
+        }
     }
 
     struct Outcome {
@@ -53,19 +74,16 @@ struct DeadlineReminders {
     let writer: ToDoWriting
 
     /// Access off → nothing done or recorded; tried on the next pass. What fails is tried on the next pass.
-    func run(library: [DocumentDetails], cards: [Card], today: Day, now: Date) async -> Outcome {
+    func run(library: [DocumentDetails], cards: [Card], cardsSince: Date, today: Day, now: Date) async -> Outcome {
         guard writer.access.reminders else { return Outcome() }
-        let readingAgain = Self.readingAgain(in: library)
+        var frozen = Self.frozen(in: library, cardsSince: cardsSince)
+        let replacements = Replacements(cards, today: today)
         var outcome = Outcome()
-        // Top folders with an old letter reminder still open: no card reminder is made there yet.
-        var frozen: Set<String> = []
         for details in library {
-            guard let open = details.deadlineReminder, open.completed != true else { continue }
-            let top = FolderPath(path: details.folder)?.top ?? DomFolder.inboxName
-            guard Self.mayComplete(details, readingAgain: readingAgain) else {
-                frozen.insert(top)
-                continue
-            }
+            guard let open = details.deadlineReminder, open.completed != true, let top = FolderPath(path: details.folder)?.top,
+                  !frozen.contains(top), replacements.replace(details, open, top: top)
+            else { continue }
+            // Until it is ticked, the card makes no reminder next to it.
             do {
                 if let completed = try await complete(open, of: details) {
                     outcome.completedLetters.append(completed)
@@ -77,7 +95,7 @@ struct DeadlineReminders {
                 outcome.failedLetters.append(details.id)
             }
         }
-        for card in cards where !readingAgain.contains(card.topFolder) && !frozen.contains(card.topFolder) {
+        for card in cards where !frozen.contains(card.topFolder) {
             do {
                 outcome.sections += try await run(card, today: today, now: now)
             } catch {

@@ -1,7 +1,7 @@
 import DomCore
 import SwiftUI
 
-/// One folder: a tidy-up card when it is an old folder, its subfolders, type filters from its documents, documents grouped by year, your own files by name.
+/// One folder: a tidy-up card when it is an old folder, its cards (the folder home on the iPhone, a list on the Mac), its subfolders, type filters from its documents, documents grouped by year, your own files by name.
 /// "New subfolder" makes one inside it, down to 3 levels.
 struct FolderDetailView: View {
     @Environment(AppModel.self) private var model
@@ -21,9 +21,7 @@ struct FolderDetailView: View {
         let shown = documents.filter { type == nil || $0.details?.type == type }
         let ownFiles = items.filter { $0.details == nil }
         let subfolders = model.library?.subfolders(of: name) ?? []
-        #if os(iOS)
-        let home = model.folderHome(name)
-        #endif
+        let home = model.cardsHome(name)
         RouteList {
             if let path = FolderPath(path: name), path.depth > 1 {
                 Text(path.display)
@@ -39,6 +37,29 @@ struct FolderDetailView: View {
                 home: home, hasLetters: model.library?.items(under: name).contains { $0.details != nil } == true,
                 isAskingReadAgain: $isAskingReadAgain
             )
+            #else
+            if !home.cards.isEmpty || !home.earlier.isEmpty {
+                Section {
+                    ForEach(home.cards + home.earlier) { thing in
+                        RouteLink(.card(thing.id, slot: nil)) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(thing.title).foregroundStyle(DomTheme.ink)
+                                    if let subtitle = CardWords.subtitle(thing) {
+                                        Text(subtitle).font(.subheadline).foregroundStyle(DomTheme.muted)
+                                    }
+                                }
+                            } icon: {
+                                Image(systemName: "rectangle.stack")
+                            }
+                        }
+                        .accessibilityIdentifier("card-row-\(thing.title)")
+                    }
+                } header: {
+                    SectionHeader(title: "Cards", count: home.cards.count + home.earlier.count)
+                }
+                .domRows()
+            }
             #endif
             if !subfolders.isEmpty {
                 Section {
@@ -103,7 +124,7 @@ struct FolderDetailView: View {
                 }
             }
             #if os(iOS)
-            if !home.lettersToReadAgain.isEmpty {
+            if home.kind != nil, !home.lettersToReadAgain.isEmpty {
                 ToolbarItem(placement: .secondaryAction) {
                     Button("Read folder again", systemImage: "arrow.clockwise") {
                         isAskingReadAgain = true

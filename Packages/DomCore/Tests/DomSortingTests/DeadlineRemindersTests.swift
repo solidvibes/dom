@@ -16,12 +16,16 @@ struct DeadlineRemindersTests {
         CardLetter(id: id(n), day: Day(year: year, month: 11, day: 1)!, added: now)
     }
 
+    /// Letters brought in before this were filed before cards.
+    static let cardsSince = now.addingTimeInterval(86_400)
+
     /// An old letter with an open reminder from before cards.
     static func oldLetter(_ n: Int, folder: String = "Car/Insurance", read: Bool, readAgain: Bool = false) -> DocumentDetails {
         var details = DocumentDetails(
             id: id(n), state: .filed, folder: folder, fileName: "Policy \(n).pdf", fileSize: 1, originalFileName: "Scan.pdf",
             addedAt: now
         )
+        details.documentDate = Day(year: 2000 + n, month: 11, day: 1)
         details.deadlineReminder = DeadlineReminder(deadline: deadline, externalID: "old-\(n)")
         details.cardsRead = read ? now : nil
         details.readCardsAgain = readAgain ? now : nil
@@ -44,9 +48,9 @@ struct DeadlineRemindersTests {
 
     /// A car card whose Insurance section a letter filled.
     @discardableResult
-    func golf(end: String = "2027-12-31") throws -> Card {
+    func golf(end: String = "2027-12-31", year: Int = 2026) throws -> Card {
         let card = try cards.create(kind: .car, title: "VW Golf · K-AB 1234", inTopFolder: "Car")
-        return try fill(card, ["insurer": "Kestrel", "end": end, "noticePeriod": "1 month"])
+        return try fill(card, ["insurer": "Kestrel", "end": end, "noticePeriod": "1 month"], year: year)
     }
 
     @discardableResult
@@ -56,10 +60,13 @@ struct DeadlineRemindersTests {
 
     /// Writes the letters, runs one pass of the reminders, and returns every letter as stored afterwards.
     @discardableResult
-    func run(_ letters: [DocumentDetails] = [], today: Day = DeadlineRemindersTests.today) async throws -> [DocumentDetails] {
+    func run(
+        _ letters: [DocumentDetails] = [], cardsSince: Date = DeadlineRemindersTests.cardsSince, today: Day = DeadlineRemindersTests.today
+    ) async throws -> [DocumentDetails] {
         for letter in letters where try store.read(letter.id) == nil { try store.write(letter) }
         let library = try letters.map { try #require(try store.read($0.id)) }
-        _ = await DeadlineReminders(store: store, cardStore: cards, writer: toDo).run(library: library, cards: cards.cards(), today: today, now: Self.now)
+        _ = await DeadlineReminders(store: store, cardStore: cards, writer: toDo)
+            .run(library: library, cards: cards.cards(), cardsSince: cardsSince, today: today, now: Self.now)
         return try letters.map { try #require(try store.read($0.id)) }
     }
 
@@ -146,8 +153,18 @@ struct DeadlineRemindersTests {
         #expect(stored[0].deadlineReminder?.completed == nil)
     }
 
-    @Test func oldLetterRemindersAreTickedBeforeTheCardMakesItsOwn() async throws {
-        let card = try golf()
+    @Test func noneWhileAFiledLetterWaitsForItsFirstCardRead() async throws {
+        try golf()
+        var waiting = Self.oldLetter(1, read: false)
+        waiting.deadlineReminder = nil
+        try await run([waiting], cardsSince: Self.now)
+        #expect(toDo.deadlineCalls.isEmpty)
+        try await run([waiting], cardsSince: Self.cardsSince)
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["save"], "Filed before cards: only Read folder again reads it")
+    }
+
+    @Test func anOldLetterReminderIsTickedOnlyOnceItsCardSectionMakesTheDeadline() async throws {
+        let card = try golf(year: 2001)
         let elsewhere = Self.oldLetter(2, folder: "Apartment", read: false)
         let stored = try await run([Self.oldLetter(1, read: true), elsewhere])
         #expect(toDo.deadlineCalls.map(\.kindName) == ["complete", "save"])
@@ -160,6 +177,37 @@ struct DeadlineRemindersTests {
 
         try await run([Self.oldLetter(1, read: true), elsewhere])
         #expect(toDo.deadlineCalls.count == 2, "Ticked once, never deleted")
+    }
+
+    @Test func aReadLetterThatFilledNoDeadlineKeepsItsReminderAndFreezesNothing() async throws {
+        let card = try golf()
+        var notes = try #require(try cards.read(card.path))
+        notes = CardFiller.fill(notes, with: CardReading(letter: Self.letter(1, year: 2001), slot: "carTax", values: ["costPerYear": "148.00 EUR"]), now: Self.now)
+        try cards.write(notes)
+        let other = Day(year: 2027, month: 6, day: 30)!
+        let letters = [Self.oldLetter(1, read: true), Self.oldLetter(3, read: true)].map { letter in
+            var letter = letter
+            letter.deadlineReminder?.deadline = other
+            return letter
+        }
+        let stored = try await run(letters)
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["save"], "The card's own reminder is made")
+        #expect(stored.allSatisfy { $0.deadlineReminder?.completed == nil }, "A reminder never vanishes")
+    }
+
+    @Test func aReadLetterWithTheCardsDeadlineDayIsReplacedEvenWhenItAddedNothing() async throws {
+        try golf()
+        let stored = try await run([Self.oldLetter(3, read: true)])
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["complete", "save"], "Never two open reminders for one deadline")
+        #expect(stored[0].deadlineReminder?.completed == true)
+    }
+
+    @Test func aLetterWhoseValueWentToHistoryIsReplacedToo() async throws {
+        try golf(year: 2001)
+        let card = try #require(cards.cards().first)
+        try fill(card, ["insurer": "Kestrel", "end": "2028-12-31", "noticePeriod": "1 month"], year: 2026)
+        try await run([Self.oldLetter(1, read: true)])
+        #expect(toDo.deadlineCalls.map(\.kindName) == ["complete", "save"])
     }
 
     @Test func accessOffRecordsNothingAndTheNextRunMakesIt() async throws {

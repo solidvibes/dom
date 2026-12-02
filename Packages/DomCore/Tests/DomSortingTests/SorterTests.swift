@@ -1014,16 +1014,14 @@ struct SorterCardTests {
             try DetailsStore(folder: h.folder).write(asked)
         }
         await h.sorter().sortInbox()
-        #expect(h.toDo.deadlineCalls.map(\.kindName) == ["complete", "complete", "save"])
-        #expect(h.toDo.deadlineCalls.prefix(2).allSatisfy { call in
-            guard case .complete(let item) = call else { return false }
-            return item.link == DomLink.deadlineURL(for: old.id) || item.link == DomLink.deadlineURL(for: unread.id)
-        })
+        #expect(h.toDo.deadlineCalls.map(\.kindName) == ["complete", "save"])
+        guard case .complete(let item)? = h.toDo.deadlineCalls.first else { Issue.record("not ticked"); return }
+        #expect(item.link == DomLink.deadlineURL(for: old.id), "The card's reminder takes its place, same day")
         #expect(try Self.details(h, old.id).deadlineReminder?.completed == true)
-        #expect(try Self.details(h, unread.id).deadlineReminder?.completed == true)
+        #expect(try Self.details(h, unread.id).deadlineReminder?.completed == nil, "Read, but no card reminder takes its place: it stays")
 
         await h.sorter().sortInbox()
-        #expect(h.toDo.deadlineCalls.count == 3, "Ticked once, never deleted")
+        #expect(h.toDo.deadlineCalls.count == 2, "Ticked once, never deleted")
     }
 
     @Test func fiveYearsOfOneCarSpelledFiveWaysMakeOneCardWithItsHistory() async throws {

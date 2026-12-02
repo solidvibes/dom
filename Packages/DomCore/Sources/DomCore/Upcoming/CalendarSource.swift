@@ -74,6 +74,9 @@ public struct ReminderItem: Equatable, Sendable {
 
     public var documentID: DocumentID? { DocumentLinks.documentID(notes: notes, url: url) }
 
+    /// The card and section of a card deadline reminder, from its `dom://card/<id>/<slot>` link.
+    public var card: (id: CardID, slot: String?)? { DomLink.card(inNotes: notes) }
+
     /// A deadline reminder Dom Sorter made: a Dom to-do that doesn't stand in for the letter's due-date event.
     public var isDeadline: Bool { isInDomList && DomLink.isDeadline(notes: notes) }
 }
