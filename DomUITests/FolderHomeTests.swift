@@ -31,7 +31,7 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(row("Car details, VW Golf · K-AB 1234.").exists)
         XCTAssertTrue(row("TÜV, 1 Mar 2036.").exists)
         XCTAssertTrue(row("Car tax, €148.00.").exists)
-        XCTAssertTrue(row("Service.").exists)
+        XCTAssertTrue(row("Service").exists)
         XCTAssertTrue(reveal(element("you typed this")).exists)
         XCTAssertTrue(reveal(link("from Kestrel insurance policy, Nov 2026")).exists)
         screenshot("Car home")
@@ -79,6 +79,7 @@ final class FolderHomeTests: XCTestCase {
         row("Insurance, Kestrel").tap()
         XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
         XCTAssertTrue(element("Policy number").waitForExistence(timeout: 5))
+        assertAtTop(field("Insurer", "Kestrel"))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", "Per year", "€624.00")).firstMatch.exists)
         screenshot("Card page")
         let source = link("from Kestrel insurance policy, Nov 2026")
@@ -89,6 +90,11 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(reveal(filled).exists)
         screenshot("Letter that filled the card")
         filled.tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
+        assertAtTop(field("Insurer", "Kestrel"))
+        app.buttons["BackButton"].tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5), "Back returns to the letter")
+        app.buttons["BackButton"].tap()
         XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
     }
 
@@ -131,6 +137,18 @@ final class FolderHomeTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    private func field(_ label: String, _ value: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, value)).firstMatch
+    }
+
+    /// The card opened at this line's section: it sits just under the navigation bar.
+    private func assertAtTop(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+        let bar = app.navigationBars.firstMatch.frame.maxY
+        let atTop = expectation(for: NSPredicate { _, _ in element.isHittable && element.frame.minY < bar + 120 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [atTop], timeout: 5), .completed, "\(element.frame.minY) vs bar \(bar)", file: file, line: line)
+    }
 
     private func row(_ label: String) -> XCUIElement {
         reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch)

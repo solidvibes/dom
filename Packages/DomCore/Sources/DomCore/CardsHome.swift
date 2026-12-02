@@ -40,8 +40,8 @@ public struct CardsHome: Equatable, Sendable {
         /// The slot ID.
         public let id: String
         public let heading: String
-        /// The section's summary values that are set, in order.
-        public let values: [FactValue]
+        /// The section's summary fields that are set, in order.
+        public let values: [CardField]
         public let source: Source
         /// The soonest deadline the summary doesn't show already: "Cancel by 30 Nov 2027".
         public let deadline: RowDeadline?
@@ -182,7 +182,7 @@ public struct CardsHome: Equatable, Sendable {
             .filter { !summaryKeys.contains($0.field) }
             .compactMap { rule in deadlines[rule.field].map { RowDeadline(rule: rule, day: $0.day) } }
             .min { $0.day < $1.day }
-        return Row(id: slot.id, heading: slot.heading, values: summary.compactMap(\.value), source: source, deadline: deadline)
+        return Row(id: slot.id, heading: slot.heading, values: summary, source: source, deadline: deadline)
     }
 }
 

@@ -46,7 +46,7 @@ final class CardEditTests: XCTestCase {
     func testUseAnEarlierValueAndUndo() throws {
         openGolf()
         reveal(app.buttons["History, Insurance"]).tap()
-        let use = app.buttons["Use this value, Kestrel insurance policy, Nov 2025"]
+        let use = app.buttons["Use these values, Kestrel insurance policy, Nov 2025"]
         XCTAssertTrue(use.waitForExistence(timeout: 5))
         XCTAssertTrue(element("€612.00").exists)
         screenshot("History")

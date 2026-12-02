@@ -187,7 +187,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testSlotHistory() throws {
         openGolfInsurance()
         reveal(app.buttons["History, Insurance"]).tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Use this value")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Use th")).firstMatch.waitForExistence(timeout: 5))
         try audit()
     }
 

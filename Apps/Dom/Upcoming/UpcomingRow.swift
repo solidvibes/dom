@@ -6,6 +6,7 @@ import SwiftUI
 struct UpcomingRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.routeZoom) private var zoom
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .headline) private var dot: CGFloat = 8
     let item: UpcomingItem
     let document: DocumentID?
@@ -38,9 +39,12 @@ struct UpcomingRow: View {
                 Text(Self.subtitle(of: item, today: Day(date: .now, calendar: .grid), showsDay: showsDay))
                     .font(.subheadline)
                     .foregroundStyle(DomTheme.muted)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.85)
+                    .allowsTightening(true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
             if let document {
                 Button {
                     model.navigation.show(.document(document))

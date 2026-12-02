@@ -2,7 +2,7 @@ import DomCore
 import SwiftUI
 
 /// One section's history: what a newer letter says about a value the owner typed ("Use it"), the values now, and
-/// each earlier value with its letter ("Use this value"). Both bring the value back with Undo.
+/// each earlier letter's values with one button that brings them all back ("Use these values"). Both offer Undo.
 struct SlotHistoryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -78,15 +78,17 @@ struct SlotHistoryView: View {
                     ForEach(entry.fields.sorted { line(of: $0.key, in: slot) < line(of: $1.key, in: slot) }, id: \.key) { fieldID, text in
                         valueRow(label(of: fieldID, in: slot), Self.display(text, type: type(of: fieldID, in: slot)))
                     }
-                    Button("Use this value") {
+                    let use = entry.fields.count == 1 ? "Use this value" : "Use these values"
+                    Button(use) {
                         Task {
                             dismiss()
                             await model.cardEdits.useHistory(entry, slot: slot.id, of: card.id)
                         }
                     }
-                    .frame(minHeight: 44)
+                    .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
+                    .padding(.vertical, 4)
                     .disabled(model.cardEdits.isWorking)
-                    .accessibilityLabel("Use this value, \(entryTitle(entry))")
+                    .accessibilityLabel("\(use), \(entryTitle(entry))")
                 } header: {
                     SectionHeader(title: entryTitle(entry))
                 }
@@ -116,8 +118,8 @@ struct SlotHistoryView: View {
                     await model.cardEdits.useLetterValue(slot: slot.id, field: field.id, of: id)
                 }
             }
-            .buttonStyle(.borderless)
-            .frame(minHeight: 44)
+            .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
+            .padding(.vertical, 4)
             .disabled(model.cardEdits.isWorking)
             .accessibilityLabel("Use it, \(field.label) \(Self.display(says.value, type: field.type))")
         }

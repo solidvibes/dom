@@ -76,6 +76,8 @@ struct CardPage: View {
                 .sensoryFeedback(.success, trigger: model.cardEdits.changed)
                 .task(id: slot) {
                     guard let slot else { return }
+                    // While the page is still being pushed its rows have estimated heights, and a scroll lands too far.
+                    try? await Task.sleep(for: .milliseconds(400))
                     withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(slot, anchor: .top) }
                 }
             }

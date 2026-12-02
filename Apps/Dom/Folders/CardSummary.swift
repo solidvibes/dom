@@ -43,8 +43,24 @@ enum CardWords {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    static func values(_ values: [FactValue]) -> String {
-        values.map(DomFormat.fact).joined(separator: " · ")
+    /// "Lindenstr. 12, 10115 Berlin · 72 m²": a number takes the unit its label ends with; read out as "72 square metres".
+    static func values(_ fields: [CardField], spoken: Bool = false) -> String {
+        fields.compactMap { field in
+            guard let value = field.value else { return nil }
+            let text = DomFormat.fact(value)
+            guard case .number = value, let unit = unit(of: field.label) else { return text }
+            return "\(text) \(spoken ? spokenUnits[unit, default: unit] : unit)"
+        }
+        .joined(separator: " · ")
+    }
+
+    private static let spokenUnits = ["m²": "square metres"]
+
+    /// "Size (m²)" → "m²".
+    private static func unit(of label: String) -> String? {
+        guard label.hasSuffix(")"), let open = label.lastIndex(of: "(") else { return nil }
+        let unit = label[label.index(after: open)..<label.index(before: label.endIndex)]
+        return unit.isEmpty ? nil : String(unit)
     }
 
     /// The letter a source opens, when it is in the folder.
@@ -185,10 +201,12 @@ private struct CardSummaryRow: View {
 
     /// "Insurance, Kestrel · €624.00. Cancel by 30 Nov 2036."
     private var spoken: String {
-        let values = CardWords.values(row.values)
+        let values = CardWords.values(row.values, spoken: true)
         // An empty row's "not known yet" is read out by the source line under it.
         var sentences = [values.isEmpty ? row.heading : "\(row.heading), \(values)"]
         if let deadline = row.deadline { sentences.append(CardWords.deadline(deadline)) }
+        // A lone heading stays a plain name: "Electricity", not "Electricity.".
+        guard sentences.count > 1 || !values.isEmpty else { return row.heading }
         return sentences.map { $0 + "." }.joined(separator: " ")
     }
 }
