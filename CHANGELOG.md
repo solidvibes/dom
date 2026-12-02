@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- On the iPhone Duo's big screen the tabs and Scan stand in a column on the right edge, like Mail, and Search is ready to type as soon as you open it.
 - Each car, home, person and employer now has one card you can read and edit, filled from your letters, replacing Replace and Keep both.
 - The website shows an iPhone Duo that unfolds as you scroll and plays through the steps, the Mac window with its own playing steps (one shows how you pick the model that reads), small pictures on the feature cards, a GitHub icon, and says the Mac needs macOS 26.
 - A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.

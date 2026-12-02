@@ -149,7 +149,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
 
 **Purpose:** find anything by name, detail or the letter's words.
 
-- **Where things sit:** the system search field ("Names, senders, words in a letter"); results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
+- **Where things sit:** the system search field ("Names, senders, words in a letter"), ready to type as soon as the Search tab opens; results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
 - **States:** before typing ("Search file names, details such as sender or type, and the words in each letter."); results; no results (the system's "No Results for “Babel”" with its spelling hint); index still loading (system progress).
 
 ## Scan
@@ -158,6 +158,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
 
 - **Entry:** the round ink Scan button beside the tab bar (iPhone), zooming into Apple's scanner; Siri "Scan mail in Dom". The scanner is Apple's own screen. Holding Scan offers Scan Letter and Add from Files; Add from Files is also in the Inbox toolbar, beside Settings.
 - **Tab bar (iPhone):** its bottom sits 21 pt above the screen's bottom edge on every iOS version, like the system bar; it is placed from the measured safe area, not by ignoring it.
+- **Wide screen (iPhone Duo open or half open):** iOS's own tab bar instead of Dom's: a column of icons on the right edge, under the screen's own buttons, as Mail does there. Scan is its last item, always at the bottom, on every screen including a letter; it starts the scanner and the tab stays as it was. Holding Scan isn't offered there; Add from Files stays in the Inbox toolbar.
 - **Letter saved sheet:** Paper sheet; "Letter 1 saved", "2 pages · in Inbox" muted; **Next letter** (ink) and **Done** (secondary).
 - **States:** saving ("Saving letter…" with progress); saved; failed ("This letter wasn't saved" / "Scan it again. If it keeps failing, check that iCloud Drive has space.", **Scan again**).
 
