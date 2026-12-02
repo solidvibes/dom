@@ -522,7 +522,7 @@ public actor Sorter {
             do {
                 result = try ModelAnswer.validate(
                     answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
-                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate)
+                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), text: text
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }

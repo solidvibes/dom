@@ -48,9 +48,11 @@ public enum ModelAnswer {
     ///   - folders: folder paths from disk, without Inbox.
     ///   - labels: labels already in use; a label the model writes in another case takes their spelling.
     ///   - fallbackDate: used when the document has no date (the file's creation date).
+    ///   - text: the letter's text; the currency printed by the amount wins over the model's.
+    ///   - localCurrency: used when neither the text nor the model names a currency.
     public static func validate(
         _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
-        today: Day, fallbackDate: Day
+        today: Day, fallbackDate: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD"
     ) throws -> ReadResult {
         guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
             throw ModelAnswerError(problem: "the answer is not a JSON object")
@@ -91,7 +93,7 @@ public enum ModelAnswer {
             try text("suggestedFolder", cap: 200), newSubfolder: try text("newSubfolder", cap: 200),
             senders: [sender, senderFull].compactMap { $0 }, places: places, employerArea: employerArea, folders: folders
         )
-        let amount = try amount(fields["amount"])
+        let amount = try amount(fields["amount"], letter: letter, localCurrency: localCurrency)
         var result = ReadResult(
             sender: sender,
             senderFull: senderFull,
@@ -99,7 +101,7 @@ public enum ModelAnswer {
             type: type,
             subject: try text("subject", cap: 60),
             documentDate: try day("documentDate") ?? fallbackDate,
-            amount: amount,
+            amount: amount?.value,
             dueDate: try day("dueDate"),
             toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : $0 },
             suggestedFolder: suggestedFolder,
@@ -107,6 +109,9 @@ public enum ModelAnswer {
             payment: try payment(fields["payment"]),
             keepTrack: keepTrack(fields["keepTrack"])
         )
+        if amount?.corrected == true, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
+            result.toDo = PaymentMark.toDo(sender: sender, amount: result.amount)
+        }
         applyPaymentRules(&result, employerArea: employerArea)
         return result
     }
@@ -174,7 +179,11 @@ public enum ModelAnswer {
         return FactKind(rawValue: raw)
     }
 
-    private static func amount(_ value: JSONValue?) throws -> Amount? {
+    /// The model's value with the currency printed by it in the letter, else the model's, else the local one.
+    /// `corrected` when the letter overrules the model, so a "Pay …" to-do the model wrote with its currency is written again.
+    private static func amount(
+        _ value: JSONValue?, letter: String, localCurrency: String
+    ) throws -> (value: Amount, corrected: Bool)? {
         guard case .object(let fields) = value else {
             if value == .null { return nil }
             throw ModelAnswerError(problem: "amount must be an object with value and currency, or null")
@@ -188,14 +197,15 @@ public enum ModelAnswer {
         guard number.isFinite, number >= 0, number < maxAmount else {
             throw ModelAnswerError(problem: "amount.value must be at least 0 and below 10000000")
         }
-        guard case .string(let raw) = fields["currency"] else {
-            throw ModelAnswerError(problem: "amount.currency must be a three-letter code such as EUR")
+        let minor = Int64((number * 100).rounded())
+        var model: String?
+        if case .string(let raw) = fields["currency"] {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            model = LetterCurrency.currency(trimmed.uppercased()) ?? LetterCurrency.currency(trimmed)
         }
-        let currency = raw.trimmingCharacters(in: .whitespaces).uppercased()
-        guard currency.count == 3, currency.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) else {
-            throw ModelAnswerError(problem: "amount.currency must be a three-letter code such as EUR")
-        }
-        return Amount(minor: Int64((number * 100).rounded()), currency: currency)
+        let printed = LetterCurrency.detect(in: letter, minor: minor)
+        let currency = printed ?? model ?? localCurrency
+        return (Amount(minor: minor, currency: currency), printed != nil && model != nil && printed != model)
     }
 
     /// A listed place is used as it is. A new-topic or new-employer choice (`Car/+ new topic`,
