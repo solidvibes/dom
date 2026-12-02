@@ -137,11 +137,13 @@ platform :ios do
 
   # Replaces the version's iPhone screenshots with the framed sets in fastlane/screenshots/ios and ios-duo (made by
   # scripts/screenshots.sh and scripts/store-assets.py). No metadata, no binary, never submits.
-  # fastlane ios screenshots version:1.0
+  # fastlane ios screenshots version:1.0            (both sets)
+  # fastlane ios screenshots version:1.0 only:duo   (one set: duo or iphone)
   desc "Upload the framed iPhone and iPhone Duo screenshots to App Store Connect"
   lane :screenshots do |options|
-    upload_screenshots(options.fetch(:version), 'ios', File.join(__dir__, 'screenshots/ios'))
-    upload_screenshots(options.fetch(:version), 'ios-duo', File.join(__dir__, 'screenshots/ios-duo'))
+    only = options[:only]
+    upload_screenshots(options.fetch(:version), 'ios', File.join(__dir__, 'screenshots/ios')) unless only == 'duo'
+    upload_screenshots(options.fetch(:version), 'ios-duo', File.join(__dir__, 'screenshots/ios-duo')) unless only == 'iphone'
   end
 end
 
