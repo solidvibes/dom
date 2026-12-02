@@ -28,12 +28,12 @@ struct ModelAnswerTests {
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
     }
 
-    func validate(_ json: String, folders: [String]? = nil, labels: [String] = []) throws -> ReadResult {
+    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "", localCurrency: String = "EUR") throws -> ReadResult {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
             json, places: request.places, employerArea: request.employerArea, folders: folders, labels: labels,
-            today: today, fallbackDate: fileDay
+            today: today, fallbackDate: fileDay, text: text, localCurrency: localCurrency
         )
     }
 
@@ -135,9 +135,46 @@ struct ModelAnswerTests {
         #expect(try validate(answer(["amount": "{\"value\": 0.105, \"currency\": \"EUR\"}"])).amount?.minor == 11)
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": -5, \"currency\": \"EUR\"}"])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": 10000000, \"currency\": \"EUR\"}"])) }
-        #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": 5, \"currency\": \"€\"}"])) }
+        #expect(try validate(answer(["amount": "{\"value\": 5, \"currency\": \"€\"}"])).amount == Amount(minor: 500, currency: "EUR"))
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": \"5\", \"currency\": \"EUR\"}"])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "84.2"])) }
+    }
+
+    /// The made-up US dental bill mistral read as €45: the text's $ wins, and the to-do follows it.
+    @Test func theLettersDollarBeatsTheModelsEuro() throws {
+        let bill = "Statement for your visit\nCleaning and exam $185.00\nPlan paid $140.00\nYou owe $45.00"
+        let result = try validate(answer([
+            "sender": "\"Juniper Lane Dental\"", "amount": "{\"value\": 45, \"currency\": \"EUR\"}",
+            "toDo": "\"Pay Juniper Lane Dental €45.00\"",
+        ]), text: bill)
+        #expect(result.amount == Amount(minor: 4_500, currency: "USD"))
+        #expect(result.toDo == "Pay Juniper Lane Dental $45.00")
+    }
+
+    @Test func currencyFromTheLetter() throws {
+        func currency(_ text: String, value: String, model: String = "USD") throws -> String? {
+            try validate(answer(["amount": "{\"value\": \(value), \"currency\": \"\(model)\"}"]), text: text).amount?.currency
+        }
+        #expect(try currency("Rechnungsbetrag: 84,20 €", value: "84.2") == "EUR")
+        #expect(try currency("Amount due: £120.50 by 1 December", value: "120.5") == "GBP")
+        #expect(try currency("Bitte überweisen Sie EUR 12,50 bis zum 15.11.", value: "12.5") == "EUR")
+        #expect(try currency("Total CHF 1'234.50", value: "1234.5") == "CHF")
+        #expect(try currency("Gesamt 1.234,56 EUR", value: "1234.56") == "EUR")
+        #expect(try currency("Please pay 45.00 by December 20.", value: "45") == "USD")
+        #expect(try currency("Please pay 45.00 by December 20.", value: "45", model: "dollars") == "EUR")
+        #expect(try currency("Fee €5.00, refund US$45.00", value: "45", model: "EUR") == "USD")
+        #expect(try currency("Fee €5.00, nothing else", value: "45", model: "GBP") == "EUR")
+        #expect(try currency("Fee €5.00, credit £3.00", value: "45", model: "GBP") == "GBP")
+        #expect(try currency("ALL 3 rooms painted, 45.00", value: "45", model: "USD") == "USD")
+    }
+
+    @Test func amountsInLetterText() {
+        #expect(LetterCurrency.minor("45") == 4_500)
+        #expect(LetterCurrency.minor("45,00") == 4_500)
+        #expect(LetterCurrency.minor("1,234.56") == 123_456)
+        #expect(LetterCurrency.minor("1.234,56") == 123_456)
+        #expect(LetterCurrency.minor("1,234") == 123_400)
+        #expect(LetterCurrency.minor("12,5") == 1_250)
     }
 
     @Test func hostileStrings() throws {

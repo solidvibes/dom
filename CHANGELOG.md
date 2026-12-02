@@ -10,6 +10,7 @@ One plain sentence per entry.
 - A letter says which card it filled ("Filled VW Golf › Insurance"), and a card's deadline in Upcoming opens the card.
 - A folder whose older letters were never read for cards asks you to Read folder again, and an old letter's deadline reminder stays open until a card reminder takes its place.
 - The Facts group, Replace and Keep both are gone from letters and folder pages; cards take their place.
+- A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.
 - Settings on the Mac has three tabs, Sorting, Reading and General, with one Model menu and one status line instead of repeats.
