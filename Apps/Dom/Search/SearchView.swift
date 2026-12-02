@@ -5,11 +5,11 @@ struct SearchView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.searchPath) {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation.searchPath) {
             SearchContent()
                 .navigationTitle("Search")
-                .searchable(text: $model.searchQuery, isPresented: $model.isSearchPresented, prompt: "Names, senders, words in a letter")
+                .searchable(text: $navigation.searchQuery, isPresented: $navigation.isSearchPresented, prompt: "Names, senders, words in a letter")
                 .routeDestinations()
         }
     }
@@ -20,7 +20,7 @@ struct SearchContent: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let query = model.searchQuery.trimmingCharacters(in: .whitespaces)
+        let query = model.navigation.searchQuery.trimmingCharacters(in: .whitespaces)
         let hits = model.searchIndex.search(query)
         let labels = query.isEmpty ? [] : (model.library?.labelsInUse ?? []).filter { $0.name.localizedCaseInsensitiveContains(query) }
         RouteList {

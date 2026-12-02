@@ -33,16 +33,6 @@ enum ToDoAccessState: Equatable {
 @MainActor
 @Observable
 final class ReaderModel {
-    enum Key {
-        static let installID = "readerInstallID"
-        static let readingOn = "readingOn"
-        static let model = "readerModel"
-        static let answerTimeout = "readerAnswerTimeout"
-        static let source = "readerSource"
-    }
-
-    static let timeoutRange: ClosedRange<TimeInterval> = 30...3600
-
     private(set) var activity: SorterActivity = .allSorted
     private(set) var needsLook: [NeedsLookItem] = []
     private(set) var isReadingOn: Bool
@@ -67,7 +57,7 @@ final class ReaderModel {
 
     var model: String? {
         didSet {
-            UserDefaults.standard.set(model, forKey: Key.model)
+            preferences.save(model: model)
             applySettings()
         }
     }
@@ -75,18 +65,19 @@ final class ReaderModel {
     /// The owner's pick of what reads; `nil` for Dom's order (Ollama, then the built-in model).
     var preferredSource: ReadingSource? {
         didSet {
-            UserDefaults.standard.set(preferredSource?.rawValue, forKey: Key.source)
+            preferences.save(source: preferredSource)
             applySettings()
         }
     }
 
     var answerTimeout: TimeInterval {
         didSet {
-            UserDefaults.standard.set(answerTimeout, forKey: Key.answerTimeout)
+            preferences.save(answerTimeout: answerTimeout)
             applySettings()
         }
     }
 
+    @ObservationIgnored private let preferences: ReaderPreferences
     @ObservationIgnored let identity: ReaderIdentity
     @ObservationIgnored private let ollama = OllamaClient()
     @ObservationIgnored let builtIn = BuiltInModel.qwen3
@@ -102,15 +93,13 @@ final class ReaderModel {
     @ObservationIgnored private var readingActivity: NSObjectProtocol?
 
     init() {
-        let defaults = UserDefaults.standard
-        let id = defaults.string(forKey: Key.installID) ?? UUID().uuidString
-        defaults.set(id, forKey: Key.installID)
-        identity = ReaderIdentity(id: id, name: ReaderIdentity.macName)
-        isReadingOn = defaults.bool(forKey: Key.readingOn)
-        model = defaults.string(forKey: Key.model)
-        preferredSource = defaults.string(forKey: Key.source).flatMap(ReadingSource.init(rawValue:))
-        let storedTimeout = defaults.double(forKey: Key.answerTimeout)
-        answerTimeout = storedTimeout > 0 ? min(max(storedTimeout, Self.timeoutRange.lowerBound), Self.timeoutRange.upperBound) : 300
+        let preferences = ReaderPreferences()
+        self.preferences = preferences
+        identity = ReaderIdentity(id: preferences.installID, name: ReaderIdentity.macName)
+        isReadingOn = preferences.readingOn
+        model = preferences.model
+        preferredSource = preferences.source
+        answerTimeout = preferences.answerTimeout
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         builtInFiles = ModelFiles(model: .qwen3, root: support.appending(path: "Models", directoryHint: .isDirectory))
         builtInReader = BuiltInReader(files: builtInFiles)
@@ -205,10 +194,10 @@ final class ReaderModel {
 
     /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.
     var guide: OllamaGuideState {
-        guard ollamaChecked else { return .checking }
-        guard ollamaReachable else { return ollamaApp == nil ? .notInstalled : .notRunning }
-        if let ollamaInUse { return .ready(model: ollamaInUse) }
-        return installedModels.isEmpty ? .getModel : .chooseModel
+        ReadingEngine.guide(
+            checked: ollamaChecked, reachable: ollamaReachable, appInstalled: ollamaApp != nil,
+            inUse: ollamaInUse, installedCount: installedModels.count
+        )
     }
 
     /// Downloads the built-in model into the app's container, after the person confirmed its name and size.
@@ -388,7 +377,7 @@ final class ReaderModel {
 
     private func setReadingOn(_ on: Bool) {
         isReadingOn = on
-        UserDefaults.standard.set(on, forKey: Key.readingOn)
+        preferences.save(readingOn: on)
         guard let sorter else { return }
         Task {
             if on && !isPaused { await sorter.resume() } else if !on { await sorter.pause() }

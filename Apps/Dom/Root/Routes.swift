@@ -75,15 +75,15 @@ private struct RouteDestinations: ViewModifier {
 }
 
 /// A list whose rows open a screen: on the iPhone they push it; on the Mac a letter shows on the right
-/// and a folder or label opens in the middle column (`AppModel.show`).
+/// and a folder or label opens in the middle column (`Navigation.show`).
 struct RouteList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @ViewBuilder let content: Content
 
     var body: some View {
         #if os(macOS)
-        List(selection: Binding(get: { model.selection }, set: { route in
-            if let route { model.show(route) } else { model.selection = nil }
+        List(selection: Binding(get: { model.navigation.selection }, set: { route in
+            if let route { model.navigation.show(route) } else { model.navigation.selection = nil }
         })) { content }
             .domList()
         #else
@@ -108,7 +108,7 @@ struct RouteLink<Label: View>: View {
     var body: some View {
         #if os(macOS)
         label.tag(route)
-            .listRowBackground(SelectedRowBackground(isSelected: model.selection == route))
+            .listRowBackground(SelectedRowBackground(isSelected: model.navigation.selection == route))
         #else
         NavigationLink(value: route) { label.routeZoomSource(route, in: zoom) }
         #endif
@@ -131,11 +131,11 @@ struct RouteCard<Label: View>: View {
     var body: some View {
         #if os(macOS)
         label.tag(route)
-            .environment(\.isCardSelected, model.selection == route)
+            .environment(\.isCardSelected, model.navigation.selection == route)
             .cardRow()
         #else
         Button {
-            model.show(route)
+            model.navigation.show(route)
         } label: {
             label.routeZoomSource(route, in: zoom)
         }

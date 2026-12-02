@@ -25,7 +25,7 @@ struct LinkDocumentSheet: View {
                 Button {
                     guard let id = item.details?.id else { return }
                     Task {
-                        await model.link(id, toEvent: eventID)
+                        await model.details.link(id, toEvent: eventID)
                         dismiss()
                     }
                 } label: {

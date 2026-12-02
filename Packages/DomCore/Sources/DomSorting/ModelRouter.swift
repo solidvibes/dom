@@ -9,10 +9,33 @@ public enum ReadingSource: String, CaseIterable, Sendable {
     case builtIn
 }
 
+/// What reading on this Mac needs next. Ollama is looked for by asking 127.0.0.1 first; only when nothing answers is
+/// the Ollama app looked for.
+public enum OllamaGuideState: Equatable, Sendable {
+    case checking
+    /// Nothing answers and the Ollama app isn't on this Mac.
+    case notInstalled
+    /// Nothing answers, but the Ollama app is here.
+    case notRunning
+    /// Ollama runs and has models, but none is chosen (or the chosen one isn't installed here).
+    case chooseModel
+    /// Ollama runs with no model installed.
+    case getModel
+    case ready(model: String)
+}
+
 /// Which model reads (owner, 2026-12-01): Ollama when it runs a local model, else the built-in model once downloaded.
 /// The owner may pick the other while it can read. A model the Mac already has is never downloaded again: Get model
 /// is offered only while neither can read.
 public enum ReadingEngine {
+    /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.
+    public static func guide(checked: Bool, reachable: Bool, appInstalled: Bool, inUse: String?, installedCount: Int) -> OllamaGuideState {
+        guard checked else { return .checking }
+        guard reachable else { return appInstalled ? .notRunning : .notInstalled }
+        if let inUse { return .ready(model: inUse) }
+        return installedCount == 0 ? .getModel : .chooseModel
+    }
+
     /// The Ollama model to read with: the chosen one when installed, else the first local one; `nil` when Ollama
     /// doesn't answer (`installed` is `nil`) or has no local model.
     public static func ollamaModel(installed: [String]?, chosen: String?) -> String? {
@@ -52,7 +75,7 @@ public enum ReadingEngine {
 
 /// The model call for Dom on the Mac: the model Dom runs itself by its id, every other name to Ollama on this Mac.
 public struct ModelRouter: DocumentReading {
-    public struct Local {
+    public struct Local: Sendable {
         let id: String
         let ready: @Sendable () -> Bool
         let reader: DocumentReading

@@ -14,5 +14,5 @@ let package = Package(
         .testTarget(name: "DomCoreTests", dependencies: ["DomCore"]),
         .testTarget(name: "DomSortingTests", dependencies: ["DomSorting"]),
     ],
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

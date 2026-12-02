@@ -96,7 +96,7 @@ struct EventSheetView: View {
             return
         }
         // A flight's screen shows the event as it was; back to Upcoming, where it shows as saved.
-        if case .edit = sheet { model.closeDocument() }
+        if case .edit = sheet { model.navigation.closeDocument() }
         close()
     }
 
@@ -173,7 +173,7 @@ struct EventDetailView: View {
                     if readOnly == .letter, let id = event.documentID, model.library?.item(for: id) != nil {
                         Button("Open Letter") {
                             close()
-                            model.open(id)
+                            model.navigation.open(id)
                         }
                         .frame(minHeight: 44)
                     }

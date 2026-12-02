@@ -54,7 +54,7 @@ struct PaymentControl: View {
         changes += 1
         isSaving = true
         Task {
-            await model.setPayment(mark, for: item)
+            await model.details.setPayment(mark, for: item)
             isSaving = false
         }
     }

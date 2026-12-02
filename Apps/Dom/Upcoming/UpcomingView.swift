@@ -5,8 +5,8 @@ struct UpcomingView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.upcomingPath) {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation.upcomingPath) {
             UpcomingContent()
                 .navigationTitle("Upcoming")
                 .routeDestinations()
@@ -45,7 +45,7 @@ struct UpcomingContent: View {
 
     var body: some View {
         #if os(macOS)
-        @Bindable var model = model
+        @Bindable var navigation = model.navigation
         #endif
         Group {
             if !upcoming.isLoaded {
@@ -99,7 +99,7 @@ struct UpcomingContent: View {
         .sheet(item: eventSheet) { EventSheetView(sheet: $0) }
         .sensoryFeedback(.success, trigger: upcoming.eventWrites)
         #if os(macOS)
-        .sheet(item: $model.upcomingSheet, onDismiss: { model.upcomingSheetPath = [] }) { RouteSheet(route: $0) }
+        .sheet(item: $navigation.upcomingSheet, onDismiss: { model.navigation.upcomingSheetPath = [] }) { RouteSheet(route: $0) }
         .focusedSceneValue(\.upcoming, UpcomingCommands(
             mode: Binding(get: { mode.onMac }, set: { mode = $0 }), today: { upcoming.focusDay = Day(date: .now, calendar: .grid) },
             newEvent: newEventHint == nil ? newEvent : nil
@@ -118,7 +118,7 @@ struct UpcomingContent: View {
     /// The event sheet, unless a letter or flight sheet is open: that one presents it itself, over its own content.
     private var eventSheet: Binding<EventSheet?> {
         #if os(macOS)
-        Binding(get: { model.upcomingSheet == nil ? upcoming.eventSheet : nil }, set: { upcoming.eventSheet = $0 })
+        Binding(get: { model.navigation.upcomingSheet == nil ? upcoming.eventSheet : nil }, set: { upcoming.eventSheet = $0 })
         #else
         Binding(get: { upcoming.eventSheet }, set: { upcoming.eventSheet = $0 })
         #endif
@@ -313,14 +313,14 @@ private struct RouteSheet: View {
     let route: Route
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.upcomingSheetPath) {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation.upcomingSheetPath) {
             RouteView(route: route)
                 .routeDestinations()
                 .toolbar {
                     if letter?.isEditing != true {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { model.upcomingSheet = nil }
+                            Button("Done") { model.navigation.upcomingSheet = nil }
                         }
                     }
                 }

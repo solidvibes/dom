@@ -105,7 +105,7 @@ struct SummaryCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Reminder in \(Flavor.current.toDoLabel) list", isOn: Binding(
                         get: { details.reminder != nil },
-                        set: { on in change { await model.setReminder(on, for: details.id) } }
+                        set: { on in change { await model.details.setReminder(on, for: details.id) } }
                     ))
                     if DueState.showsPastLine(details: details, today: today) {
                         hint("This date has passed, so Dom made no reminder. You can still turn one on.")
@@ -120,7 +120,7 @@ struct SummaryCard: View {
             if details.dueDate != nil {
                 Toggle("Show on calendar", isOn: Binding(
                     get: { details.calendarEvent != nil },
-                    set: { on in change { await model.setEvent(on, for: details.id) } }
+                    set: { on in change { await model.details.setEvent(on, for: details.id) } }
                 ))
             } else if details.toDo != nil {
                 hint("Add a due date with Edit to show it on the calendar.")
@@ -188,7 +188,7 @@ private struct ReadAgainLine: View {
                 Button("Try again") {
                     isAsking = true
                     Task {
-                        await model.readAgain(id)
+                        await model.details.readAgain(id)
                         isAsking = false
                     }
                 }

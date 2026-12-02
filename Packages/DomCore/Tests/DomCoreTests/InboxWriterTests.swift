@@ -95,4 +95,35 @@ struct InboxWriterTests {
         try handle.close()
         #expect(throws: InboxWriterError.tooLarge) { try InboxWriter.kind(of: file) }
     }
+
+    @Test func addDroppedCopiesPDFsAndPhotosAndLeavesTheOriginals() throws {
+        let temp = try TempFolder()
+        let folder = try domFolder(temp)
+        let old = temp.url.appending(path: "Old mail", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        let bill = try temp.file("Bill.pdf", "%PDF-1.7 made-up", in: old)
+        let notes = try temp.file("Notes.txt", "made-up notes", in: old)
+        let single = try temp.file("Letter.pdf", "%PDF-1.7 made-up letter")
+
+        let result = InboxWriter.addDropped([old, single], into: folder)
+        #expect(result.added == 2)
+        #expect(result.skipped == 1)
+        #expect(try temp.names(in: folder.inbox) == ["Bill.pdf", "Letter.pdf"])
+        for original in [bill, notes, single] {
+            #expect(FileManager.default.fileExists(atPath: original.path(percentEncoded: false)))
+        }
+    }
+
+    @Test func addDroppedLeavesFilesAlreadyInTheDomFolderUncounted() throws {
+        let temp = try TempFolder()
+        let folder = try domFolder(temp)
+        let filed = try temp.file("Filed.pdf", "%PDF-1.7 made-up", in: folder.root.appending(path: "Car", directoryHint: .isDirectory))
+        let waiting = try temp.file("Waiting.pdf", "%PDF-1.7 made-up", in: folder.inbox)
+
+        let result = InboxWriter.addDropped([filed, waiting, folder.root], into: folder)
+        #expect(result.added == 0)
+        #expect(result.skipped == 0)
+        #expect(try temp.names(in: folder.inbox) == ["Waiting.pdf"])
+        #expect(try temp.names(in: folder.root.appending(path: "Car", directoryHint: .isDirectory)) == ["Filed.pdf"])
+    }
 }

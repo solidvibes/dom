@@ -86,7 +86,7 @@ struct FlightView: View {
 
     private func unlink(_ item: LibraryItem) {
         guard let id = item.details?.id else { return }
-        Task { await model.unlink(id, fromEvent: event.externalID) }
+        Task { await model.details.unlink(id, fromEvent: event.externalID) }
     }
 
     /// "Tue 4 Nov, 07:10–09:35" or "Tue 4 Nov, all day".

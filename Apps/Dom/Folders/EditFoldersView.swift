@@ -130,7 +130,7 @@ struct EditFoldersView: View {
     private func add() {
         isWorking = true
         Task {
-            if let message = await model.addFolder(name) {
+            if let message = await model.organize.addFolder(name) {
                 problem = Problem(title: "Couldn't add the folder", message: message)
             }
             isWorking = false
@@ -140,7 +140,7 @@ struct EditFoldersView: View {
     private func perform(_ rename: Rename) {
         isWorking = true
         Task {
-            if let message = await model.renameFolder(rename.from, to: rename.to) {
+            if let message = await model.organize.renameFolder(rename.from, to: rename.to) {
                 problem = Problem(title: "Couldn't rename the folder", message: message)
             }
             isWorking = false

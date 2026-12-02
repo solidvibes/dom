@@ -3,21 +3,6 @@ import AppKit
 import DomSorting
 import SwiftUI
 
-/// What reading on this Mac needs next. Ollama is looked for by asking 127.0.0.1 first; only when nothing answers is
-/// the Ollama app looked for.
-enum OllamaGuideState: Equatable {
-    case checking
-    /// Nothing answers and the Ollama app isn't on this Mac.
-    case notInstalled
-    /// Nothing answers, but the Ollama app is here.
-    case notRunning
-    /// Ollama runs and has models, but none is chosen (or the chosen one isn't installed here).
-    case chooseModel
-    /// Ollama runs with no model installed.
-    case getModel
-    case ready(model: String)
-}
-
 /// What reading with Ollama needs while nothing on this Mac can read, in first run and Settings › Reading: one line
 /// for the state and the one button that moves it on. Once a model can read, the Model menu takes over.
 struct OllamaGuide: View {

@@ -57,13 +57,14 @@ public enum ContactsAccess: Equatable, Sendable {
     public var canRead: Bool { self == .limited || self == .full }
 }
 
-public protocol BirthdayReading {
+public protocol BirthdayReading: Sendable {
     var access: ContactsAccess { get }
     func birthdays() async throws -> [Birthday]
 }
 
-public final class BirthdaySource: BirthdayReading {
-    private let store = CNContactStore()
+public final class BirthdaySource: BirthdayReading, Sendable {
+    // Apple documents CNContactStore as thread-safe.
+    nonisolated(unsafe) private let store = CNContactStore()
 
     public init() {}
 

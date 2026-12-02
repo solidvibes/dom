@@ -34,7 +34,7 @@ public struct UpcomingGroup: Equatable, Sendable {
 }
 
 /// What is coming up in the next 90 days, from the calendars and reminder lists the owner chose, and Contacts birthdays.
-public struct UpcomingFeed {
+public struct UpcomingFeed: Sendable {
     public static let windowDays = 90
 
     private let calendarSource: any CalendarReading

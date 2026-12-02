@@ -13,7 +13,7 @@ struct DomApp: App {
     @State private var upcoming = UpcomingModel()
 
     init() {
-        let model = AppModel()
+        let model = AppModel(start: FolderAccess.resolve(), defaults: .standard)
         _model = State(initialValue: model)
         AppDependencyManager.shared.add(dependency: model)
         // Read-only copies from the last run's Open PDF and previews; only Dom's own temporary folder.
@@ -27,7 +27,7 @@ struct DomApp: App {
                 .environment(upcoming)
                 .tint(DomTheme.ink)
                 .onOpenURL { url in
-                    if let id = DomLink.id(from: url) { model.open(id) }
+                    if let id = DomLink.id(from: url) { model.navigation.open(id) }
                 }
         }
         #if os(macOS)
@@ -133,7 +133,7 @@ struct ContentRoot: View {
             #endif
             .task(id: scenePhase) {
                 if scenePhase == .active {
-                    model.refreshToDoAccess()
+                    model.details.refreshToDoAccess()
                     await model.keepFresh()
                 }
             }

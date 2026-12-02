@@ -1,5 +1,6 @@
 @testable import DomCore
 import Foundation
+import Synchronization
 import Testing
 
 struct DetailsEditorTests {
@@ -115,29 +116,56 @@ struct DetailsEditorTests {
 }
 
 final class FakeToDoWriter: ToDoSyncing {
-    var access = true
-    var failing = false
-    var calls: [String] = []
+    private struct State {
+        var access = true
+        var failing = false
+        var calls: [String] = []
+    }
+
+    private let state = Mutex(State())
+
+    var access: Bool {
+        get { state.withLock { $0.access } }
+        set { state.withLock { $0.access = newValue } }
+    }
+
+    var failing: Bool {
+        get { state.withLock { $0.failing } }
+        set { state.withLock { $0.failing = newValue } }
+    }
+
+    var calls: [String] {
+        get { state.withLock { $0.calls } }
+        set { state.withLock { $0.calls = newValue } }
+    }
 
     func updateReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem? {
-        calls.append("updateReminder \(item.title) \(item.dueDate.map(String.init(describing:)) ?? "-")")
+        let (access, failing) = state.withLock {
+            $0.calls.append("updateReminder \(item.title) \(item.dueDate.map(String.init(describing:)) ?? "-")")
+            return ($0.access, $0.failing)
+        }
         if failing { throw ToDoWriterError.noReminderAccount }
         return access ? ExternalItem(externalID: "rem-1") : nil
     }
 
     func updateEvent(_ item: ToDoItem) async throws -> ExternalItem? {
-        calls.append("updateEvent \(item.title)")
+        let access = record("updateEvent \(item.title)")
         return access ? ExternalItem(externalID: "evt-1") : nil
     }
 
     func removeReminder(_ item: ToDoItem) async throws -> Bool {
-        calls.append("removeReminder \(item.existing?.externalID ?? "-")")
-        return access
+        record("removeReminder \(item.existing?.externalID ?? "-")")
     }
 
     func removeEvent(_ item: ToDoItem) async throws -> Bool {
-        calls.append("removeEvent \(item.existing?.externalID ?? "-")")
-        return access
+        record("removeEvent \(item.existing?.externalID ?? "-")")
+    }
+
+    private func record(_ call: String) -> Bool {
+        state.withLock {
+            $0.calls.append(call)
+            return $0.access
+        }
     }
 }
 

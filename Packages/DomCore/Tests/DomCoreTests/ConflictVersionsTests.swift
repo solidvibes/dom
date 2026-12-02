@@ -1,5 +1,6 @@
 @testable import DomCore
 import Foundation
+import Synchronization
 import Testing
 
 /// A details file with an iCloud conflict version from another device.
@@ -7,17 +8,30 @@ struct ConflictVersionsTests {
     let id = DocumentID(hex: String(repeating: "1f", count: 32))!
     let current = Date(timeIntervalSince1970: 1_793_481_243)
 
-    final class FakeVersions: @unchecked Sendable {
-        var versions: [ConflictVersions.Version] = []
-        var resolved: [URL] = []
+    final class FakeVersions: Sendable {
+        private struct State {
+            var versions: [ConflictVersions.Version] = []
+            var resolved: [URL] = []
+        }
+
+        private let state = Mutex(State())
+
+        var versions: [ConflictVersions.Version] {
+            get { state.withLock { $0.versions } }
+            set { state.withLock { $0.versions = newValue } }
+        }
+
+        var resolved: [URL] { state.withLock { $0.resolved } }
 
         func seam(currentModified: Date) -> ConflictVersions {
             ConflictVersions(
                 unresolved: { _ in self.versions },
                 currentModified: { _ in currentModified },
                 resolve: { _, url in
-                    self.resolved.append(url)
-                    self.versions.removeAll { $0.url == url }
+                    self.state.withLock { state in
+                        state.resolved.append(url)
+                        state.versions.removeAll { $0.url == url }
+                    }
                 }
             )
         }

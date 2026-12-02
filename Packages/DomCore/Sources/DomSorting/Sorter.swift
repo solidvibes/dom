@@ -2,91 +2,6 @@ import DomCore
 import Foundation
 import os
 
-public protocol TextReading {
-    func read(pdfAt url: URL) async throws -> ReadText
-}
-
-extension TextReader: TextReading {}
-
-/// The model call.
-public protocol DocumentReading {
-    func installedModels() async throws -> [String]
-    func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String
-}
-
-extension OllamaClient: DocumentReading {
-    public func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
-        let think: Bool? = try await capabilities(of: model).contains("thinking") ? false : nil
-        return try await chat(model: model, messages: messages, format: format, think: think, timeout: timeout)
-    }
-}
-
-public protocol ToDoWriting {
-    var access: ToDoAccess { get }
-    /// `nil`: not saved now (no access); try again later.
-    func saveReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem?
-    func saveEvent(_ item: ToDoItem) async throws -> ExternalItem?
-    /// Finds the deadline reminder made already (same link and title), else creates it. `nil`: no access.
-    func saveDeadlineReminder(_ item: DeadlineItem, now: Date) async throws -> ExternalItem?
-    /// Moves the deadline reminder to a new title and day (made again if gone). `nil`: no access.
-    func updateDeadlineReminder(_ item: DeadlineItem, now: Date) async throws -> ExternalItem?
-    /// Ticks the deadline reminder done, never deletes it. `false`: no access, nothing changed.
-    func completeDeadlineReminder(_ item: DeadlineItem) async throws -> Bool
-}
-
-extension ToDoWriter: ToDoWriting {}
-
-public struct SorterSettings: Equatable, Sendable {
-    public var folder: URL
-    /// Chosen from the models installed in Ollama; there is no default.
-    public var model: String?
-    public var answerTimeout: TimeInterval
-
-    public init(folder: URL = DomFolder.defaultRoot, model: String? = nil, answerTimeout: TimeInterval = 300) {
-        self.folder = folder
-        self.model = model
-        self.answerTimeout = answerTimeout
-    }
-}
-
-public enum SorterActivity: Equatable, Sendable {
-    case allSorted
-    case reading(current: Int, total: Int)
-    case waitingForOllama
-    case chooseModel
-    case modelNotInstalled(String)
-    /// The chosen model runs on ollama.com, not on this Mac; nothing is sent to it.
-    case cloudModel(String)
-    /// Another Mac is the named reader; this one reads nothing.
-    case otherReader(name: String)
-    /// Dom Sorter still reads this folder; this Mac reads nothing until it is quit.
-    case oldSorterReading
-    case paused
-    case cannotOpenFolder
-}
-
-public enum NeedsLookCause: Equatable, Sendable {
-    case details(NeedsLookReason)
-    /// The same document is already somewhere in the Dom folder. Kept in memory only.
-    case duplicate
-}
-
-public struct NeedsLookItem: Equatable, Sendable, Identifiable {
-    public var url: URL
-    public var cause: NeedsLookCause
-
-    public var id: URL { url }
-}
-
-public struct SorterStatus: Equatable, Sendable {
-    public var activity: SorterActivity
-    public var needsLook: [NeedsLookItem]
-    public var access: ToDoAccess
-    /// The last to-do write found no account on this Mac that takes reminders (or events).
-    public var noReminderAccount = false
-    public var noCalendarAccount = false
-}
-
 /// Reads, names and tags each file in Dom › Inbox, one at a time. Renames only inside Inbox, at most once;
 /// never deletes or overwrites a document. Each finished step is recorded in the details, so a restart
 /// does only what is missing.
@@ -99,10 +14,6 @@ public actor Sorter {
     static let longestOllamaWait = Duration.seconds(60)
     static let upkeepInterval: TimeInterval = 10 * 60
     static let tidyInterval: TimeInterval = 10 * 60
-    /// How long a read again waits for its file to be found or downloaded before it fails with the reason.
-    static let readAgainPatience: TimeInterval = 15 * 60
-    /// Passes come at least every minute while a file waits; a longer gap means the Mac slept or sorting was paused.
-    static let readAgainGap: TimeInterval = 5 * 60
 
     public nonisolated let statusUpdates: AsyncStream<SorterStatus>
     public private(set) var status: SorterStatus
@@ -113,6 +24,7 @@ public actor Sorter {
     private let toDoWriter: ToDoWriting
     private let readiness: FileReadiness
     private let now: @Sendable () -> Date
+    private let sleep: @Sendable (Duration) async -> Void
     /// Set in Dom on the Mac: only the named reader reads. `nil` in Dom Sorter, which always reads.
     private let reader: ReaderIdentity?
     private let oldSorterRunning: @Sendable () async -> Bool
@@ -153,9 +65,7 @@ public actor Sorter {
     /// Letters this pass will read, for the apps; each leaves the heartbeat's queue once it no longer waits.
     private var queue: [DocumentID] = []
     private var reading: DocumentID?
-    /// Read-again requests whose file is missing or not downloaded: the request, since when this run saw it wait, and
-    /// the last pass that saw it.
-    private var readAgainStalled: [DocumentID: (asked: Date, since: Date, seen: Date)] = [:]
+    private var readAgainWait = ReadAgainWait()
     /// The fingerprint of the rules last applied to ready Inbox letters; `nil` after a restart, so the first pass checks them.
     private var appliedRules: String?
 
@@ -166,6 +76,7 @@ public actor Sorter {
         textReader: TextReading = TextReader(),
         readiness: FileReadiness = FileReadiness(),
         now: @escaping @Sendable () -> Date = { Date() },
+        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         reader: ReaderIdentity? = nil,
         oldSorterRunning: @escaping @Sendable () async -> Bool = { false },
         paused: Bool = false
@@ -176,6 +87,7 @@ public actor Sorter {
         self.textReader = textReader
         self.readiness = readiness
         self.now = now
+        self.sleep = sleep
         self.reader = reader
         self.oldSorterRunning = oldSorterRunning
         self.paused = paused
@@ -254,7 +166,7 @@ public actor Sorter {
             guard !paused else { break }
             do {
                 try await process(url)
-            } catch let blocked as Blocked {
+            } catch let blocked as SorterBlocked {
                 passBlock = blocked.activity
             } catch let waiting as DetailsStore.WaitingForICloud {
                 waitForICloud(waiting.id)
@@ -297,7 +209,7 @@ public actor Sorter {
         do {
             let outcome = try await upkeep.run(
                 model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed,
-                shouldStop: { self.tidyShouldStop() }
+                shouldStop: { await self.tidyShouldStop() }
             )
             tidyFailed = failed
             if outcome.waitingForModel { lastTidy = previous }
@@ -336,7 +248,7 @@ public actor Sorter {
             delay = Self.quickRetry
         }
         followUp = Task {
-            try? await Task.sleep(for: delay)
+            await sleep(delay)
             guard !Task.isCancelled else { return }
             rescan()
         }
@@ -359,16 +271,12 @@ public actor Sorter {
             unrenderable = []
             unreadable = []
             syncing = []
-            readAgainStalled = [:]
+            readAgainWait = ReadAgainWait()
         }
         settings = next
     }
 
     // MARK: Pipeline
-
-    private struct Blocked: Error {
-        let activity: SorterActivity
-    }
 
     private func process(_ url: URL) async throws {
         if let details = try knownInInbox(url) {
@@ -490,7 +398,7 @@ public actor Sorter {
     /// A photo becomes a PDF in Inbox; the photo moves into `.dom/originals/`. Found again by its hash, never its name.
     private func processImage(_ url: URL, hash: DocumentID) async throws {
         let earlier = known.values.filter { $0.originalImage?.sha256 == hash }
-        if let made = earlier.first(where: { exists(recordedURL(of: $0)) }) {
+        if let made = earlier.first(where: { exists(recordedURL($0)) }) {
             return try moveToOriginals(url, details: made)
         }
         guard !hasUnreadableDetails(hash, at: url) else { return }
@@ -600,7 +508,7 @@ public actor Sorter {
                     model: model, messages: messages, format: request.schema, timeout: settings.answerTimeout
                 )
             } catch OllamaError.unreachable {
-                throw Blocked(activity: .waitingForOllama)
+                throw SorterBlocked(activity: .waitingForOllama)
             } catch OllamaError.timeout {
                 _ = try giveUp(.modelTimeout)
                 return nil
@@ -621,100 +529,40 @@ public actor Sorter {
                 messages += [.assistant(answer), .user(request.retryMessage(problem: error.problem))]
                 continue
             }
-            return await applyRules(rules, to: result, topics: topics, folders: request.folders, text: text, model: model)
+            return await rulesUpkeep.apply(rules, to: result, topics: topics, folders: request.folders, text: text, model: model)
         }
     }
 
     // MARK: Rules
 
-    /// The first rule that fits sets the suggestion, whatever the model picked; the model's sender and addressee are
-    /// what it matches.
-    private func applyRules(
-        _ rules: SortingRules, to result: ReadResult, topics: TopicList, folders: [String], text: String, model: String
-    ) async -> ReadResult {
-        guard let rule = rules.firstMatch(sender: result.sender, senderFull: result.senderFull, addressee: result.addressee, folders: folders)
-        else { return result }
-        let suggestion: String
-        switch RuleSuggestion.target(of: rule, suggested: result.suggestedFolder, topics: topics, folders: folders) {
-        case .folder(let path):
-            suggestion = path
-        case .askTopic(let parent, let list):
-            let topic = await RuleSuggestion.askTopic(
-                list, sender: result.sender, type: result.type, subject: result.subject, text: text,
-                reader: documentReader, model: model, timeout: settings.answerTimeout
-            )
-            suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)
-        }
-        var refiled = ModelAnswer.refiled(result, to: suggestion, employerArea: topics.employerArea)
-        refiled.suggestedByRule = rule.id
-        return refiled
+    private var rulesUpkeep: RuleUpkeep {
+        RuleUpkeep(folder: folder, store: store, reader: documentReader, timeout: settings.answerTimeout, recordedURL: recordedURL)
     }
 
-    /// When the rules changed since they were last applied, each ready letter in Inbox is checked once: a rule whose
-    /// suggestion differs sets it (details read again right before the write, the folder tag moved while the file is
-    /// in Inbox); a mark from a rule that no longer fits is dropped, the suggestion kept. Never renames, never asks
-    /// the full question again; a topic question only while no new scan waits.
+    /// When the rules changed since they were last applied, each ready letter in Inbox is checked once. Never renames,
+    /// never asks the full question again; a topic question only while no new scan waits.
     private func ruleUpkeep() async {
         let rules = RuleStore(folder: folder).read()
         let fingerprint = rules.fingerprint
         guard fingerprint != appliedRules, let folders = try? folder.folderPaths() else { return }
-        let topics = TopicStore(folder: folder).read()
         let letters = known.values
             .filter { $0.state == .ready && $0.folder == DomFolder.inboxName }
             .sorted { ($0.addedAt, $0.id.hex) < ($1.addedAt, $1.id.hex) }
-        var complete = true
-        var changed = 0
-        for details in letters {
-            guard !paused else {
-                complete = false
-                break
-            }
-            var suggestion = details.suggestedFolder
-            let rule = rules.firstMatch(sender: details.sender, senderFull: details.senderFull, addressee: details.addressee, folders: folders)
-            if let rule {
-                // Already set by this rule, at its folder or inside it: nothing to ask again.
-                if details.suggestedByRule == rule.id, RuleSuggestion.isAtOrInside(details.suggestedFolder, rule.folder) { continue }
-                switch RuleSuggestion.target(of: rule, suggested: details.suggestedFolder, topics: topics, folders: folders) {
-                case .folder(let path):
-                    suggestion = path
-                case .askTopic(let parent, let list):
-                    guard !passRequested, let model = try? await requireModel() else {
-                        complete = false
-                        continue
-                    }
-                    let text = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8)
-                    let topic = await RuleSuggestion.askTopic(
-                        list, sender: details.sender, type: details.type, subject: details.subject, text: text,
-                        reader: documentReader, model: model, timeout: settings.answerTimeout
-                    )
-                    suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)
-                }
-            }
-            let sameFolder = suggestion?.lowercased() == details.suggestedFolder?.lowercased()
-            guard !sameFolder || rule?.id != details.suggestedByRule else { continue }
-            do {
-                guard var current = try store.read(details.id), current.state == .ready, current.folder == DomFolder.inboxName
-                else { continue }
-                let old = current.suggestedFolder
-                if !sameFolder { current.suggestedFolder = suggestion }
-                current.suggestedByRule = rule?.id
-                try save(current)
-                changed += 1
-                let file = recordedURL(of: current)
-                if !sameFolder, current.done.tagged, exists(file) {
-                    if let old { try? SuggestionTag.remove(old, from: file) }
-                    if let suggestion { try? SuggestionTag.add(suggestion, to: file) }
-                }
-            } catch let waiting as DetailsStore.WaitingForICloud {
-                waitForICloud(waiting.id)
-                complete = false
-            } catch {
-                log.error("\(details.id.short, privacy: .public) rule not applied this time: \(Self.kind(error), privacy: .public)")
-                complete = false
-            }
+        let outcome = await rulesUpkeep.run(
+            rules, letters: letters, folders: folders, isPaused: { await self.paused },
+            mayAskTopic: { await !self.passRequested }, model: { try? await self.requireModel() }
+        )
+        for details in outcome.written {
+            known[details.id] = details
         }
-        if complete { appliedRules = fingerprint }
-        if changed > 0 { log.info("Rules: \(changed, privacy: .public) Inbox suggestions updated") }
+        for id in outcome.waitingForICloud {
+            waitForICloud(id)
+        }
+        for failure in outcome.failed {
+            log.error("\(failure.id.short, privacy: .public) rule not applied this time: \(Self.kind(failure.error), privacy: .public)")
+        }
+        if outcome.complete { appliedRules = fingerprint }
+        if !outcome.written.isEmpty { log.info("Rules: \(outcome.written.count, privacy: .public) Inbox suggestions updated") }
     }
 
     // MARK: Read again
@@ -730,11 +578,11 @@ public actor Sorter {
 
     /// Letters the owner asked to have read again, in any folder. Only downloaded files are read; a placeholder
     /// starts downloading and waits for a later pass. A letter that can't be found waits for path upkeep. Either
-    /// wait ends after `readAgainPatience` with the reason, so the apps offer Try again.
+    /// wait ends after `ReadAgainWait.patience` with the reason, so the apps offer Try again.
     private func readAgainAsked() async {
         var found: [(DocumentDetails, URL)] = []
         for details in askedToReadAgain() {
-            let url = recordedURL(of: details)
+            let url = recordedURL(details)
             let placeholder = CloudPlaceholder.placeholderURL(for: url)
             if exists(url) {
                 found.append((details, url))
@@ -753,10 +601,10 @@ public actor Sorter {
                 stalled(details, .notDownloaded)
                 continue
             }
-            readAgainStalled[details.id] = nil
+            readAgainWait.end(details.id)
             do {
                 try await readAgain(details, at: url)
-            } catch let blocked as Blocked {
+            } catch let blocked as SorterBlocked {
                 passBlock = blocked.activity
                 break
             } catch let waiting as DetailsStore.WaitingForICloud {
@@ -767,28 +615,24 @@ public actor Sorter {
         }
     }
 
-    /// The first time this run sees a request wait, notes when; after `readAgainPatience` it fails with the reason.
-    /// A newer request, or a gap between passes longer than `readAgainGap` (asleep, paused), starts the wait again.
+    /// The first time this run sees a request wait, notes when; after `ReadAgainWait.patience` it fails with the reason.
     private func stalled(_ details: DocumentDetails, _ failure: ReadAgainFailure) {
         guard let asked = details.readAgain else { return }
-        let now = now()
-        guard let waiting = readAgainStalled[details.id], waiting.asked == asked,
-              now.timeIntervalSince(waiting.seen) <= Self.readAgainGap
-        else {
-            readAgainStalled[details.id] = (asked, now, now)
+        switch readAgainWait.note(details.id, asked: asked, now: now()) {
+        case .started:
             log.notice("\(details.id.short, privacy: .public) read again waits: \(failure.rawValue, privacy: .public)")
+        case .waiting:
             return
-        }
-        readAgainStalled[details.id]?.seen = now
-        guard now.timeIntervalSince(waiting.since) >= Self.readAgainPatience else { return }
-        do {
-            try failReadAgain(details.id, asked: asked, because: failure)
-            readAgainStalled[details.id] = nil
-            log.notice("\(details.id.short, privacy: .public) read again: \(failure.rawValue, privacy: .public)")
-        } catch let waiting as DetailsStore.WaitingForICloud {
-            waitForICloud(waiting.id)
-        } catch {
-            log.error("\(details.id.short, privacy: .public) read again not given up this time: \(Self.kind(error), privacy: .public)")
+        case .givesUp:
+            do {
+                try failReadAgain(details.id, asked: asked, because: failure)
+                readAgainWait.end(details.id)
+                log.notice("\(details.id.short, privacy: .public) read again: \(failure.rawValue, privacy: .public)")
+            } catch let waiting as DetailsStore.WaitingForICloud {
+                waitForICloud(waiting.id)
+            } catch {
+                log.error("\(details.id.short, privacy: .public) read again not given up this time: \(Self.kind(error), privacy: .public)")
+            }
         }
     }
 
@@ -834,38 +678,18 @@ public actor Sorter {
             return try failReadAgain(details.id, asked: asked, because: lastFailure)
         }
 
-        guard var current = try store.read(details.id) else { return }
-        let oldSuggestion = current.suggestedFolder
-        let ownerMark = current.paymentByOwner == true ? (payment: current.payment, toDo: current.toDo) : nil
-        current.apply(result)
-        // The owner switched the mark: it and the to-do stay as the owner left them.
-        if let ownerMark {
-            current.payment = ownerMark.payment
-            current.toDo = ownerMark.toDo
-        }
-        current.pageCount = pageCount
-        current.readAt = now()
-        current.rereadAt = now()
-        current.readWith = ReadWith(model: model, ocr: usedOCR)
-        current.readAgainFailed = nil
-        // A newer request made while this one was read stays, for the next pass.
-        if current.readAgain == asked { current.readAgain = nil }
-        current.readFactsAgain = nil
-        // Never renamed in Inbox: this is its first real read, so it finishes like one.
-        if current.state == .needsLook, current.folder == DomFolder.inboxName, !current.done.renamed {
-            current.state = .ready
-            current.needsLookReason = nil
+        guard let before = try store.read(details.id) else { return }
+        let oldSuggestion = before.suggestedFolder
+        let update = ReadAgainUpdate(result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now())
+            .applied(to: before)
+        var current = update.details
+        if update.firstRead {
             try save(current)
             log.info("\(details.id.short, privacy: .public) read again")
             reading = nil
             beat(read: true)
             try await finish(current, at: url)
             return try await factsStep(details.id)
-        }
-        if current.state == .needsLook {
-            current.state = .ready
-            current.needsLookReason = nil
-            current.done = Done(renamed: true, tagged: current.done.tagged, reminder: true, event: true)
         }
         if current.state == .ready, current.folder == DomFolder.inboxName {
             if let oldSuggestion, oldSuggestion != current.suggestedFolder {
@@ -905,7 +729,7 @@ public actor Sorter {
             guard !paused else { break }
             do {
                 try await factsStep(details.id)
-            } catch let blocked as Blocked {
+            } catch let blocked as SorterBlocked {
                 passBlock = blocked.activity
                 break
             } catch let waiting as DetailsStore.WaitingForICloud {
@@ -914,6 +738,13 @@ public actor Sorter {
                 log.error("\(details.id.short, privacy: .public) facts not read this time: \(Self.kind(error), privacy: .public)")
             }
         }
+    }
+
+    private var factsReader: FactsReader {
+        FactsReader(
+            folder: folder, store: store, reader: documentReader, textReader: textReader, timeout: settings.answerTimeout,
+            recordedURL: recordedURL
+        )
     }
 
     /// Asks the model for the fields of the kind in `factsPending`. Success, a second failure or a timeout end the
@@ -925,7 +756,7 @@ public actor Sorter {
         if details.factsEdited == true { return try endFactsStep(id, with: nil) }
         let model = try await requireModel()
         let text: String
-        switch await factsText(of: details) {
+        switch await factsReader.text(of: details) {
         case .text(let found): text = found
         // Not on this Mac yet, or moved: path upkeep finds it, a later pass asks.
         case .notHere: return
@@ -936,65 +767,20 @@ public actor Sorter {
         try endFactsStep(id, with: try await askFacts(kind, text: text, id: id, model: model))
     }
 
-    private enum FactsText {
-        case text(String)
-        case notHere
-        case unreadable
-    }
-
-    /// The text kept in `.dom/text/`, else read from the PDF.
-    private func factsText(of details: DocumentDetails) async -> FactsText {
-        if let kept = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8), !kept.isEmpty {
-            return .text(kept)
-        }
-        let url = recordedURL(of: details)
-        guard exists(url) else { return .notHere }
-        guard let read = try? await textReader.read(pdfAt: url) else { return .unreadable }
-        return .text(read.text)
-    }
-
-    /// That kind's fields. An answer that doesn't check out is asked once more; `nil` after a second failure or a
-    /// timeout. Ollama away throws `Blocked`.
+    /// That kind's fields; `nil` after a second failure or a timeout. Ollama away throws `SorterBlocked`.
     private func askFacts(_ kind: FactKind, text: String, id: DocumentID, model: String) async throws -> Facts? {
-        let request = FactsRequest(kind: kind, library: Array(known.values), today: Day(date: now()))
-        var messages: [ChatMessage] = [.system(request.systemPrompt), .user(request.userMessage(text: text))]
-        for _ in 1...Self.maxAttempts {
-            let answer: String
-            do {
-                answer = try await documentReader.answer(model: model, messages: messages, format: request.schema, timeout: settings.answerTimeout)
-            } catch OllamaError.unreachable {
-                throw Blocked(activity: .waitingForOllama)
-            } catch OllamaError.timeout {
-                return nil
-            } catch {
-                log.error("\(id.short, privacy: .public) facts call failed: \(Self.kind(error), privacy: .public)")
-                continue
-            }
-            do {
-                return try FactsAnswer.validate(answer, kind: kind, today: request.today)
-            } catch let error as FactsAnswerError {
-                messages += [.assistant(answer), .user(request.retryMessage(problem: error.problem))]
-            }
+        let asked = try await factsReader.askFacts(kind, text: text, library: Array(known.values), today: Day(date: now()), model: model)
+        for error in asked.failedCalls {
+            log.error("\(id.short, privacy: .public) facts call failed: \(Self.kind(error), privacy: .public)")
         }
-        return nil
+        if asked.ollamaAway { throw SorterBlocked(activity: .waitingForOllama) }
+        return asked.value
     }
 
-    /// Clears `factsPending` and writes the facts, read again just before the write; never over the owner's
-    /// (`factsEdited`), and a step without facts never removes any.
     private func endFactsStep(_ id: DocumentID, with facts: Facts?) throws {
-        guard var current = try store.read(id) else { return }
-        let found = Self.found(facts)
-        current.factsPending = nil
-        if let found, current.factsEdited != true {
-            current.facts = found
-        }
-        try save(current)
-        log.info("\(id.short, privacy: .public) facts: \(found == nil ? "none" : "read", privacy: .public)")
-    }
-
-    /// An answer without a thing, a field or an extra fact counts as none.
-    private static func found(_ facts: Facts?) -> Facts? {
-        facts.flatMap { $0.thing != nil || !$0.fields.isEmpty || !$0.extra.isEmpty ? $0 : nil }
+        guard let ended = try factsReader.endFactsStep(id, with: facts) else { return }
+        if let written = ended.written { known[id] = written }
+        log.info("\(id.short, privacy: .public) facts: \(ended.found ? "read" : "none", privacy: .public)")
     }
 
     // MARK: Read folder again
@@ -1010,7 +796,7 @@ public actor Sorter {
             guard !paused, read < Self.factsAgainPerPass else { break }
             do {
                 if try await readFactsAgain(details) { read += 1 }
-            } catch let blocked as Blocked {
+            } catch let blocked as SorterBlocked {
                 passBlock = blocked.activity
                 break
             } catch let waiting as DetailsStore.WaitingForICloud {
@@ -1033,12 +819,12 @@ public actor Sorter {
         }
         let model = try await requireModel()
         let text: String
-        switch await factsText(of: details) {
+        switch await factsReader.text(of: details) {
         case .text(let found):
             text = found
         case .notHere:
             // A placeholder starts downloading; a moved file is found by path upkeep. Either way, a later pass.
-            let placeholder = CloudPlaceholder.placeholderURL(for: recordedURL(of: details))
+            let placeholder = CloudPlaceholder.placeholderURL(for: recordedURL(details))
             if exists(placeholder) { _ = await readiness.check([placeholder]) }
             return false
         case .unreadable:
@@ -1054,41 +840,21 @@ public actor Sorter {
         return true
     }
 
-    /// What the letter keeps track of; `nil` for none, after a second failure or a timeout. Ollama away throws `Blocked`.
+    /// What the letter keeps track of; `nil` for none, after a second failure or a timeout. Ollama away throws
+    /// `SorterBlocked`.
     private func askKind(text: String, id: DocumentID, model: String) async throws -> FactKind? {
-        let request = FactsRequest.kindOnly(today: Day(date: now()))
-        var messages: [ChatMessage] = [.system(request.systemPrompt), .user(request.userMessage(text: text))]
-        for _ in 1...Self.maxAttempts {
-            let answer: String
-            do {
-                answer = try await documentReader.answer(model: model, messages: messages, format: request.schema, timeout: settings.answerTimeout)
-            } catch OllamaError.unreachable {
-                throw Blocked(activity: .waitingForOllama)
-            } catch OllamaError.timeout {
-                return nil
-            } catch {
-                log.error("\(id.short, privacy: .public) kind call failed: \(Self.kind(error), privacy: .public)")
-                continue
-            }
-            do {
-                return try request.kind(from: answer)
-            } catch let error as FactsAnswerError {
-                messages += [.assistant(answer), .user(request.retryMessage(problem: error.problem))]
-            }
+        let asked = try await factsReader.askKind(text: text, today: Day(date: now()), model: model)
+        for error in asked.failedCalls {
+            log.error("\(id.short, privacy: .public) kind call failed: \(Self.kind(error), privacy: .public)")
         }
-        return nil
+        if asked.ollamaAway { throw SorterBlocked(activity: .waitingForOllama) }
+        return asked.value
     }
 
-    /// Clears the request this pass picked up (a newer one stays, for a later pass) and writes the facts, read again
-    /// just before the write; never over the owner's, and never removes any.
     private func endReadFactsAgain(_ id: DocumentID, asked: Date, with facts: Facts?) throws {
-        guard var current = try store.read(id) else { return }
-        let before = current
-        let found = Self.found(facts)
-        if current.readFactsAgain == asked { current.readFactsAgain = nil }
-        if let found, current.factsEdited != true { current.facts = found }
-        if current != before { try save(current) }
-        log.info("\(id.short, privacy: .public) facts again: \(found == nil ? "none" : "read", privacy: .public)")
+        guard let ended = try factsReader.endReadFactsAgain(id, asked: asked, with: facts) else { return }
+        if let written = ended.written { known[id] = written }
+        log.info("\(id.short, privacy: .public) facts again: \(ended.found ? "read" : "none", privacy: .public)")
     }
 
     /// One deadline reminder per letter with facts, kept in line at the end of every pass.
@@ -1206,17 +972,17 @@ public actor Sorter {
 
     /// Ollama reachable and the chosen model installed and running on this Mac; otherwise the whole queue waits, files untouched.
     private func requireModel() async throws -> String {
-        if let passBlock { throw Blocked(activity: passBlock) }
-        guard let model = settings.model, !model.isEmpty else { throw Blocked(activity: .chooseModel) }
-        guard !LocalModel.isCloud(model) else { throw Blocked(activity: .cloudModel(model)) }
+        if let passBlock { throw SorterBlocked(activity: passBlock) }
+        guard let model = settings.model, !model.isEmpty else { throw SorterBlocked(activity: .chooseModel) }
+        guard !LocalModel.isCloud(model) else { throw SorterBlocked(activity: .cloudModel(model)) }
         let installed: [String]
         do {
             installed = try await documentReader.installedModels()
         } catch {
-            throw Blocked(activity: .waitingForOllama)
+            throw SorterBlocked(activity: .waitingForOllama)
         }
         guard installed.contains(model) || installed.contains("\(model):latest") else {
-            throw Blocked(activity: .modelNotInstalled(model))
+            throw SorterBlocked(activity: .modelNotInstalled(model))
         }
         return model
     }
@@ -1291,19 +1057,22 @@ public actor Sorter {
         guard ext == Self.pdfExtension || Self.imageExtensions.contains(ext), let hash = try? idCache.id(for: url) else { return false }
         if let details = known[hash] { return details.state == .reading }
         if Self.imageExtensions.contains(ext) {
-            return !known.values.contains { $0.originalImage?.sha256 == hash && exists(recordedURL(of: $0)) }
+            return !known.values.contains { $0.originalImage?.sha256 == hash && exists(recordedURL($0)) }
         }
         return true
     }
 
-    private func recordedURL(of details: DocumentDetails) -> URL {
-        folder.root
-            .appending(path: details.folder, directoryHint: .isDirectory)
-            .appending(path: details.fileName, directoryHint: .notDirectory)
+    /// Where the details say the file is.
+    private var recordedURL: @Sendable (DocumentDetails) -> URL {
+        { [root = folder.root] details in
+            root
+                .appending(path: details.folder, directoryHint: .isDirectory)
+                .appending(path: details.fileName, directoryHint: .notDirectory)
+        }
     }
 
     private func isDuplicate(_ details: DocumentDetails, of url: URL) -> Bool {
-        let recorded = recordedURL(of: details)
+        let recorded = recordedURL(details)
         return exists(recorded) && recorded.standardizedFileURL.path != url.standardizedFileURL.path
     }
 
@@ -1323,7 +1092,7 @@ public actor Sorter {
     private func needsLookItems() -> [NeedsLookItem] {
         let fromDetails = known.values
             .filter { $0.state == .needsLook && $0.folder == DomFolder.inboxName }
-            .map { NeedsLookItem(url: recordedURL(of: $0), cause: .details($0.needsLookReason ?? .unreadable)) }
+            .map { NeedsLookItem(url: recordedURL($0), cause: .details($0.needsLookReason ?? .unreadable)) }
             .filter { exists($0.url) }
         return (fromDetails + duplicates).sorted {
             $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending
@@ -1366,7 +1135,7 @@ public actor Sorter {
     }
 }
 
-private extension DocumentDetails {
+extension DocumentDetails {
     /// The fields the model fills in.
     mutating func apply(_ result: ReadResult) {
         sender = result.sender
