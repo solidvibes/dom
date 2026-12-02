@@ -4,7 +4,7 @@ import Observation
 import UniformTypeIdentifiers
 
 /// PDFs are copied as they are; one photo is copied as it is, several become one PDF (one letter).
-/// Anything else, or over 100 MB, is left out. Writes only into Inbox and never replaces.
+/// Anything else, or over 100 MB, is left out. Writes only into Inbox and never replaces; on the Mac, through Dom (`ShareQueue`).
 @MainActor
 @Observable
 final class ShareModel {
@@ -19,12 +19,14 @@ final class ShareModel {
     private(set) var state: State = .saving
 
     func save(_ providers: [NSItemProvider]) async {
+        #if os(iOS)
         guard case .folder(let root) = FolderAccess.resolve() else {
             state = .noFolder
             return
         }
         defer { root.stopAccessingSecurityScopedResource() }
         let folder = DomFolder(root: root)
+        #endif
         let temp = FileManager.default.temporaryDirectory.appending(path: "DomShare-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: temp) }
 
@@ -32,6 +34,8 @@ final class ShareModel {
         var images: [URL] = []
         var skipped = 0
         for provider in providers {
+            // Safari sends the page's link and title beside the PDF: not files, so not ones left out.
+            if Self.isLinkOrText(provider) { continue }
             guard let type = Self.acceptedType(of: provider),
                   let (file, kind) = try? await Self.loadFile(provider, type: type, into: temp)
             else {
@@ -48,24 +52,38 @@ final class ShareModel {
             return
         }
 
-        let saved = await Task.detached { [pdfs, images] in
+        #if os(iOS)
+        let deliver: @Sendable (URL, String) throws -> Void = { _ = try InboxWriter.copy($0, named: $1, into: folder) }
+        #else
+        let deliver: @Sendable (URL, String) throws -> Void = { try ShareQueue.add($0, named: $1) }
+        #endif
+        let saved = await Task.detached { [pdfs, images, temp] in
             do {
                 for pdf in pdfs {
-                    try InboxWriter.copy(pdf, named: pdf.lastPathComponent, into: folder)
+                    try deliver(pdf, pdf.lastPathComponent)
                 }
                 if images.count == 1, let image = images.first {
-                    try InboxWriter.copy(image, named: image.lastPathComponent, into: folder)
+                    try deliver(image, image.lastPathComponent)
                 } else if images.count > 1 {
-                    try InboxWriter.write(named: InboxWriter.photosName(at: .now), into: folder) {
-                        try ImageToPDF.makePDF(from: images, to: $0)
-                    }
+                    let made = temp.appending(path: InboxWriter.photosName(at: .now), directoryHint: .notDirectory)
+                    try ImageToPDF.makePDF(from: images, to: made)
+                    try deliver(made, made.lastPathComponent)
                 }
                 return true
             } catch {
                 return false
             }
         }.value
+        #if os(macOS)
+        if saved { ContainingApp.wake() }
+        #endif
         state = saved ? .saved(skipped: skipped) : .failed
+    }
+
+    private static func isLinkOrText(_ provider: NSItemProvider) -> Bool {
+        (provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.text.identifier))
+            && !provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+            && acceptedType(of: provider) == nil
     }
 
     private static func acceptedType(of provider: NSItemProvider) -> UTType? {
