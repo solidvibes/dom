@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 
-/// Calls `onChange` when Inbox changes (debounced), every 60 s and after the Mac wakes.
+/// Calls `onChange` when a folder changes (Inbox, or the files shared to Dom) (debounced), every 60 s and after the Mac wakes.
 @MainActor
 final class InboxWatcher {
     private static let rescanInterval: TimeInterval = 60

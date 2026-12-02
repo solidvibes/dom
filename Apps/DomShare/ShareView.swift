@@ -19,8 +19,16 @@ struct ShareView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
+        .background(background)
         .sensoryFeedback(.success, trigger: isSaved) { _, saved in saved }
+    }
+
+    private var background: Color {
+        #if os(iOS)
+        Color(.systemGroupedBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
     }
 
     private var isSaved: Bool {
@@ -65,10 +73,16 @@ struct ShareView: View {
             VStack(spacing: 12) {
                 symbol("exclamationmark.triangle.fill", .secondary)
                 title("Couldn't save to \(inboxName)")
-                detail("Check \(inboxName) in Files, then share again. Or use Save to Files › \(Flavor.current.folderName) › Inbox.")
+                detail(Self.failedHelp)
             }
         }
     }
+
+    #if os(iOS)
+    private static let failedHelp = "Check \(Flavor.current.folderName) Inbox in Files, then share again. Or use Save to Files › \(Flavor.current.folderName) › Inbox."
+    #else
+    private static let failedHelp = "Share again, or drag the file onto \(Flavor.current.appName)'s window."
+    #endif
 
     private static let accepts = "\(Flavor.current.appName) takes PDFs and photos up to 100 MB each."
 

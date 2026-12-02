@@ -98,6 +98,8 @@ final class AppModel {
     /// Reading new letters in this process, when this Mac is the named reader.
     let reading = ReaderModel()
     private(set) var firstRun: FirstRun?
+    /// Files shared to Dom from other Mac apps, waiting in the App Group.
+    @ObservationIgnored private var sharedWatcher: InboxWatcher?
     #endif
 
     /// Which tab, stack or column is showing, and the search field.
@@ -135,6 +137,7 @@ final class AppModel {
         }
         #if os(macOS)
         reading.use(library?.folder.root)
+        watchShared()
         #endif
     }
 
@@ -155,6 +158,7 @@ final class AppModel {
             SampleLetters.isOn = false
             #if os(macOS)
             reading.use(url)
+            Task { await takeShared() }
             if firstRun == .chooseFolder {
                 firstRun = .reading
                 defaults.set(true, forKey: Self.firstRunDoneKey)
@@ -342,6 +346,26 @@ final class AppModel {
     }
 
     // MARK: Add to Inbox
+
+    #if os(macOS)
+    private func watchShared() {
+        guard let queue = ShareQueue.folder else { return }
+        try? FileManager.default.createDirectory(at: queue, withIntermediateDirectories: true)
+        let watcher = InboxWatcher { [weak self] in
+            Task { await self?.takeShared() }
+        }
+        watcher.watch(queue)
+        sharedWatcher = watcher
+        Task { await takeShared() }
+    }
+
+    /// Share → Dom on this Mac: copies what the extension left into Inbox. Waits while the sample letters are open.
+    private func takeShared() async {
+        guard !isSample, let folder else { return }
+        let added = await Task.detached { ShareQueue.moveIntoInbox(folder) }.value
+        if added > 0 { await refresh() }
+    }
+    #endif
 
     /// Copies PDFs and photos dropped on the Mac window or picked in Files on the iPhone into Inbox, also from inside
     /// folders; the originals stay where they are. Files already in the Dom folder are left alone, so filed letters aren't read twice.
