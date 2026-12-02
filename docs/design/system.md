@@ -48,6 +48,7 @@ Built from `docs/design/direction.md` (Warm Studio, simpler, more space). It bec
 Base: 4. Scale: 4, 8, 12, 16, 20, 24, 32, 48, 64.
 
 - Page side margin: 20 (iPhone), 24 (Mac content columns).
+- Wide iPhone screen (the iPhone Duo open): lists, the Upcoming switch and the tab bar keep a 680 pt column (side margins included), centred.
 - Inside a card: 20. Between cards: 12. Between sections: 32. Under a screen's sentence: 24.
 - A card holds at most three lines of text and two chips.
 - Paddings that sit next to text scale with Dynamic Type (`@ScaledMetric`).

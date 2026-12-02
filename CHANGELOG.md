@@ -6,7 +6,12 @@ One plain sentence per entry.
 ## Unreleased
 
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
+- On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.
 - Settings on the Mac has three tabs, Sorting, Reading and General, with one Model menu and one status line instead of repeats.
+- Dom talks to Ollama only at 127.0.0.1 or ::1, never through the name localhost, which a changed hosts file could point elsewhere.
+
+## 1.0.0 — 2026-12-02
+
 - Dom for iPhone adds PDFs and photos from the Files app to Inbox, several at once, from the Inbox toolbar or by holding Scan.
 - Allowing Calendar or Reminders on the iPhone works at once, instead of saying Dom can't reach them until the app is reopened.
 - The iPhone tab bar sits as low as the system's on iOS 26, where it floated a home-indicator height too high.
@@ -14,7 +19,6 @@ One plain sentence per entry.
 - The folder list for a letter makes a new subfolder inside any folder: swipe right or long-press it, then New Subfolder.
 - The website's hero labels take turns without end, and How it works shows scan, named, filed and reminded one after another.
 - The sample letters and store pictures show a made-up American household, with dollars and US addresses.
-- Dom talks to Ollama only at 127.0.0.1 or ::1, never through the name localhost, which a changed hosts file could point elsewhere.
 - Dom on the Mac reads with Ollama when you have it, else with a free model it downloads and runs itself, so nobody has to install anything else.
 - Try with Sample Letters shows Dom with made-up letters before you choose your own folder, on iPhone and Mac.
 - Dom on the iPhone shows the folder your rules pick for a new letter right away, before the Mac reads it.

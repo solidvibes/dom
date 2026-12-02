@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Frame the raw store screenshots in Warm Studio: paper, ink, one word in Dom blue.
 
-    scripts/store-assets.py
+    scripts/store-assets.py [iphone-6.9 | iphone-duo | mac ...]   (all three when none is named)
 
 Input:  build/screenshots/iphone-6.9/light/NN-<name>.png  (scripts/screenshots.sh)
+        build/screenshots/iphone-duo/light/NN-<name>.png  (scripts/screenshots.sh duo)
         build/screenshots/mac/light/NN-<name>.png         (scripts/mac-screenshots.sh)
-Output: fastlane/screenshots/ios/en-US/NN-<name>.png  1320x2868, the iPhone 6.9" set (committed)
-        fastlane/screenshots/mac/en-US/NN-<name>.png  2880x1800 (committed)
+Output: fastlane/screenshots/ios/en-US/NN-<name>.png      1320x2868, the iPhone 6.9" set (committed)
+        fastlane/screenshots/ios-duo/en-US/NN-<name>.png  2853x2007, the iPhone Duo's inner screen (committed)
+        fastlane/screenshots/mac/en-US/NN-<name>.png      2880x1800 (committed)
 
 Reads PNGs off disk, never a device. Pillow only (python3 -m pip install --user Pillow); type is the system's
 SF Pro (/System/Library/Fonts/SFNS.ttf). Layout numbers are fractions of the canvas width, after Rather's frames.
@@ -51,6 +53,9 @@ BLUE = "#0066CC"
 LINE = "#E8E3DC"
 
 
+CAPTIONS["iphone-duo"] = CAPTIONS["iphone-6.9"]
+
+
 class Layout:
     def __init__(self, canvas, inset, top, kicker, caption, min_caption, screen_inset, screen_top, radius, ring, drop, blur):
         self.canvas = canvas
@@ -69,6 +74,7 @@ class Layout:
 
 LAYOUTS = {
     "iphone-6.9": Layout((1320, 2868), 0.08, 0.09, 0.044, 0.088, 0.064, 0.09, 0.47, 0.125, 0.006, 0.04, 0.12),
+    "iphone-duo": Layout((2853, 2007), 0.11, 0.045, 0.018, 0.038, 0.03, 0.11, 0.25, 0.03, 0.002, 0.012, 0.04),
     "mac": Layout((2880, 1800), 0.11, 0.045, 0.018, 0.038, 0.03, 0.11, 0.27, 0.012, 0.002, 0.012, 0.04),
 }
 KICKER_TRACKING = 0.08
@@ -194,6 +200,9 @@ def compose(device: str, source: Path) -> Image.Image:
     kicker, caption = CAPTIONS[device][source.stem]
     canvas = Image.new("RGBA", layout.canvas, PAPER)
     shot = Image.open(source).convert("RGB")
+    if device == "iphone-duo" and shot.size[0] < shot.size[1]:
+        # The Duo's inner screen is landscape, but its capture comes as the panel's portrait pixels.
+        shot = shot.rotate(-90, expand=True)
     draw_screen(canvas, layout, without_sidebar(shot) if device == "mac" else shot)
     draw_caption(canvas, layout, kicker, caption)
     return canvas.convert("RGB")
@@ -201,7 +210,9 @@ def compose(device: str, source: Path) -> Image.Image:
 
 def main() -> int:
     missing = []
-    for device, folder in (("iphone-6.9", "ios"), ("mac", "mac")):
+    folders = {"iphone-6.9": "ios", "iphone-duo": "ios-duo", "mac": "mac"}
+    for device in sys.argv[1:] or folders:
+        folder = folders[device]
         out = OUT / folder / "en-US"
         out.mkdir(parents=True, exist_ok=True)
         for name in CAPTIONS[device]:

@@ -38,11 +38,16 @@ final class StoreScreenshots: XCTestCase {
 
         let letter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tallow Creek")).firstMatch
         XCTAssertTrue(letter.waitForExistence(timeout: 5))
+        if letter.frame.maxY > tabs.frame.minY {
+            let list = app.collectionViews.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        }
         letter.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Inbox"].waitForExistence(timeout: 10))
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
         settle()
         try capture("02-letter")
-        app.navigationBars.buttons["Inbox"].tap()
+        back.tap()
 
         tabs.buttons["Upcoming"].tap()
         XCTAssertTrue(element("Dentist").waitForExistence(timeout: 10))
@@ -56,7 +61,7 @@ final class StoreScreenshots: XCTestCase {
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
         settle()
         try capture("03-folder")
-        app.navigationBars["Car"].buttons.firstMatch.tap()
+        back.tap()
 
         tabs.buttons["Inbox"].tap()
         let gear = app.buttons["Settings"]
@@ -69,6 +74,9 @@ final class StoreScreenshots: XCTestCase {
 
     private var tabs: XCUIElement { app.descendants(matching: .any)["Tabs"] }
 
+    /// By identifier: on the iPhone Duo's outer screen the back button sits in a side column with no label.
+    private var back: XCUIElement { app.buttons["BackButton"].firstMatch }
+
     /// Lets thumbnails, sheets and glass finish moving.
     private func settle() {
         _ = app.wait(for: .runningForeground, timeout: 1)
@@ -76,8 +84,17 @@ final class StoreScreenshots: XCTestCase {
     }
 
     private func capture(_ name: String) throws {
-        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let png = screenShowingApp().screenshot().pngRepresentation
         try png.write(to: output.appending(path: "\(name).png"))
+    }
+
+    /// The iPhone Duo has two screens; the main one stays dark while the app is on the inner one.
+    private func screenShowingApp() -> XCUIScreen {
+        let size = app.windows.firstMatch.frame.size
+        return XCUIScreen.screens.first {
+            let shot = $0.screenshot().image.size
+            return abs(shot.width - size.width) < 1 && abs(shot.height - size.height) < 1
+        } ?? XCUIScreen.main
     }
 
     private func element(_ text: String) -> XCUIElement {

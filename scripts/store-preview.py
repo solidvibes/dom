@@ -35,16 +35,12 @@ SCENES = {
         ("end", 3.0, "Stays on your devices."),
     ],
     "mac": [
-        ("inbox", 3.0, "Drop in a scan."),
-        ("reading", 6.0, "Your Mac reads it. Nothing leaves it."),
-        ("letter", 5.0, "What to do goes to Reminders."),
+        ("inbox", 3.5, "Every letter gets a name."),
+        ("letter", 5.0, "Your Mac reads it. Nothing leaves it."),
         ("upcoming", 5.0, "Deadlines next to your calendar."),
-        ("folder", 5.0, "Every paper in its place."),
+        ("folder", 5.5, "Every paper in its place."),
     ],
 }
-# The reading wait on the Mac is cut: its scene shows reading under way, then jumps to the moment the letter got its name.
-# Each piece: the mark it starts from, seconds after that mark, length.
-JUMPS = {"mac": {"reading": [("inbox", 3.0, 2.5), ("named", 0.0, 3.5)]}}
 # The clocks of the recorder and the app don't start together, so the cuts line up on a moment you can see: the big
 # change on screen, after it stood still this many seconds, nearest to where the app's own mark puts this scene.
 ANCHOR = {"ios": ("letter", 6.0), "mac": ("letter", 3.5)}
@@ -99,10 +95,6 @@ def main() -> None:
 
     pieces = []  # (start in the recording, length, caption)
     for name, longest, text in SCENES[platform]:
-        jump = JUMPS.get(platform, {}).get(name)
-        if jump:
-            pieces += [(marks[mark] + after, length, text) for mark, after, length in jump]
-            continue
         names = list(marks)
         following = names[names.index(name) + 1]
         pieces.append((marks[name], min(longest, marks[following] - marks[name]), text))
