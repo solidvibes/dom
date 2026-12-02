@@ -71,6 +71,8 @@ final class AppModel {
     private(set) var topics = TopicList.starter
     /// The owner's sorting rules, read with the folder; Settings changes the order at once, before the file is written.
     var rules = SortingRules()
+    /// Rules Dom spotted in the folders, most letters first (`RuleIdeas`).
+    var ruleIdeas: [RuleIdea] = []
     /// Suggested moves out of old folders, from Dom Sorter's guesses; most letters first.
     private(set) var tidySuggestions: [TidySuggestion] = []
     /// Every card in the top folders, read with the folder.
@@ -189,6 +191,7 @@ final class AppModel {
                 library = snapshot.library
                 topics = snapshot.topics
                 rules = snapshot.rules
+                ruleIdeas = snapshot.ruleIdeas
                 tidySuggestions = snapshot.tidySuggestions
                 cards = snapshot.cards
                 heartbeat = snapshot.heartbeat

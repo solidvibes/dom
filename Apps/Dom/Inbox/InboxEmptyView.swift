@@ -6,8 +6,15 @@ struct InboxEmptyView: View {
 
     var body: some View {
         ScrollView {
-            AllSortedView(message: Self.message)
-                .containerRelativeFrame([.horizontal, .vertical])
+            VStack(spacing: 0) {
+                if RuleIdeaCard.isShown(model.filing) {
+                    RuleIdeaCard()
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                }
+                AllSortedView(message: Self.message)
+                    .containerRelativeFrame([.horizontal, .vertical])
+            }
         }
         .background(DomTheme.paper)
         .refreshable { await model.refresh() }

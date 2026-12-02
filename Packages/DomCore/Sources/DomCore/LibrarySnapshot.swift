@@ -8,6 +8,8 @@ public struct LibrarySnapshot: Sendable {
     public let index: SearchIndex
     public let topics: TopicList
     public let rules: SortingRules
+    /// Rules the folders already show, less those the owner declined.
+    public let ruleIdeas: [RuleIdea]
     public let tidySuggestions: [TidySuggestion]
     public let cards: [Card]
 
@@ -20,9 +22,10 @@ public struct LibrarySnapshot: Sendable {
         let topics = TopicStore(folder: library.folder).read()
         let rules = RuleStore(folder: library.folder).read()
         let tidy = TidyPlan.suggestions(library: library, topics: topics, rules: rules, guesses: TidyGuesses.read(in: library.folder))
+        let ideas = RuleIdeas.find(items: library.items, rules: rules, declined: Set(RuleIdeaChoices.read(in: library.folder).declined))
         return LibrarySnapshot(
             library: library, heartbeat: ReaderHeartbeat.read(in: library.folder), index: index, topics: topics, rules: rules,
-            tidySuggestions: tidy, cards: CardStore(folder: library.folder).cards()
+            ruleIdeas: ideas, tidySuggestions: tidy, cards: CardStore(folder: library.folder).cards()
         )
     }
 }
