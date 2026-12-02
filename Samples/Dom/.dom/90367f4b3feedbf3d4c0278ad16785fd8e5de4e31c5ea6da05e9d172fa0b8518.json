@@ -1,5 +1,6 @@
 {
   "addedAt" : "2025-12-02T17:02:11Z",
+  "cardsRead" : "2025-12-02T17:04:11Z",
   "documentDate" : "2025-12-02",
   "done" : {
     "event" : true,
@@ -7,29 +8,10 @@
     "renamed" : true,
     "tagged" : true
   },
-  "facts" : {
-    "fields" : {
-      "costPerYear" : {
-        "currency" : "USD",
-        "minor" : 128400
-      },
-      "covers" : "car",
-      "end" : "2026-12-31",
-      "insurer" : "Bramblewood Auto",
-      "noticePeriod" : {
-        "count" : 30,
-        "unit" : "day"
-      },
-      "policyNumber" : "BA-220417",
-      "start" : "2026-01-01"
-    },
-    "kind" : "insurance",
-    "thing" : "Trailmark SUV · 8LMN204"
-  },
   "fileName" : "2025-12-02 · Bramblewood Auto · Insurance policy · Car.pdf",
   "fileSize" : 26820,
   "folder" : "Car/Insurance",
-  "id" : "ec4d10024942cbbb0f6a85f1498177216a141de48b2efa43f5304c32c73baa44",
+  "id" : "90367f4b3feedbf3d4c0278ad16785fd8e5de4e31c5ea6da05e9d172fa0b8518",
   "originalFileName" : "Scan 2025-12-02 at 18.02.11.pdf",
   "pageCount" : 1,
   "readAt" : "2025-12-02T17:03:41Z",
