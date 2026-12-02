@@ -1,9 +1,7 @@
 ---
 import Base from '@/layouts/Base.astro';
-import { Image } from 'astro:assets';
-import Screen from '@/components/Screen.astro';
-import paper from '@/assets/screens/paper.png';
-import StepIcon from '@/components/StepIcon.astro';
+import Shot from '@/components/Shot.astro';
+import Icon from '@/components/Icon.astro';
 import StoreButtons from '@/components/StoreButtons.astro';
 import { store, site } from '@/data/store';
 
@@ -33,23 +31,27 @@ const jsonLd = {
   ],
 };
 const steps = [
-  { icon: 'scan', title: 'Scan a letter', text: 'Or add a PDF or a photo.' },
-  { icon: 'inbox', title: 'It waits in Inbox', text: 'You can sort it later.' },
-  { icon: 'sort', title: 'Dom suggests a folder', text: 'It also gives the document a clear name. You tap File.' },
-  { icon: 'reminder', title: 'A bill becomes a to-do', text: 'It shows up in Reminders.' },
-  { icon: 'calendar', title: 'A deadline goes on your calendar', text: 'Dom never pays, signs or replies for you.' },
+  { icon: 'scan', screen: 'duo-inbox', title: 'Scan a letter', text: 'Or add a PDF or a photo. It waits in Inbox until you sort it.', alt: "Dom's Inbox on an open iPhone Duo: new letters, each named by sender, kind and month, with a suggested folder." },
+  { icon: 'sort', screen: 'duo-letter', title: 'Dom suggests a folder', text: 'And a clear name. The page sits beside what Dom read from it. You tap File.', alt: 'The electric bill on an open iPhone Duo: amount, due date and suggested to-do on the left, its first page on the right.' },
+  { icon: 'inbox', screen: 'duo-folder', title: 'Filed, and found again', text: 'Open Car and see the plate, the insurance and the last day to cancel.', alt: 'The Car folder on an open iPhone Duo, with the plate, the make and the insurance read from the documents.' },
+  { icon: 'reminder', screen: 'duo-upcoming', title: 'A bill becomes a to-do', text: "It shows up in Reminders and on your calendar. Dom never pays, signs or replies for you.", alt: "Dom's Upcoming on an open iPhone Duo: a to-do to pay the electric bill, next to the week's events." },
 ] as const;
-const frames = [
-  { step: 'Scan', screen: null, caption: 'A letter from the mailbox.', alt: 'A paper electric bill from Tallow Creek Electric, $84.20 due December 15.' },
-  { step: 'Named', screen: 'inbox', caption: 'Dom reads it and names it.', alt: "Dom's Inbox: each new letter named by sender, kind and month, with a suggested folder." },
-  { step: 'Filed', screen: 'folder', caption: 'One tap puts it away.', alt: 'The Car folder in Dom, with the plate, the make and the insurance read from the documents.' },
-  { step: 'Reminded', screen: 'upcoming', caption: 'The bill waits in Upcoming.', alt: "Dom's Upcoming list: a to-do to pay the electric bill, next to today's events." },
+const desk = [
+  { icon: 'sort', screen: 'mac-letter', title: 'The letter beside its page', text: 'Drop in a PDF. See what Dom read next to the page itself.', alt: 'Dom on a Mac: the Inbox, the electric bill from Tallow Creek Electric, its details and its first page side by side.' },
+  { icon: 'calendar', screen: 'mac-upcoming', title: 'Your week at a glance', text: "What's due in a list, your calendar beside it.", alt: "Dom's Upcoming on a Mac: the list in the middle, the month's calendar on the right." },
+  { icon: 'folder', screen: 'mac-folder', title: 'What you have, per folder', text: 'Open Car: the plate, the insurance and the last day to cancel.', alt: 'The Car folder on a Mac, with the plate, the insurance and the last day to cancel.' },
+] as const;
+const needs = [
+  { icon: 'iphone', text: 'An iPhone with iOS 26 or later.' },
+  { icon: 'mac', text: 'A Mac with Apple silicon and macOS 26 or later. Dom on your Mac does the full reading; documents wait in Inbox while it sleeps.' },
+  { icon: 'model', text: `Your Ollama if you have it; otherwise Dom downloads a small reading model itself, once (${site.modelSize}), and asks first.` },
+  { icon: 'cloud', text: 'iCloud Drive turned on.' },
 ] as const;
 const repoTree = `${site.github}/blob/main`;
 const sources = [
-  { title: 'The rules', path: 'AGENTS.md', text: 'What Dom must never do, and how every change is checked.' },
-  { title: 'The decisions', path: 'docs/decisions', text: 'Each choice, with the date and the reason.' },
-  { title: 'The plans', path: 'docs/plans', text: 'What was built, step by step, before any code.' },
+  { icon: 'rules', title: 'The rules', path: 'AGENTS.md', text: 'What Dom must never do, and how every change is checked.' },
+  { icon: 'decisions', title: 'The decisions', path: 'docs/decisions', text: 'Each choice, with the date and the reason.' },
+  { icon: 'plans', title: 'The plans', path: 'docs/plans', text: 'What was built, step by step, before any code.' },
 ] as const;
 ---
 <Base title="Dom: Document Organizer · Your paperwork, sorted" description={description} jsonLd={jsonLd}>
@@ -63,7 +65,9 @@ const sources = [
         <p class="fine">Free. No account. No ads.</p>
       </div>
       <div class="shotwrap">
-        <Screen name="inbox" size="hero" eager alt="Dom's Inbox on an iPhone: new letters, each with a clear name and a suggested folder." />
+        <div class="device">
+          <Shot name="inbox" eager priority widths={[440, 540, 810]} sizes="(max-width: 40rem) 230px, 270px" alt="Dom's Inbox on an iPhone: new letters, each with a clear name and a suggested folder." />
+        </div>
         <span class="call c1 glass" aria-hidden="true">From Tallow Creek Electric</span>
         <span class="call c2 glass" aria-hidden="true">→ Apartment › Energy</span>
         <span class="call c3 glass" aria-hidden="true">Due Dec 15</span>
@@ -75,26 +79,37 @@ const sources = [
 
     <section class="s" id="how">
       <h2>Capture now. Sort later.</h2>
-      <ol class="steps">
-        {steps.map((step, i) => (
-          <li class="step">
-            <span class="ic glass"><StepIcon name={step.icon} /></span>
-            <div><h3><span class="sr">Step {i + 1}: </span>{step.title}</h3><p>{step.text}</p></div>
-          </li>
-        ))}      </ol>
-      <div class="gallery">
-        <ol class="gsteps" aria-hidden="true">
-          {frames.map((frame, i) => <li class={`gs g${i + 1}`}><span>{i + 1}</span>{frame.step}</li>)}
-        </ol>
-        <div class="gstage">
-          {frames.map((frame, i) => (
-            <figure class={`gframe g${i + 1}`}>
-              {frame.screen
-                ? <Screen name={frame.screen} alt={frame.alt} />
-                : <Image class="paper" src={paper} widths={[300, 460]} sizes="200px" alt={frame.alt} />}
-              <figcaption><span class="sr">Step {i + 1}: </span>{frame.step}. {frame.caption}</figcaption>
-            </figure>
-          ))}
+      <div class="tour">
+        {steps.map((_, i) => <input class="sr" type="radio" name="tour" id={`t${i + 1}`} checked={i === 0} />)}
+        <div class="tabs">
+          <ol>
+            {steps.map((step, i) => (
+              <li>
+                <label class={`tab t${i + 1}`} for={`t${i + 1}`}>
+                  <span class="ic glass"><Icon name={step.icon} /></span>
+                  <span><span class="sr">Step {i + 1}: </span><b>{step.title}</b><span class="tx">{step.text}</span></span>
+                  <span class="bar" aria-hidden="true"></span>
+                </label>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="fold">
+          <div class="body whole">
+            <div class="half">
+              {steps.map((step, i) => <div class={`f f${i + 1}`}><Shot name={step.screen} widths={[640, 960, 1440]} sizes="(max-width: 40rem) 92vw, min(42rem, 58vw)" alt={step.alt} /></div>)}
+            </div>
+          </div>
+          <div class="leaf" aria-hidden="true">
+            <div class="body front">
+              <div class="half">
+                {steps.map((step, i) => <div class={`f f${i + 1}`}><Shot name={step.screen} widths={[640, 960, 1440]} sizes="(max-width: 40rem) 92vw, min(42rem, 58vw)" alt="" /></div>)}
+              </div>
+            </div>
+            <div class="body back" aria-hidden="true">
+              <div class="cover"><Shot name="duo-cover" widths={[360, 540, 720]} sizes="(max-width: 40rem) 46vw, min(21rem, 29vw)" alt="" /></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -102,9 +117,34 @@ const sources = [
     <section class="s">
       <h2>What's due, what you have, where it is.</h2>
       <div class="cards3">
-        <div class="card"><h3>Upcoming</h3><p>Your calendars, reminders and birthdays in one list. Tick a reminder here or in Reminders: it's the same one.</p></div>
-        <div class="card"><h3>Folders</h3><p>Open Car and see the plate, the insurance and the last day to cancel, read from your documents.</p></div>
-        <div class="card"><h3>Search</h3><p>Find any document by a word inside it.</p></div>
+        <div class="card">
+          <div class="mini" aria-hidden="true">
+            <p class="mh">Today</p>
+            <div class="mrow"><span class="tick"></span><span><b><span class="dot"></span>Pay Tallow Creek Electric $84.20</b><small>Dom</small></span></div>
+            <div class="mrow"><span class="mi"><Icon name="calendar" /></span><span><b>Dentist</b><small>10:30 AM · Home</small></span></div>
+            <div class="mrow"><span class="mi"><Icon name="calendar" /></span><span><b>Team lunch</b><small>Thu, Dec 3 · 12:30 PM</small></span></div>
+          </div>
+          <h3>Upcoming</h3><p>Your calendars, reminders and birthdays in one list. Tick a reminder here or in Reminders: it's the same one.</p>
+        </div>
+        <div class="card">
+          <div class="mini" aria-hidden="true">
+            <p class="mh">Car <small>Trailmark SUV · 8LMN204</small></p>
+            <div class="mfact">
+              <small class="cap">Car insurance</small><b>Bramblewood Auto</b>
+              <span class="kv"><small>Per year</small><b>$1,284.00</b></span>
+              <span class="kv hl"><small>Cancel by</small><b>Dec 1, 2027</b></span>
+            </div>
+          </div>
+          <h3>Folders</h3><p>Open Car and see the plate, the insurance and the last day to cancel, read from your documents.</p>
+        </div>
+        <div class="card">
+          <div class="mini" aria-hidden="true">
+            <p class="field"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg><span class="typed">insurance</span></p>
+            <div class="mrow res r1"><span class="page"></span><span><b>Bramblewood Auto</b><small>Car <mark>insurance</mark> · Nov 20</small></span></div>
+            <div class="mrow res r2"><span class="page"></span><span><b>Northgate Mutual</b><small>Home <mark>insurance</mark> · Mar 2</small></span></div>
+          </div>
+          <h3>Search</h3><p>Find any document by a word inside it.</p>
+        </div>
       </div>
     </section>
 
@@ -124,15 +164,35 @@ const sources = [
     <section class="s">
       <h2>At your desk, too.</h2>
       <p class="lead">The same Dom on your Mac: drop in documents, see one next to its details, plan your week.</p>
+      <div class="tour desk">
+        {desk.map((_, i) => <input class="sr" type="radio" name="desk" id={`d${i + 1}`} checked={i === 0} />)}
+        <div class="win">
+          <div class="bar3" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="shots">
+            {desk.map((step) => <div class="f"><Shot name={step.screen} widths={[640, 960, 1440]} sizes="(max-width: 40rem) 92vw, min(44rem, 62vw)" alt={step.alt} /></div>)}
+          </div>
+        </div>
+        <div class="tabs">
+          <ol>
+            {desk.map((step, i) => (
+              <li>
+                <label class="tab" for={`d${i + 1}`}>
+                  <span class="ic glass"><Icon name={step.icon} /></span>
+                  <span><b>{step.title}</b><span class="tx">{step.text}</span></span>
+                  <span class="bar" aria-hidden="true"></span>
+                </label>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      <script is:inline src="/tour.js" defer></script>
     </section>
 
     <section class="s">
       <h2>What you need</h2>
       <ul class="needs">
-        <li>An iPhone with iOS 26 or later.</li>
-        <li>A Mac with macOS 15 or later. Dom on your Mac does the full reading; documents wait in Inbox while it sleeps.</li>
-        <li>Your Ollama if you have it; otherwise Dom downloads a small reading model itself, once ({site.modelSize}), and asks first.</li>
-        <li>iCloud Drive turned on.</li>
+        {needs.map((need) => <li><span class="ic glass"><Icon name={need.icon} /></span>{need.text}</li>)}
       </ul>
     </section>
 
@@ -142,6 +202,7 @@ const sources = [
       <div class="cards3">
         {sources.map((source) => (
           <div class="card">
+            <span class="ic glass"><Icon name={source.icon} /></span>
             <h3>{store.repoPublic ? <a href={`${repoTree}/${source.path}`}>{source.title}</a> : source.title}</h3>
             <p>{source.text}</p>
           </div>
