@@ -96,6 +96,28 @@ public struct DomFolder: Sendable, Equatable {
             .compactMap { DocumentID(hex: $0.deletingPathExtension().lastPathComponent) }
     }
 
+    public enum PickError: Error, Equatable {
+        /// The pick is the other app's folder: Dom Test's folder for Dom, or a real Dom folder for Dom Test.
+        case otherAppsFolder
+    }
+
+    /// The Dom folder for a folder the owner picked. A folder called `name` is used as it is, as is one holding an
+    /// Inbox when `inboxMeansOurs`; any other folder gets a folder called `name` inside it, made when it isn't there.
+    /// Only ever creates that one folder. The other app's folder (called `otherName`, or holding an Inbox when
+    /// `inboxMeansOurs` is false) is refused, so the test app never touches the real one.
+    public static func root(forPick pick: URL, name: String, otherName: String, inboxMeansOurs: Bool) throws -> URL {
+        let fileManager = FileManager.default
+        if pick.lastPathComponent == name { return pick }
+        let hasInbox = fileManager.fileExists(atPath: pick.appending(path: inboxName, directoryHint: .isDirectory).path(percentEncoded: false))
+        if pick.lastPathComponent == otherName || (hasInbox && !inboxMeansOurs) { throw PickError.otherAppsFolder }
+        if hasInbox { return pick }
+        let child = pick.appending(path: name, directoryHint: .isDirectory)
+        if !fileManager.fileExists(atPath: child.path(percentEncoded: false)) {
+            try fileManager.createDirectory(at: child, withIntermediateDirectories: false)
+        }
+        return child
+    }
+
     /// The first run creates every built-in folder; later runs only bring back Inbox and `.dom`,
     /// so a folder the owner renamed or removed stays that way.
     public func setUp() throws {

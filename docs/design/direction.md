@@ -11,7 +11,7 @@
 | Paper | `#FBFAF8` | `#161412` | The page behind everything |
 | Surface | `#F2EFEA` | `#24211E` | Cards and groups. No border, no shadow |
 | Line | `#E8E3DC` | `#322D29` | Hairlines, a thumbnail's edge, a pressed card |
-| Ink | `#1A1714` | `#F2EEE8` | Text, every button, switches, the Scan button |
+| Ink | `#1A1714` | `#F2EEE8` | Text, every button, switches, the + button |
 | Muted | `#716A63` | `#9A928A` | Hints, dates, counts (5.1:1 on paper light, 6.0:1 dark) |
 | Dom blue | `#0066CC` | `#4DA3FF` | Only a dot that means "to do", and what is selected |
 
@@ -28,7 +28,7 @@ Warm · Quiet · Human.
 ## What it looks like
 
 - Speaks in sentences: "Good evening. 2 letters are ready to file."
-- Flat cards on warm paper. No borders, no shadows, no glass on content. Liquid Glass only on the controls Apple puts it on: the tab bar, toolbars, the Scan button.
+- Flat cards on warm paper. No borders, no shadows, no glass on content. Liquid Glass only on the controls Apple puts it on: the tab bar, toolbars, the + button.
 - Ink buttons. Colour never asks you to tap.
 - Every letter card shows a small picture of its first page.
 - A full-screen "All sorted." when Inbox is empty.

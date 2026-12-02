@@ -8,14 +8,16 @@ Folder paths, labels and filing behave as `docs/plans/2026-11-29-subfolders-and-
 
 ```mermaid
 flowchart LR
-  Choose["Choose your Dom folder"] --> Inbox
+  First["First open: Welcome, Built on, Your folder, (Mac: Sort on this Mac), Due dates, Birthdays"] --> Inbox
   subgraph Tabs["iPhone tab bar · Mac sidebar"]
     Inbox
     Upcoming
     Folders
     Search
   end
-  Scan(("Scan")) --> Camera["Apple's scanner"] --> Saved["Letter saved"] --> Inbox
+  Add(("+")) --> AddSheet["Add to Inbox: Scan · Browse"]
+  AddSheet --> Camera["Apple's scanner"] --> Saved["Letter saved"] --> Inbox
+  AddSheet --> Files["Files picker"] --> Inbox
   Inbox --> Doc["Document"]
   Upcoming --> Doc
   Upcoming --> Flight["Flight"]
@@ -34,7 +36,7 @@ flowchart LR
   Doc --> Label
 ```
 
-Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan. Back always works (system back, swipe, ⌘[ on the Mac).
+Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Back always works (system back, swipe, ⌘[ on the Mac).
 
 ## Everywhere
 
@@ -51,7 +53,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
 - **Card (ready):** thumbnail · sender · "Car insurance · 3 Dec" · folder chip `→ Car` (or `→ Work › Norvik GmbH`, or `New · …` for a new topic or employer; `→ Car › Insurance · your rule` while one of your rules made the suggestion, read out "Suggested folder: Car, Insurance. From your rule."), payment chip (`creditcard` "To pay", or `checkmark.circle` "Paid" in muted words; none, no chip) and to-do chip (blue dot + "Pay €1,490.64 by 1 Jan 2027"); "Nothing to do" is plain muted text, not a chip.
 - **States:**
   - Full: as above.
-  - Empty: full screen "All sorted." with "Nothing new. Scan a letter, or add PDFs and photos from Files." (Mac: "Nothing new. Drop PDFs or photos here to add them.") No sentence, no sections.
+  - Empty: full screen "All sorted." with "Nothing new. Tap + to scan a letter or add PDFs and photos." (Mac: "Nothing new. Drop PDFs or photos here to add them.") No sentence, no sections. Before the first letter: "Ready for your first letter." with "Tap + to scan paper or browse Files, or share a PDF to Dom from any app." (Mac: "Drag PDFs or photos here, even a whole folder of them.").
   - Being read only: sentence "Nothing to file yet. 1 letter is being read."; card with placeholder page and "Reading on the Mac…" (or "Waiting for the Mac" with `moon.zzz`).
   - Needs a look: card with `exclamationmark.circle` and the reason ("Dom couldn't read this one").
   - Loading (first open): system progress in the middle, no skeleton.
@@ -156,17 +158,22 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus Scan.
 
 **Purpose:** a letter into Inbox in seconds.
 
-- **Entry:** the round ink Scan button beside the tab bar (iPhone), zooming into Apple's scanner; Siri "Scan mail in Dom". The scanner is Apple's own screen. Holding Scan offers Scan Letter and Add from Files; Add from Files is also in the Inbox toolbar, beside Settings.
+- **Entry:** the round ink + button beside the tab bar (iPhone) opens "Add to Inbox", a small sheet sized to its content: two Surface tiles side by side, **Scan** (`doc.viewfinder`, "Paper letters") and **Browse** (`folder`, "PDFs and photos"), radius 24, Line while pressed, stacked at large text sizes; under them "Or share a PDF to Dom from any app." (muted). Scan zooms from + into Apple's scanner; Browse opens the Files picker. Siri "Scan mail in Dom". Add from Files is also in the Inbox toolbar, beside Settings.
 - **Tab bar (iPhone):** its bottom sits 21 pt above the screen's bottom edge on every iOS version, like the system bar; it is placed from the measured safe area, not by ignoring it.
 - **Letter saved sheet:** Paper sheet; "Letter 1 saved", "2 pages · in Inbox" muted; **Next letter** (ink) and **Done** (secondary).
 - **States:** saving ("Saving letter…" with progress); saved; failed ("This letter wasn't saved" / "Scan it again. If it keeps failing, check that iCloud Drive has space.", **Scan again**).
 
-## Choose your Dom folder (first open)
+## First open
 
-**Purpose:** give Dom its folder once.
+**Purpose:** say what Dom is, give it a folder, and allow what it needs, once.
 
-- **Where things sit:** Paper, centred column: title "Choose your Dom folder" (display), "Your letters live in iCloud Drive › Documents › Dom. Choose that folder once and Dom remembers it." (muted), a drawn path line `iCloud Drive › Documents › Dom` in a Surface card, **Choose Folder** (ink) at the bottom within thumb reach.
-- **States:** first time; the folder can't be opened ("Can't open your folder", "It may have been deleted, or it isn't shared with Dom.", **Choose Folder Again**).
+- **Every screen:** Paper, a centred column up to 520 wide: TEST badge (Dom Test), an ink tile (72 pt, radius 26 %) with an on-primary symbol, the title (display, centred), then up to three rows (symbol, heading, one muted sentence) or one muted sentence; the buttons at the bottom within thumb reach: ink main, secondary under it. Screens slide sideways with a selection tap; a fade under Reduce Motion.
+- **Welcome to Dom** (`tray.full`): Any document, one Inbox · Sorted by local intelligence (`sparkles`) · Nothing forgotten. **Continue**.
+- **Built on what you already have** (`lock`): Your own iCloud · Apple's own apps · Open source and free; "Built with Solid Vibes" (link, underlined). **Continue**.
+- **Where your documents live** (`folder`): one sentence, a Surface card "iCloud Drive › Documents › Dom" with the seven starter folders muted under it. **Choose Folder**, **Try with Sample Letters**. States: first time; refused (`exclamationmark.circle` in Error and the reason in ink, announced); lost ("Dom lost access to your folder. Choose it again.").
+- **Sort on this Mac** (Mac, `laptopcomputer`): one sentence, the Model card, the Open at login card. **Read New Letters on This Mac** (or Read Here Instead), **Not Now**.
+- **Never miss a due date** (`calendar.badge.clock`): one sentence. **Allow Reminders and Calendar**, **Not Now**.
+- **Birthdays in Upcoming** (`gift`): one sentence. **Allow Contacts**, **Not Now**.
 
 ## Mac window
 

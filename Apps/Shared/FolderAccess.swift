@@ -12,7 +12,12 @@ enum FolderAccess {
     }
 
     enum PickError: Error {
+        /// The other app's folder: Dom Test's for Dom, the real Dom folder for Dom Test.
         case wrongFolder
+        /// The Dom folder couldn't be made inside the pick.
+        case cantUse
+        /// iPhone: the pick is only on this iPhone, so the Mac can't read it.
+        case notInICloud
     }
 
     private static let bookmarkKey = "domFolderBookmark"
@@ -51,23 +56,30 @@ enum FolderAccess {
         return .folder(url)
     }
 
-    /// Keeps the pick when it is this flavor's folder. Prod: named Dom, or holding an Inbox (never "Dom Test").
-    /// Test: named "Dom Test" only, so the test app can never be pointed at the real Dom folder.
+    /// Keeps the Dom folder for the pick (`DomFolder.root(forPick:)`): the pick itself when it is this flavor's folder,
+    /// else this flavor's folder inside it, made when missing. Test can never be pointed at, or into, the real Dom folder.
     static func choose(_ url: URL) throws -> URL {
         let accessing = url.startAccessingSecurityScopedResource()
-        let inbox = url.appending(path: DomFolder.inboxName, directoryHint: .isDirectory)
-        let name = url.lastPathComponent
-        let isOwnFolder = switch Flavor.current {
-        case .prod: name == Flavor.prod.folderName
-            || (name != Flavor.test.folderName && FileManager.default.fileExists(atPath: inbox.path(percentEncoded: false)))
-        case .test: name == Flavor.test.folderName
-        }
-        guard isOwnFolder else {
+        do {
+            #if os(iOS)
+            guard (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true else { throw PickError.notInICloud }
+            #endif
+            let flavor = Flavor.current
+            let other: Flavor = flavor == .prod ? .test : .prod
+            let root = try DomFolder.root(forPick: url, name: flavor.folderName, otherName: other.folderName, inboxMeansOurs: flavor == .prod)
+            try save(root)
+            if root != url {
+                _ = root.startAccessingSecurityScopedResource()
+            }
+            return root
+        } catch {
             if accessing { url.stopAccessingSecurityScopedResource() }
-            throw PickError.wrongFolder
+            switch error {
+            case let error as PickError: throw error
+            case DomFolder.PickError.otherAppsFolder: throw PickError.wrongFolder
+            default: throw PickError.cantUse
+            }
         }
-        try save(url)
-        return url
     }
 
     private static func save(_ url: URL) throws {

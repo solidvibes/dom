@@ -2,7 +2,7 @@
 
 Built from `docs/design/direction.md` (Warm Studio, simpler, more space). It becomes `Apps/Shared/DomTheme.swift` in Phase 1 of `docs/plans/2026-11-29-app-redesign.md`.
 
-**The rule that changed:** blue no longer means "you can tap this". Ink does: every button, switch and the Scan button is ink. Dom blue is only the to-do dot and what is selected (Mac list and sidebar selection, focus rings). Exception: in the calendar grids the chosen day is a Surface cell, not blue ("no colour in the grid"). The words on a chip or button always say what it is, so colour never carries meaning alone.
+**The rule that changed:** blue no longer means "you can tap this". Ink does: every button, switch and the + button is ink. Dom blue is only the to-do dot and what is selected (Mac list and sidebar selection, focus rings). Exception: in the calendar grids the chosen day is a Surface cell, not blue ("no colour in the grid"). The words on a chip or button always say what it is, so colour never carries meaning alone.
 
 ## Colours
 | Job | Light | Dark |
@@ -64,7 +64,7 @@ Base: 4. Scale: 4, 8, 12, 16, 20, 24, 32, 48, 64.
 - Corners are continuous (`.rect(cornerRadius:style: .continuous)`).
 
 ## Icons
-SF Symbols, outline by default, the filled variant only for a selected tab or sidebar item. Ink, or muted when secondary; sized with the text next to them. In use: `tray` Inbox, `calendar` Upcoming, `folder` Folders, `magnifyingglass` Search, `doc.viewfinder` Scan, `folder.badge.plus` new folder, `tag` label, `checklist` to-do, `checkmark.circle` nothing to do, `clock` past date, `exclamationmark.circle` needs a look, `hourglass` being read, `moon.zzz` reader asleep, `arrow.up.forward.app` Open PDF (Mac), `arrow.up.left.and.arrow.down.right` Open PDF (iPhone), `doc` own file.
+SF Symbols, outline by default, the filled variant only for a selected tab or sidebar item. Ink, or muted when secondary; sized with the text next to them. In use: `tray` Inbox, `calendar` Upcoming, `folder` Folders, `magnifyingglass` Search, `plus` Add, `doc.viewfinder` Scan, `folder.badge.plus` new folder, `tag` label, `checklist` to-do, `checkmark.circle` nothing to do, `clock` past date, `exclamationmark.circle` needs a look, `hourglass` being read, `moon.zzz` reader asleep, `arrow.up.forward.app` Open PDF (Mac), `arrow.up.left.and.arrow.down.right` Open PDF (iPhone), `doc` own file.
 
 ## Illustration
 None. The only pictures are the letters' own first pages.
@@ -85,7 +85,7 @@ None. The only pictures are the letters' own first pages.
 - **Calendar grid (Upcoming Week and Month):** hairlines on Paper, no card and no cell fill; no calendar colours. A hairline is 1 pixel (`1 / displayScale`) in Line, between rows and columns and under the weekday row; the Mac Month and Week hour grid use rows and columns, the iPhone Month only lines between weeks. Today: a small ink circle behind the number (on-primary, semibold). Chosen day (Mac): Surface cell or header, no blue. Days of other months: muted number, no marks. Marks: Dom blue dot (to-do), Muted dot (event, other reminder), ink ring (birthday). Pressed (iPhone): Line fill with all text ink (never muted on Line).
 - **All-day bar:** Surface fill, radius 4, title in ink (caption); a multi-day event's bar runs to the cell edge on the sides it continues and shows its title on its first day and each week row's first day.
 - **Event block (Mac hour grid):** Surface fill, a 2 pt ink leading edge, radius 4, time muted and title in ink (caption), at least 20 pt tall, overlaps side by side. The "now" line is 1 pt ink with a 6 pt dot.
-- **Tab bar (iPhone):** the existing floating Liquid Glass bar (Inbox, Upcoming, Folders, Search) with the round Scan button beside it, now Ink with an on-primary symbol. Selected tab: ink icon and label on the bar's pill; others muted.
+- **Tab bar (iPhone):** the existing floating Liquid Glass bar (Inbox, Upcoming, Folders, Search) with the round + button beside it (opens Add to Inbox: Scan or Browse), Ink with an on-primary symbol. Selected tab: ink icon and label on the bar's pill; others muted.
 - **Toolbar buttons:** system toolbar (Liquid Glass), ink symbols: Open PDF, Edit, Done.
 
 ## Accessibility

@@ -49,17 +49,34 @@ final class AppModel {
     }
 
     enum FolderProblem: Equatable {
-        case lost, wrongFolder
+        case lost, wrongFolder, cantUse, notInICloud
     }
 
-    #if os(macOS)
-    /// First run on the Mac: welcome, choose the folder, set up reading (skippable).
-    enum FirstRun: Equatable {
-        case welcome, chooseFolder, reading
+    /// First open with no folder: what Dom is, what it is built on, the folder, reading (Mac), then Reminders and
+    /// Calendar and Contacts, each skipped once its question was answered.
+    enum FirstRun: String, Equatable {
+        case welcome, builtOn, folder, reading, dueDates, birthdays
+
+        /// The steps after this one, in order.
+        var later: [FirstRun] {
+            #if os(macOS)
+            let all: [FirstRun] = [.welcome, .builtOn, .folder, .reading, .dueDates, .birthdays]
+            #else
+            let all: [FirstRun] = [.welcome, .builtOn, .folder, .dueDates, .birthdays]
+            #endif
+            return Array(all.drop { $0 != self }.dropFirst())
+        }
+
+        var isNeeded: Bool {
+            switch self {
+            case .dueDates: AccessKind.reminders.isUndecided || AccessKind.calendar.isUndecided
+            case .birthdays: AccessKind.contacts.isUndecided
+            case .welcome, .builtOn, .folder, .reading: true
+            }
+        }
     }
 
     static let firstRunDoneKey = "firstRunDone"
-    #endif
 
     static let refreshInterval: Duration = .seconds(10)
 
@@ -99,8 +116,8 @@ final class AppModel {
     #else
     /// Reading new letters in this process, when this Mac is the named reader.
     let reading = ReaderModel()
-    private(set) var firstRun: FirstRun?
     #endif
+    private(set) var firstRun: FirstRun?
 
     /// Which tab, stack or column is showing, and the search field.
     let navigation = Navigation()
@@ -126,9 +143,7 @@ final class AppModel {
         switch start {
         case .neverChosen:
             access = .choose(nil)
-            #if os(macOS)
             if !defaults.bool(forKey: Self.firstRunDoneKey) { firstRun = .welcome }
-            #endif
         case .lost:
             access = .choose(.lost)
         case .folder(let url):
@@ -137,6 +152,10 @@ final class AppModel {
         }
         #if os(macOS)
         reading.use(library?.folder.root)
+        #endif
+        #if DEBUG
+        // Screenshots and UI tests open one first-run step: `-DomFirstRunStep dueDates`.
+        if let step = UserDefaults.standard.string(forKey: "DomFirstRunStep").flatMap(FirstRun.init(rawValue:)) { firstRun = step }
         #endif
     }
 
@@ -157,13 +176,17 @@ final class AppModel {
             SampleLetters.isOn = false
             #if os(macOS)
             reading.use(url)
-            if firstRun == .chooseFolder {
-                firstRun = .reading
-                defaults.set(true, forKey: Self.firstRunDoneKey)
-            }
             #endif
-        } catch {
+            if !defaults.bool(forKey: Self.firstRunDoneKey) {
+                defaults.set(true, forKey: Self.firstRunDoneKey)
+                firstRun = FirstRun.folder.later.first(where: \.isNeeded)
+            }
+        } catch FolderAccess.PickError.notInICloud {
+            access = .choose(.notInICloud)
+        } catch FolderAccess.PickError.wrongFolder {
             access = .choose(.wrongFolder)
+        } catch {
+            access = .choose(.cantUse)
         }
     }
 
@@ -228,16 +251,15 @@ final class AppModel {
         }
         SampleLetters.isOn = true
         isSample = true
+        firstRun = nil
         library = Library(folder: DomFolder(root: url))
         load = .loading
         access = .ready
     }
 
-    #if os(macOS)
     func continueFirstRun() {
-        firstRun = firstRun == .welcome ? .chooseFolder : nil
+        firstRun = firstRun?.later.first(where: \.isNeeded)
     }
-    #endif
 
     /// Where letters go, from the folders on disk and the topic list.
     var placement: FolderPlacement {

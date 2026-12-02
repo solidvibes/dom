@@ -24,7 +24,7 @@ Mail gets scanned in seconds and sorted without you. Nothing leaves your devices
   | Running, no model | "Get Mistral (4.1 GB). Ollama downloads it and keeps it on this Mac." | Get Mistral…, then a question that names the size; after a failed download "ollama pull mistral" with Copy and Try Again |
   | Ready | "Reading new letters on this Mac." (while reading is off: "Ready to read with <model>.") | the model picker |
 - **Local models only.** A name ending `:cloud` or `-cloud`, or a model Ollama reports as remote, is hidden, never chosen and never sent a letter, even when it was set before.
-- **First run on the Mac:** a welcome, choose the Dom folder, then set up reading (skippable). It shows only on a fresh install.
+- **First run on the Mac:** welcome, built on what you have, the Dom folder, Sort on this Mac (skippable), then Reminders and Calendar, and Contacts (`inbox-and-filing.md`, "First open"). It shows only on a fresh install.
 - **Starter folders:** choosing an empty Dom folder in either app makes the seven folders (Inbox, Car, Apartment, Health, Bank & Tax, Work, Other); a folder that already has folders of its own gets only Inbox (and `.dom`) when they are missing.
 - **Read again** and the Mac's "reading now" states work as below, in process; no system-wide note is needed.
 

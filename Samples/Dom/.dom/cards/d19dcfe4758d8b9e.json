@@ -1,0 +1,28 @@
+{
+  "file" : "Work/Northmere Labs.md",
+  "id" : "d19dcfe4758d8b9e",
+  "schema" : 1,
+  "slots" : {
+    "job" : {
+      "fields" : {
+        "employer" : {
+          "added" : "2026-10-31T17:02:11Z",
+          "day" : "2026-10-31",
+          "source" : "69b160de8244647adce2ffa903304acc3bdf45f89e482110a8c8ae0d4fb69827",
+          "wrote" : [
+            "Northmere Labs"
+          ]
+        },
+        "start" : {
+          "added" : "2026-10-31T17:02:11Z",
+          "day" : "2026-10-31",
+          "source" : "69b160de8244647adce2ffa903304acc3bdf45f89e482110a8c8ae0d4fb69827",
+          "wrote" : [
+            "2021-03-01"
+          ]
+        }
+      },
+      "updated" : "2026-10-31T17:04:11Z"
+    }
+  }
+}
