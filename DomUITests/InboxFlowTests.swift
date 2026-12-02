@@ -27,14 +27,15 @@ final class InboxFlowTests: XCTestCase {
 
     func testInboxShowsEachKindOfLetter() {
         XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("Needs a look, 1").exists)
-        XCTAssertTrue(element("Suggested folder: Work, Norvik GmbH, Payroll.").exists)
-        XCTAssertFalse(element("Payroll. New topic").exists, "Payroll is on the list, so it isn't new")
+        XCTAssertTrue(element("3 letters are ready to file, 1 needs a look.").exists)
         XCTAssertTrue(element("Payment: to pay.").exists)
         XCTAssertTrue(element("Suggested folder: Apartment").exists)
         XCTAssertTrue(element("Pay Lichtwerke €84.20 by 15").exists)
         XCTAssertTrue(element("Nothing to do").exists)
-        XCTAssertTrue(element("3 letters are ready to file, 1 needs a look.").exists)
+        XCTAssertTrue(element("Suggested folder: Work, Norvik GmbH, Payroll.").exists)
+        XCTAssertFalse(element("Payroll. New topic").exists, "Payroll is on the list, so it isn't new")
+        scrollTo(element("Needs a look, 1"))
+        XCTAssertTrue(element("Needs a look, 1").exists)
         app.swipeUp()
         app.swipeUp()
         XCTAssertTrue(element("Being read, 1").waitForExistence(timeout: 5))
@@ -51,6 +52,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(picture.waitForExistence(timeout: 5), "Dom Sorter wrote a thumbnail for this letter")
         let scan = app.descendants(matching: .any).matching(identifier: "letter-card-placeholder")
             .matching(NSPredicate(format: "label CONTAINS %@", "Dom couldn't read this one")).firstMatch
+        scrollTo(scan)
         XCTAssertTrue(scan.exists, "The needs-a-look scan has no thumbnail, so it shows the drawn page")
     }
 
@@ -92,15 +94,20 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["File in Apartment"].isHittable)
         screenshot("Document")
 
-        app.buttons["Edit"].tap()
+        let edit = app.buttons["Edit"]
+        scrollTo(edit, back: true)
+        edit.tap()
         let subject = app.textFields["Subject"]
         XCTAssertTrue(subject.waitForExistence(timeout: 5))
         subject.tap()
         subject.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "November")
         let renamed = "2026-10-28 · Lichtwerke · Electricity bill · November.pdf"
+        scrollTo(element(renamed))
         XCTAssertTrue(element(renamed).waitForExistence(timeout: 5))
         screenshot("Editing")
-        app.buttons["Done"].tap()
+        let done = app.buttons["Done"]
+        scrollTo(done, back: true)
+        done.tap()
 
         let fileButton = app.buttons["File in Apartment"]
         scrollTo(fileButton)
@@ -114,7 +121,9 @@ final class InboxFlowTests: XCTestCase {
 
     func testFileAllAsSuggestedThenUndo() {
         let fileAll = app.buttons["File all as suggested"]
-        XCTAssertTrue(fileAll.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        scrollTo(fileAll)
+        XCTAssertTrue(fileAll.exists)
         fileAll.tap()
         XCTAssertTrue(element("Filed 3 letters").waitForExistence(timeout: 5))
         XCTAssertTrue(exists("Apartment", Self.bill))
@@ -199,7 +208,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Payment: Paid"].waitForExistence(timeout: 5))
         screenshot("Document, paid")
 
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["BackButton"].tap()
         XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 5))
         XCTAssertTrue(card("Lichtwerke").label.contains("Payment: paid."))
     }
@@ -259,7 +268,9 @@ final class InboxFlowTests: XCTestCase {
 
     func testLetterThatNeedsALook() {
         let scan = card("Scan 2026-10-30")
-        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        scrollTo(scan)
+        XCTAssertTrue(scan.exists)
         scan.tap()
         XCTAssertTrue(element("Check the details and fix them with Edit.").waitForExistence(timeout: 5))
         XCTAssertTrue(element("Needs a look").exists)
@@ -365,10 +376,21 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
     }
 
-    private func scrollTo(_ button: XCUIElement) {
+    /// Scrolls until the element is on screen: lists only hold rows near the screen, and on a short screen
+    /// (the closed iPhone Duo) a lot sits below the fold. `back` scrolls up, where a scrolled-away nav bar shows Edit again.
+    /// With the keyboard up a swipe in the middle can land on the focused field and only move its cursor, so it drags along the left edge.
+    private func scrollTo(_ element: XCUIElement, back: Bool = false) {
         var tries = 0
-        while !button.isHittable && tries < 6 {
-            app.swipeUp()
+        while !element.isHittable && tries < 12 {
+            if app.keyboards.count > 0 {
+                let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.15))
+                let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+                if back { top.press(forDuration: 0.05, thenDragTo: bottom) } else { bottom.press(forDuration: 0.05, thenDragTo: top) }
+            } else if back {
+                app.swipeDown()
+            } else {
+                app.swipeUp()
+            }
             tries += 1
         }
     }
