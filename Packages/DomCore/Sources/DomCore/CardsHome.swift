@@ -8,9 +8,10 @@ public enum CardsWaiting {
         details.state == .filed && details.folder != DomFolder.inboxName && details.readAgain == nil
     }
 
-    /// The reader reads it for cards by itself: asked by Read folder again, or filed since `cardsSince` and not read yet.
+    /// The reader reads it for cards by itself: filed, and asked by Read folder again or filed since `cardsSince` and
+    /// not read yet. A request on a letter no longer filed waits for it to be filed again, holding nothing back.
     public static func isWaiting(_ details: DocumentDetails, cardsSince: Date) -> Bool {
-        details.readCardsAgain != nil || isFiled(details) && details.cardsRead == nil && details.addedAt >= cardsSince
+        isFiled(details) && (details.readCardsAgain != nil || details.cardsRead == nil && details.addedAt >= cardsSince)
     }
 
     /// Filed before cards and never read for them: only Read folder again fills cards from it. Before the reader set

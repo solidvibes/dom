@@ -8,14 +8,11 @@ public struct FactField: Equatable, Sendable {
     public let key: String
     public let label: String
     public let type: FactFieldType
-    /// One of the up to 3 rows a folder home tile shows.
-    public let onTile: Bool
 
-    init(_ key: String, _ label: String, _ type: FactFieldType, onTile: Bool = false) {
+    init(_ key: String, _ label: String, _ type: FactFieldType) {
         self.key = key
         self.label = label
         self.type = type
-        self.onTile = onTile
     }
 }
 

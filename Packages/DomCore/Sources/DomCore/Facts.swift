@@ -1,19 +1,8 @@
 import Foundation
 
-/// What a letter keeps track of. The order is the order of tiles on a folder home.
+/// What a letter kept track of before cards; read only, for Read folder again.
 public enum FactKind: String, Codable, CaseIterable, Sendable {
     case vehicle, lease, insurance, contract, checkDue, expires
-
-    public var label: String {
-        switch self {
-        case .vehicle: "Vehicle"
-        case .lease: "Lease"
-        case .insurance: "Insurance"
-        case .contract: "Contract"
-        case .checkDue: "Check due"
-        case .expires: "Expires"
-        }
-    }
 
     /// The kind's fields in order. Keys are stored in the details file and never renamed.
     public var fields: [FactField] {
@@ -22,67 +11,46 @@ public enum FactKind: String, Codable, CaseIterable, Sendable {
             FactField("insurer", "Insurer", .text),
             FactField("covers", "Covers", .text),
             FactField("policyNumber", "Policy number", .text),
-            FactField("costPerYear", "Per year", .amount, onTile: true),
+            FactField("costPerYear", "Per year", .amount),
             FactField("start", "Start", .day),
-            FactField("end", "Runs until", .day, onTile: true),
+            FactField("end", "Runs until", .day),
             FactField("noticePeriod", "Notice", .period),
         ]
         case .contract: [
             FactField("provider", "Provider", .text),
             FactField("what", "What", .text),
             FactField("customerNumber", "Customer number", .text),
-            FactField("costPerMonth", "Per month", .amount, onTile: true),
+            FactField("costPerMonth", "Per month", .amount),
             FactField("start", "Start", .day),
-            FactField("minimumTermUntil", "Minimum term until", .day, onTile: true),
+            FactField("minimumTermUntil", "Minimum term until", .day),
             FactField("noticePeriod", "Notice", .period),
         ]
         case .lease: [
             FactField("landlord", "Landlord", .text),
             FactField("address", "Address", .text),
-            FactField("sizeSquareMetres", "Size (m²)", .number, onTile: true),
-            FactField("rooms", "Rooms", .number, onTile: true),
-            FactField("rent", "Rent", .amount, onTile: true),
+            FactField("sizeSquareMetres", "Size (m²)", .number),
+            FactField("rooms", "Rooms", .number),
+            FactField("rent", "Rent", .amount),
             FactField("extraCosts", "Extra costs", .amount),
             FactField("deposit", "Deposit", .amount),
             FactField("start", "Start", .day),
             FactField("noticePeriod", "Notice", .period),
         ]
         case .vehicle: [
-            FactField("makeAndModel", "Make and model", .text, onTile: true),
+            FactField("makeAndModel", "Make and model", .text),
             FactField("plate", "Plate", .text),
             FactField("vin", "VIN", .text),
-            FactField("firstRegistration", "First registration", .day, onTile: true),
+            FactField("firstRegistration", "First registration", .day),
         ]
         case .checkDue: [
             FactField("what", "What", .text),
-            FactField("lastDone", "Last done", .day, onTile: true),
+            FactField("lastDone", "Last done", .day),
             FactField("nextDue", "Next due", .day),
         ]
         case .expires: [
             FactField("what", "What", .text),
             FactField("expiresOn", "Expires on", .day),
         ]
-        }
-    }
-
-    /// The fields that name who or what the facts come from, first set one wins (a vehicle by plate, else VIN).
-    public var providerKeys: [String] {
-        switch self {
-        case .insurance: ["insurer"]
-        case .contract: ["provider"]
-        case .lease: ["landlord"]
-        case .vehicle: ["plate", "vin"]
-        case .checkDue, .expires: ["what"]
-        }
-    }
-
-    /// Fields that only break a tie between several letters that could be replaced.
-    public var tieBreakKeys: [String] {
-        switch self {
-        case .insurance: ["covers", "policyNumber"]
-        case .contract: ["what", "customerNumber"]
-        case .lease: ["address"]
-        case .vehicle, .checkDue, .expires: []
         }
     }
 
@@ -126,43 +94,6 @@ public struct Facts: Codable, Equatable, Sendable {
         set {
             fields[key] = newValue?.json
         }
-    }
-
-    public func text(_ key: String) -> String? {
-        if case .text(let text)? = self[key] { text } else { nil }
-    }
-
-    public func day(_ key: String) -> Day? {
-        if case .day(let day)? = self[key] { day } else { nil }
-    }
-
-    public func amount(_ key: String) -> Amount? {
-        if case .amount(let amount)? = self[key] { amount } else { nil }
-    }
-
-    public func number(_ key: String) -> Double? {
-        if case .number(let number)? = self[key] { number } else { nil }
-    }
-
-    public func period(_ key: String) -> FactPeriod? {
-        if case .period(let period)? = self[key] { period } else { nil }
-    }
-
-    /// Who or what the facts come from: the insurer, the landlord, a vehicle's plate (else VIN).
-    public var provider: String? {
-        kind.providerKeys.lazy.compactMap { text($0) }.first
-    }
-
-    /// Every field of the kind that is set, in the table's order.
-    public var setFields: [(field: FactField, value: FactValue)] {
-        kind.fields.compactMap { field in self[field.key].map { (field, $0) } }
-    }
-
-    /// "Car insurance" from what it covers, else the kind's label.
-    public var heading: String {
-        guard kind == .insurance, let covers = text("covers") else { return kind.label }
-        let capitalised = covers.prefix(1).uppercased() + covers.dropFirst()
-        return covers.localizedCaseInsensitiveContains("insurance") ? capitalised : capitalised + " insurance"
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable {

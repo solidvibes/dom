@@ -25,6 +25,8 @@ struct CardEditorTests {
         #expect(CardEditor.check("1900-01-01", type: .day, today: today) == .notValid)
         #expect(CardEditor.check("  ", type: .amount, today: today) == .empty)
         #expect(CardEditor.check(" Space\n14 ", type: nil, today: today) == .value("Space 14"))
+        #expect(CardEditor.check(String(repeating: "a", count: 60), type: .text, today: today) == .value(String(repeating: "a", count: 60)))
+        #expect(CardEditor.check(String(repeating: "a", count: 61), type: nil, today: today) == .notValid, "Refused, never cut")
     }
 
     @Test func aTypedValueIsTheOwnersAndDomsGoesToHistory() throws {
@@ -94,6 +96,18 @@ struct CardEditorTests {
         #expect(back.slot("insurance")?.field("costPerYear")?.text == "1300.00 EUR")
         #expect(back.slot("insurance")?.field("costPerYear")?.origin == .letter(newer))
         #expect(back.sources.slots["insurance"]?.history == [.init(letter: renewal, fields: ["costPerYear": "1212.00 EUR"])])
+    }
+
+    @Test func aRemovedRepeatableSectionIsOfferedOnlyAsRemoved() throws {
+        var card = CardSample.card()
+        card.file.addSection("Bank account", labels: ["Bank", "IBAN"])
+        card.file.setValue("Kestrel Bank", atLine: try #require(card.slot("bank")?.field("bank")?.line))
+        let removed = CardEditor.removing(slot: "bank", from: card, now: now)
+        let choices = CardEditor.sectionsToAdd(for: removed)
+        #expect(choices.filter { $0.id == "bank" } == [.init(id: "bank", name: "Bank account", isRemoved: true, isStarter: false)])
+        let back = CardEditor.adding(try #require(choices.first { $0.id == "bank" }), to: removed, now: now)
+        #expect(back.slot("bank")?.field("bank")?.text == "Kestrel Bank")
+        #expect(CardEditor.sectionsToAdd(for: back).contains { $0.id == "bank" && !$0.isRemoved }, "Once back, another one can be added")
     }
 
     @Test func aCatalogueSectionIsAddedWithEmptyLines() throws {

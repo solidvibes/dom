@@ -186,7 +186,8 @@ private struct CardSummaryRow: View {
     /// "Insurance, Kestrel · €624.00. Cancel by 30 Nov 2036."
     private var spoken: String {
         let values = CardWords.values(row.values)
-        var sentences = [values.isEmpty ? "\(row.heading), \(CardWords.source(.notKnown, model: model))" : "\(row.heading), \(values)"]
+        // An empty row's "not known yet" is read out by the source line under it.
+        var sentences = [values.isEmpty ? row.heading : "\(row.heading), \(values)"]
         if let deadline = row.deadline { sentences.append(CardWords.deadline(deadline)) }
         return sentences.map { $0 + "." }.joined(separator: " ")
     }

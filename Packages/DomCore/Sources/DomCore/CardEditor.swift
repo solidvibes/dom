@@ -43,10 +43,14 @@ public struct CardEditor: Sendable {
 
     // MARK: Checks
 
-    /// The owner's text for a field, checked by `FactRules`: a typed field must read for its type, a line he added is text.
+    /// The owner's text for a field, checked by `FactRules`: a typed field must read for its type, a line he added is
+    /// text. Text longer than `FactRules.maxText` is refused, never cut.
     public static func check(_ text: String, type: FactFieldType?, today: Day) -> Checked {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .empty }
-        guard let type, type != .text else { return FactRules.text(text).map(Checked.value) ?? .empty }
+        guard let type, type != .text else {
+            guard let cleaned = FactRules.text(text, cap: .max) else { return .empty }
+            return cleaned.count <= FactRules.maxText ? .value(cleaned) : .notValid
+        }
         guard let value = FactValue(cardText: text.trimmingCharacters(in: .whitespaces), as: type),
               let checked = FactRules.value(value, today: today)
         else { return .notValid }
@@ -54,7 +58,8 @@ public struct CardEditor: Sendable {
     }
 
     /// Sections taken off this card first, then the kind's starter sections, then the rest of the catalogue. A
-    /// section already on the card is left out, except one that repeats (Bank account, Vaccination).
+    /// section already on the card is left out, except one that repeats (Bank account, Vaccination); one taken off
+    /// shows only as removed, so a new one never takes over its saved lines.
     public static func sectionsToAdd(for card: Card) -> [SectionChoice] {
         let onCard = Set(card.slots.map(\.id))
         let removed = card.sources.slots
@@ -67,7 +72,7 @@ public struct CardEditor: Sendable {
         let starters = Set(card.kind?.starterSections(topFolder: card.topFolder) ?? [])
         let removedIDs = Set(removed.map(\.id))
         let catalogue = CardSections.all
-            .filter { $0.isRepeatable || (!onCard.contains($0.key) && !removedIDs.contains($0.key)) }
+            .filter { !removedIDs.contains($0.key) && ($0.isRepeatable || !onCard.contains($0.key)) }
             .map { SectionChoice(id: $0.key, name: $0.name, isRemoved: false, isStarter: starters.contains($0.key)) }
         return removed + catalogue.filter(\.isStarter) + catalogue.filter { !$0.isStarter }
     }

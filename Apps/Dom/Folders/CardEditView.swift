@@ -90,7 +90,7 @@ struct CardEditView: View {
         }
     }
 
-    /// "Write a date like 2027-12-31": only for a changed value that doesn't read.
+    /// "Write a date like 2027-12-31", "Keep it to 60 characters.": only for a changed value that doesn't read.
     private func problem(_ field: CardField) -> String? {
         guard let text = texts[field.id], text != (field.text ?? ""),
               CardEditor.check(text, type: field.type, today: today) == .notValid
@@ -100,7 +100,7 @@ struct CardEditView: View {
         case .amount: "Write an amount like 1212.00 EUR."
         case .period: "Write a period like 1 month or 3 months."
         case .number: "Write a number like 68."
-        case .text, nil: nil
+        case .text, nil: "Keep it to \(FactRules.maxText) characters."
         }
     }
 

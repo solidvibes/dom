@@ -31,7 +31,7 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(row("Car details, VW Golf · K-AB 1234.").exists)
         XCTAssertTrue(row("TÜV, 1 Mar 2036.").exists)
         XCTAssertTrue(row("Car tax, €148.00.").exists)
-        XCTAssertTrue(row("Service, not known yet.").exists)
+        XCTAssertTrue(row("Service.").exists)
         XCTAssertTrue(reveal(element("you typed this")).exists)
         XCTAssertTrue(reveal(link("from Kestrel insurance policy, Nov 2026")).exists)
         screenshot("Car home")

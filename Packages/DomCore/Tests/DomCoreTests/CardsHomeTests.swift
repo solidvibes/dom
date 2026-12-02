@@ -113,6 +113,14 @@ struct CardsHomeTests {
         #expect(try f.store.read(old.id)?.readCardsAgain != nil)
     }
 
+    @Test func aRequestOnALetterNoLongerFiledHoldsNothingBack() throws {
+        var details = try letter("Car/Insurance", "Moved.pdf", day: 12)
+        details.readCardsAgain = now
+        #expect(CardsWaiting.isWaiting(details, cardsSince: now))
+        details.folder = DomFolder.inboxName
+        #expect(!CardsWaiting.isWaiting(details, cardsSince: now), "Back in Inbox: read once it is filed again")
+    }
+
     @Test func aFolderWithoutAKindFillsNoCards() throws {
         try f.makeFolder("Hobbies")
         try letter("Hobbies", "Club.pdf", day: 1, read: false)
