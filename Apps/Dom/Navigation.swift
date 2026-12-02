@@ -67,6 +67,8 @@ final class Navigation {
     var upcomingSheetPath: [Route] = []
     #endif
     var searchQuery = ""
+    /// Settings as a sheet over the iPhone's Inbox (the Mac has its own Settings window).
+    var isShowingSettings = false
     var isSearchPresented = false
 
     /// A `dom://document/<id>` link from a reminder or event.

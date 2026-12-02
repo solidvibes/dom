@@ -44,6 +44,7 @@ struct SettingsView: View {
                 tabs
                 #else
                 List {
+                    suggested
                     rules
                     topics
                     reading
@@ -77,6 +78,7 @@ struct SettingsView: View {
             Tab("Sorting", systemImage: "line.3.horizontal.decrease") {
                 NavigationStack {
                     page {
+                        suggested
                         rules
                         topics
                     }
@@ -105,6 +107,46 @@ struct SettingsView: View {
             .frame(minHeight: 420)
     }
     #endif
+
+    // MARK: Suggested rules
+
+    /// Rules Dom spotted in the folders: Add puts one at the bottom of the rules, No thanks never shows it again.
+    @ViewBuilder
+    private var suggested: some View {
+        let ideas = model.ruleIdeas
+        if !ideas.isEmpty {
+            Section {
+                ForEach(ideas) { idea in
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(idea.rule.title)
+                                .foregroundStyle(DomTheme.ink)
+                            Text("\(idea.folder.display) · \(idea.count) letters")
+                                .font(.subheadline)
+                                .foregroundStyle(DomTheme.muted)
+                        }
+                        .accessibilityElement(children: .combine)
+                        HStack(spacing: 8) {
+                            Button("Add") { change { await model.filing.addIdea(idea, fromCard: false) } }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .accessibilityLabel("Add \(idea.rule.title)")
+                            Button("No thanks") { Task { await model.filing.declineIdea(idea) } }
+                                .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
+                                .accessibilityLabel("No thanks to \(idea.rule.title)")
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } header: {
+                SectionHeader(title: "Suggested")
+            } footer: {
+                Text("Dom spotted these in your folders. Add puts one at the bottom of your rules.")
+                    .foregroundStyle(DomTheme.muted)
+            }
+            .domRows()
+        }
+    }
 
     // MARK: Sorting rules
 

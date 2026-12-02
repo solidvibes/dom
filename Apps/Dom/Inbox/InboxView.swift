@@ -5,7 +5,6 @@ import SwiftUI
 /// The gear opens Settings.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
-    @State private var isShowingSettings = false
 
     var body: some View {
         @Bindable var navigation = model.navigation
@@ -23,12 +22,12 @@ struct InboxView: View {
                     }
                     #endif
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+                        Button("Settings", systemImage: "gearshape") { navigation.isShowingSettings = true }
                     }
                 }
                 .routeDestinations()
         }
-        .sheet(isPresented: $isShowingSettings) { SettingsView() }
+        .sheet(isPresented: $navigation.isShowingSettings) { SettingsView() }
     }
 }
 
@@ -72,6 +71,10 @@ struct InboxContent: View {
             hour: Calendar.current.component(.hour, from: .now)
         )
         return RouteList {
+            if RuleIdeaCard.isShown(model.filing) {
+                RuleIdeaCard()
+                    .cardRow()
+            }
             if let sentence {
                 Text(sentence)
                     .font(.title3)
@@ -122,6 +125,7 @@ struct InboxContent: View {
         }
         // Under Reduce Motion rows change in place: a List can't fade a row out without the rows below sliding up.
         .animation(reduceMotion ? nil : .snappy, value: inbox.map(\.id))
+        .animation(reduceMotion ? nil : .snappy, value: RuleIdeaCard.isShown(model.filing))
         .refreshable { await model.refresh() }
     }
 }

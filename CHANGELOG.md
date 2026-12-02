@@ -6,6 +6,7 @@ One plain sentence per entry.
 ## Unreleased
 
 - On the Mac, Dom is in the Share menu of Mail, Preview, Finder, Safari and other apps: a shared PDF or photo lands in Inbox, the original stays where it was.
+- Dom spots senders whose letters always land in the same folder and offers to make them a rule, on a card in Inbox and under Suggested in Settings; No thanks means it never asks again.
 - A first open now says what Dom is and what it is built on, makes its folder for you in any folder you choose, and asks for Reminders, Calendar and Contacts with the reason first.
 - The Scan button is now +, which offers Scan or Browse, and an empty Inbox before the first letter says how to add one.
 - Try with sample letters now shows filled cards for the made-up car, home, people and employer, and the store screenshots show them too, with the Mac's sidebar and letter page in view.
