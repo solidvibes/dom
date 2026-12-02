@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.
 - Settings on the Mac has three tabs, Sorting, Reading and General, with one Model menu and one status line instead of repeats.
