@@ -46,17 +46,12 @@ record_ios() {
 }
 
 record_mac() {
-  # Reads for real with Ollama on this Mac (mistral unless DOM_PREVIEW_MODEL says otherwise). Recording the screen needs
-  # Screen Recording allowed for the app that runs this script (System Settings › Privacy & Security).
+  # Recording the window needs Screen Recording allowed for the app that runs this script (System Settings › Privacy &
+  # Security).
   local app="$DERIVED/Build/Products/Debug/Dom Test.app"
-  local scan="Scan 2026-12-02 at 09.41.00.pdf"
-  local letter="2026-11-26 · Juniper Lane Dental · Bill · Cleaning.pdf"
-  curl -sf http://127.0.0.1:11434/api/tags >/dev/null || { echo "❌ Start Ollama first."; exit 1; }
-  screencapture -x -R0,0,10,10 "$WORK/check.png" 2>/dev/null ||
-    { echo "❌ Allow Screen Recording for this app in System Settings › Privacy & Security, then run again."; exit 1; }
-
   xcodebuild build -project Dom.xcodeproj -scheme DomTest -destination 'platform=macOS' -configuration Debug \
     -derivedDataPath "$DERIVED" -quiet
+  swiftc -O scripts/record-window.swift -o "$WORK/record-window"
 
   # The sandboxed app reaches only its own container: the letters and the marks live in its temporary folder.
   local bundle sandbox folder
@@ -66,21 +61,19 @@ record_mac() {
   rm -rf "${sandbox:?}"
   mkdir -p "$sandbox"
   cp -R Samples/Dom "$folder"
-  # One sample letter comes back as a fresh scan for this Mac to read; the unreadable sample scan stays out of shot.
-  for name in "$letter" "Scan 2026-11-30 at 09.12.44.pdf"; do
-    grep -l "\"fileName\" : \"$name\"" "$folder"/.dom/*.json | xargs rm -f
-  done
-  mv "$folder/Inbox/$letter" "$folder/Inbox/$scan"
-  rm -f "$folder/Inbox/Scan 2026-11-30 at 09.12.44.pdf"
 
   "$app/Contents/MacOS/Dom Test" -DomFolderPath "$folder" -DomCalendarFixture YES -DomStoreLook YES \
-    -DomPreviewTour "$sandbox/marks.txt" -DomPreviewScan "$scan" -firstRunDone YES -readingOn YES -readerSource ollama \
-    -readerModel "${DOM_PREVIEW_MODEL:-mistral:latest}" -AppleLanguages "(en-US)" -AppleLocale en_US &
+    -DomPreviewTour "$sandbox/marks.txt" -firstRunDone YES -AppleLanguages "(en-US)" -AppleLocale en_US &
   local dom=$!
+  # Only Dom Test's window is recorded, without the pointer: nothing else on screen can get in. It starts once the tour
+  # has sized the window.
   until grep -q "^ready " "$sandbox/marks.txt" 2>/dev/null; do sleep 0.2; done
-  read -r _ x y w h < <(grep "^window " "$sandbox/marks.txt")
-  screencapture -v -x -R"$x,$y,$w,$h" "$WORK/raw.mov" &
+  "$WORK/record-window" "Dom Test" "$WORK/raw.mov" 2>"$WORK/record.log" &
   local recorder=$!
+  until grep -q "Recording started" "$WORK/record.log" 2>/dev/null; do
+    kill -0 $recorder 2>/dev/null || { cat "$WORK/record.log"; kill $dom; exit 1; }
+    sleep 0.1
+  done
   python3 -I -c 'import time; print(time.time())' >"$WORK/started"
   wait $dom
   kill -INT $recorder
