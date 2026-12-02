@@ -77,7 +77,7 @@ final class UpcomingCalendarTests: XCTestCase {
         XCTAssertTrue(element("Dentist").waitForExistence(timeout: 5))
         app.buttons["Next day"].tap()
         XCTAssertTrue(element("Team lunch").waitForExistence(timeout: 5))
-        app.navigationBars["Day"].buttons.element(boundBy: 0).tap()
+        app.buttons["BackButton"].tap()
         XCTAssertTrue(segment("Week").waitForExistence(timeout: 5))
         XCTAssertTrue(segment("Week").isSelected)
         segment("List").tap()
