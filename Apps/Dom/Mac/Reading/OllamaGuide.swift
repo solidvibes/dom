@@ -3,8 +3,8 @@ import AppKit
 import DomSorting
 import SwiftUI
 
-/// Reading with Ollama instead of the built-in model, in first run and Settings › Reading: one line for the state and
-/// the one button that moves it on.
+/// What reading with Ollama needs while nothing on this Mac can read, in first run and Settings › Reading: one line
+/// for the state and the one button that moves it on. Once a model can read, the Model menu takes over.
 struct OllamaGuide: View {
     @Bindable var reader: ReaderModel
     @State private var confirmingDownload = false
@@ -39,9 +39,8 @@ struct OllamaGuide: View {
             case .getModel:
                 line("Get \(recommended) (\(size)). Ollama downloads it and keeps it on this Mac.")
                 download
-            case .ready(let model):
-                line(reader.isReadingOn ? "Reading new letters on this Mac." : "Ready to read with \(model).")
-                modelPicker
+            case .ready:
+                EmptyView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

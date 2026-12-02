@@ -12,7 +12,7 @@ Mail gets scanned in seconds and sorted without you. Nothing leaves your devices
 - **Off until you turn it on.** Settings › Reading (or "Read New Letters on This Mac" in the menu bar menu) names this Mac as the reader. Then Dom reads new letters while it runs, also with the window closed. The menu bar icon shows whenever Dom runs (state, Needs a look, model, Pause Reading, Stop Reading on This Mac, Open Dom, Settings…, Quit Dom). Closing the window keeps Dom running; opening Dom again shows it.
 - **One named reader.** Each Dom install on a Mac has a random ID. `sorter.json` holds the ID and name of the reader (`readerID`, `readerName`). Another Mac, or a second copy, reads nothing and says "Your <Mac name> reads your letters. Only one Mac reads at a time." with **Read here instead**. Only that tap moves the role; the Mac that lost it stops at its next pass and says "<Mac name> reads your letters now." Nothing takes over by time. Stop Reading keeps the Mac named.
 - **Dom Sorter in the way.** While Dom Sorter runs on this Mac, or its sign of life (with no reader named) is under 30 minutes old, Dom reads nothing and says "Dom Sorter is still reading. Quit it and remove it; Dom reads now."
-- **Settings › Reading** (Mac): the switch, the state in words, "Read with" (what reads, and a choice of what else can), the Ollama model (only models that run on this Mac), Get model, how long to wait for an answer (1, 2, 5, 10, 30 minutes or 1 hour), Open at login, and a row each for Reminders and Calendar, each with its own Allow (`settings.md`). On the iPhone the section reads "Reading on your Mac" and says where to change it.
+- **Settings › Reading** (Mac): the switch with the state in words under it, one Model menu (each Ollama model that runs on this Mac and the built-in one, once downloaded), Get model, how long to wait for an answer (1, 2, 5, 10, 30 minutes or 1 hour), and a row each for Reminders and Calendar, each with its own Allow; Open at login is under Settings › General (`settings.md`). On the iPhone the section reads "Reading on your Mac" and says where to change it.
 - **Open at login** is off until you turn it on; macOS may ask you to approve it in System Settings › General › Login Items. A login launch opens no window and only the menu bar icon.
 - **No model, no crash.** Everything else in Dom works. With nothing to read with, Settings › Reading and the Mac's first-run setup offer Get Qwen3 4B (`mac-app.md`) and this guide to Ollama, which also shows while Ollama reads:
   | State | Dom says | Button |
@@ -97,7 +97,7 @@ Then: "Needs a look (n)" (each file with its reason; choosing it shows the file 
 | Setting | Default |
 |---|---|
 | Model | None: pick one of the models installed in Ollama (Refresh updates the list). Only models that run on this Mac are listed: a name ending `:cloud` or `-cloud`, or one Ollama reports as remote (`remote_host` / `remote_model` in `/api/tags`), is left out and never used, even when set before |
-| Wait for an answer up to | 300 seconds (30 to 3600) |
+| Wait for an answer | 300 seconds (30 to 3600) |
 | Dom folder | `~/Documents/Dom` (test app: `~/Documents/Dom Test`); Choose… to change |
 | Open at login | Off |
 | Access | Reminders and Calendar, on or off, each with "Open Privacy Settings…" |
