@@ -191,6 +191,32 @@ struct CardStoreTests {
         #expect(merged.slots["tuv"] != nil)
     }
 
+    @Test func companionVersionsKeepEveryReminder() {
+        var mine = CardSources(id: CardSample.id)
+        mine.slots["insurance"] = CardSources.Slot(updated: now)
+        mine.slots["insurance"]?.reminders["end"] = .init(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "a")
+        var theirs = CardSources(id: CardSample.id)
+        theirs.slots["insurance"] = CardSources.Slot(updated: now + 60)
+
+        let merged = CardSources.merge([(mine, now), (theirs, now + 60)])
+
+        #expect(merged.slots["insurance"]?.reminders["end"]?.externalID == "a")
+    }
+
+    @Test func aCardThatIsntUTF8IsNeverWritten() throws {
+        let f = try DomFixture()
+        let store = CardStore(folder: f.folder)
+        let made = try store.create(kind: .car, title: "VW Golf", inTopFolder: "Car")
+        let card = try #require(try store.read(made.path))
+        var bytes = Data(card.file.text.utf8)
+        bytes.append(contentsOf: [0x54, 0xDC, 0x56, 0x0A])
+        try bytes.write(to: f.folder.url(of: made.path))
+
+        #expect(throws: (any Error).self) { try store.read(made.path) }
+        #expect(throws: (any Error).self) { try store.write(fill(card, perYear: "1164.00 EUR")) }
+        #expect(try Data(contentsOf: f.folder.url(of: made.path)) == bytes)
+    }
+
     @Test func theCompanionKeepsKeysDomDoesntKnow() throws {
         let json = #"{"schema":1,"id":"5f2c9e1a7b3d4e60","file":"Car/Golf.md","future":true,"slots":{"tuv":{"updated":"2026-12-01T10:00:00Z","colour":"red"}}}"#
         let sources = try CardSources.decode(Data(json.utf8))

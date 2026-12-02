@@ -163,6 +163,46 @@ struct CardFillerTests {
         #expect(text(card, "bank·de02120300000000202051", "bank") == "Other Bank")
     }
 
+    @Test func anInstanceNamedForAnotherBankIsNeverFilled() {
+        let me = CardSample.card("---\ndom-card: 5f2c9e1a7b3d4e60\ndom-kind: person\n---\n# Me\n\n## Bank account · Example Bank\nBank: Example Bank\nIBAN:\n")
+        let letter = CardSample.letter(1, 2025)
+        var card = CardFiller.fill(me, with: CardReading(letter: letter, slot: "bank", values: ["bank": "Other Bank", "iban": "DE02 1203 0000 0000 2020 51"]), now: now)
+        #expect(text(card, "bank·examplebank", "iban") == nil)
+        #expect(card.file.sections.last?.heading == "Bank account · Other Bank")
+
+        card = CardFiller.fill(card, with: CardReading(letter: CardSample.letter(2, 2025), slot: "bank", values: ["bank": "Third Bank"]), now: now)
+        #expect(text(card, "bank·examplebank", "bank") == "Example Bank")
+        #expect(text(card, "bank·de02120300000000202051", "bank") == "Other Bank")
+    }
+
+    @Test func aValueTheOwnerTypedComesBackAsHis() {
+        let old = CardSample.letter(1, 2025)
+        let new = CardSample.letter(2, 2026)
+        let typed = CardSample.golf.replacingOccurrences(of: "Per year:\n", with: "Per year: 1000.00 EUR\n")
+        var card = CardFiller.fill(CardSample.card(typed), with: insurance(old), now: now)
+        card = CardFiller.useLetterValue(card, slot: "insurance", field: "costPerYear", now: now)
+        #expect(text(card, "insurance", "costPerYear") == "1164.00 EUR")
+
+        card = CardFiller.useHistory(card, slot: "insurance", entry: 0, now: now)
+        #expect(text(card, "insurance", "costPerYear") == "1000.00 EUR")
+        #expect(card.slot("insurance")?.field("costPerYear")?.origin == .owner)
+
+        card = CardFiller.fill(card, with: insurance(new, perYear: "1212.00 EUR"), now: now)
+        #expect(text(card, "insurance", "costPerYear") == "1000.00 EUR")
+    }
+
+    @Test func anEarlierValueForALabelNoLongerOnTheCardStaysInHistory() {
+        let old = CardSample.letter(1, 2025)
+        let new = CardSample.letter(2, 2026)
+        var card = CardFiller.fill(CardSample.card(), with: insurance(old), now: now)
+        card = CardFiller.fill(card, with: insurance(new, perYear: "1212.00 EUR"), now: now)
+        card.sources.slots["insurance"]?.history[0].fields["own·colour"] = "red"
+        card = CardFiller.useHistory(card, slot: "insurance", entry: 0, now: now)
+
+        #expect(text(card, "insurance", "costPerYear") == "1164.00 EUR")
+        #expect(card.sources.slots["insurance"]?.history.contains { $0.letter == old && $0.fields == ["own·colour": "red"] } == true)
+    }
+
     // MARK: Which card
 
     @Test func anIdentityMatchNeverAsks() {

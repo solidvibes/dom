@@ -142,14 +142,24 @@ public enum CardFiller {
         guard let slot = card.slot(id), var sources = card.sources.slots[id], sources.history.indices.contains(index) else { return card }
         let entry = sources.history.remove(at: index)
         var displaced: [CardLetter?: [String: String]] = [:]
+        var notOnCard: [String: String] = [:]
         for (fieldID, text) in entry.fields {
-            guard let field = slot.field(fieldID) else { continue }
+            guard let field = slot.field(fieldID) else {
+                notOnCard[fieldID] = text
+                continue
+            }
             if let current = field.text {
                 guard !CardField.same(current, text, type: field.type) else { continue }
                 displaced[field.origin == .owner ? nil : sources.fields[fieldID]?.letter, default: [:]][fieldID] = current
             }
-            write(text, to: field, letter: entry.letter, in: &card, sources: &sources)
+            if entry.letter == nil {
+                // A value the owner typed comes back as his, so no letter writes over it.
+                card.file.setValue(text, atLine: field.line)
+            } else {
+                write(text, to: field, letter: entry.letter, in: &card, sources: &sources)
+            }
         }
+        addHistory(&sources, entry.letter, notOnCard)
         for (letter, fields) in displaced { addHistory(&sources, letter, fields) }
         sources.updated = now
         card.sources.slots[id] = sources
@@ -176,11 +186,18 @@ public enum CardFiller {
         guard !reading.slot.hasPrefix("own·"), let section = CardSections.section(key), let instanceField = section.instanceField else {
             return card.slot(reading.slot)?.file.line
         }
+        // An instance named for another bank is never filled with this one's values.
+        let keyValue = section.keyField.flatMap { reading.values[$0] }
+        let fits = { (slot: CardSlot) -> Bool in
+            guard let keyField = section.keyField, let keyValue, let current = slot.field(keyField)?.text else { return true }
+            return sameProvider(keyValue, current)
+        }
         let instances = card.slots.filter { $0.section?.key == key }
         let identity = reading.values[instanceField].map(Card.normalised) ?? ""
-        let unnamed = instances.first { $0.field(instanceField)?.text == nil }
+        let unnamed = instances.first { $0.field(instanceField)?.text == nil && fits($0) }
         if identity.isEmpty {
-            return (instances.first { $0.id == reading.slot } ?? unnamed ?? instances.first)?.file.line
+            let fitting = instances.filter(fits)
+            return (instances.first { $0.id == reading.slot } ?? unnamed ?? (fitting.count == 1 ? fitting[0] : nil))?.file.line
         }
         if let match = instances.first(where: { $0.field(instanceField)?.text.map(Card.normalised) == identity }) ?? unnamed {
             return match.file.line

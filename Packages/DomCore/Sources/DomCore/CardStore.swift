@@ -73,7 +73,7 @@ public struct CardStore: Sendable {
         else { return nil }
         let sources = try readSources(id)
         _ = try conflicts.mergeAndResolve(
-            url, decode: { CardFile(text: String(decoding: $0, as: UTF8.self)) }, encode: { Data($0.text.utf8) },
+            url, decode: Self.cardFile, encode: { Data($0.text.utf8) },
             merge: { Self.merge($0, id: id, path: path, sources: sources) }
         )
         let file = CardFile(text: try Self.text(at: url))
@@ -108,7 +108,7 @@ public struct CardStore: Sendable {
             else { throw WaitingForICloud(id: card.id) }
         }
         guard try conflicts.mergeAndResolve(
-            url, decode: { CardFile(text: String(decoding: $0, as: UTF8.self)) }, encode: { Data($0.text.utf8) },
+            url, decode: Self.cardFile, encode: { Data($0.text.utf8) },
             merge: { Self.merge($0, id: card.id, path: card.path, sources: card.readSources) }
         ) else { throw WaitingForICloud(id: card.id) }
 
@@ -119,8 +119,10 @@ public struct CardStore: Sendable {
 
         var sources = card.sources
         sources.file = card.path
-        try FileManager.default.createDirectory(at: folder.cardsFolder, withIntermediateDirectories: true)
-        try Coordinated.replace(sourcesURL, with: try CardSources.encode(sources))
+        if sources != card.readSources {
+            try FileManager.default.createDirectory(at: folder.cardsFolder, withIntermediateDirectories: true)
+            try Coordinated.replace(sourcesURL, with: try CardSources.encode(sources))
+        }
         if stopAfterCompanion { return card }
         if card.file.text != card.readText {
             try Coordinated.replace(url, with: Data(card.file.text.utf8))
@@ -248,8 +250,14 @@ public struct CardStore: Sendable {
         return String(decoding: try handle.read(upToCount: 4096) ?? Data(), as: UTF8.self)
     }
 
+    /// A card that isn't UTF-8 is never read or written, so none of its bytes are lost.
     private static func text(at url: URL) throws -> String {
-        String(decoding: try Coordinated.read(url), as: UTF8.self)
+        try cardFile(try Coordinated.read(url)).text
+    }
+
+    private static func cardFile(_ data: Data) throws -> CardFile {
+        guard let text = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+        return CardFile(text: text)
     }
 
     private static func isTaken(_ url: URL) -> Bool {

@@ -75,7 +75,6 @@ public struct Deadline: Equatable, Sendable {
     }
 }
 
-
 extension Deadline {
     /// A current card's deadlines in one section, by the field each is recorded under: "Last day to cancel Allianz
     /// insurance (VW Golf)", "Book TÜV (VW Golf)", "Passport expires" (a "Me" card adds no name). Only catalogue

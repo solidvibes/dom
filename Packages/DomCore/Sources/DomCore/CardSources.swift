@@ -122,7 +122,7 @@ public struct CardSources: Equatable, Sendable {
 // MARK: Merging iCloud versions
 
 extension CardSources {
-    /// Per slot the newest `updated` wins; `wrote` and history are unions. The newest version names the file.
+    /// Per slot the newest `updated` wins; `wrote`, history and reminders are unions. The newest version names the file.
     public static func merge(_ versions: [(value: CardSources, modified: Date)]) -> CardSources {
         let sorted = versions.sorted { $0.modified < $1.modified }
         var merged = sorted.last!.value
@@ -148,7 +148,7 @@ extension CardSources {
 }
 
 extension CardSources.Slot {
-    /// Adds the other version's written texts and history entries to this one.
+    /// Adds the other version's written texts, history entries and reminders to this one.
     mutating func absorb(_ other: Self) {
         for (id, source) in other.fields {
             var field = fields[id] ?? CardSources.FieldSource()
@@ -157,6 +157,7 @@ extension CardSources.Slot {
             for text in source.wrote + mine { field.record(text) }
             fields[id] = field
         }
+        reminders.merge(other.reminders) { mine, _ in mine }
         for entry in other.history where !history.contains(entry) {
             history.append(entry)
         }
