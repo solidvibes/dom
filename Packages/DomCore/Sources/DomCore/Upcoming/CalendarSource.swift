@@ -118,7 +118,8 @@ public final class CalendarSource: CalendarReading, Sendable {
     }
 
     private func shown(_ entity: EKEntityType) -> [EKCalendar] {
-        store.calendars(for: entity).filter {
+        let choices = choices
+        return store.calendars(for: entity).filter {
             choices.shows(Self.calendar($0), domName: domListName, otherName: hiddenName)
         }
     }
