@@ -1,0 +1,33 @@
+{
+  "file" : "Bank & Tax/Me.md",
+  "id" : "eaa5aa4d0e38ef46",
+  "schema" : 1,
+  "slots" : {
+    "person" : {
+      "fields" : {
+        "name" : {
+          "added" : "2026-04-10T17:02:11Z",
+          "day" : "2026-04-10",
+          "source" : "c1dca63a42f0f7d40cb99c372f9f34317fa2426e1d16da8f98f9a286392b33cd",
+          "wrote" : [
+            "Jordan Ellis"
+          ]
+        }
+      },
+      "updated" : "2026-04-10T17:04:11Z"
+    },
+    "tax" : {
+      "fields" : {
+        "taxOffice" : {
+          "added" : "2026-04-10T17:02:11Z",
+          "day" : "2026-04-10",
+          "source" : "c1dca63a42f0f7d40cb99c372f9f34317fa2426e1d16da8f98f9a286392b33cd",
+          "wrote" : [
+            "Linden County Tax Office"
+          ]
+        }
+      },
+      "updated" : "2026-04-10T17:04:11Z"
+    }
+  }
+}

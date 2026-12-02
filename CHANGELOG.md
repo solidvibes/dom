@@ -7,6 +7,7 @@ One plain sentence per entry.
 
 - A first open now says what Dom is and what it is built on, makes its folder for you in any folder you choose, and asks for Reminders, Calendar and Contacts with the reason first.
 - The Scan button is now +, which offers Scan or Browse, and an empty Inbox before the first letter says how to add one.
+- Try with sample letters now shows filled cards for the made-up car, home, people and employer, and the store screenshots show them too, with the Mac's sidebar and letter page in view.
 - Each car, home, person and employer now has one card you can read and edit, filled from your letters, replacing Replace and Keep both.
 - The website shows an iPhone Duo that unfolds as you scroll and plays through the steps, the Mac window with its own playing steps (one shows how you pick the model that reads), small pictures on the feature cards, a GitHub icon, and says the Mac needs macOS 26.
 - A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.

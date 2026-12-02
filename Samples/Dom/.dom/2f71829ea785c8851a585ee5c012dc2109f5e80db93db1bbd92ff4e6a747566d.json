@@ -1,5 +1,6 @@
 {
   "addedAt" : "2026-01-05T17:02:11Z",
+  "cardsRead" : "2026-01-05T17:04:11Z",
   "documentDate" : "2026-01-05",
   "done" : {
     "event" : true,
@@ -7,24 +8,10 @@
     "renamed" : true,
     "tagged" : true
   },
-  "facts" : {
-    "fields" : {
-      "costPerYear" : {
-        "currency" : "USD",
-        "minor" : 16800
-      },
-      "covers" : "renters",
-      "end" : "2027-01-04",
-      "insurer" : "Ashgrove Home",
-      "start" : "2026-01-05"
-    },
-    "kind" : "insurance",
-    "thing" : "Apt 3B"
-  },
   "fileName" : "2026-01-05 · Ashgrove Home · Insurance policy · Renters.pdf",
   "fileSize" : 25301,
   "folder" : "Apartment/Insurance",
-  "id" : "4ca3ce705929699a7baa8bd1c89565a02b2016df715fddf191a93ffe93cd53af",
+  "id" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
   "originalFileName" : "Scan 2026-01-05 at 18.02.11.pdf",
   "pageCount" : 1,
   "readAt" : "2026-01-05T17:03:41Z",

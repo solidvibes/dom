@@ -1,5 +1,6 @@
 {
   "addedAt" : "2025-12-15T17:02:11Z",
+  "cardsRead" : "2025-12-15T17:04:11Z",
   "documentDate" : "2025-12-15",
   "done" : {
     "event" : true,
@@ -7,32 +8,10 @@
     "renamed" : true,
     "tagged" : true
   },
-  "facts" : {
-    "fields" : {
-      "address" : "418 Willowmere Ct, Apt 3B, Linden Falls, OR 97999",
-      "deposit" : {
-        "currency" : "USD",
-        "minor" : 185000
-      },
-      "landlord" : "Willowmere Apartments",
-      "noticePeriod" : {
-        "count" : 60,
-        "unit" : "day"
-      },
-      "rent" : {
-        "currency" : "USD",
-        "minor" : 185000
-      },
-      "rooms" : 2,
-      "start" : "2026-01-01"
-    },
-    "kind" : "lease",
-    "thing" : "Apt 3B"
-  },
   "fileName" : "2025-12-15 · Willowmere Apartments · Lease · Apt 3B.pdf",
   "fileSize" : 24880,
   "folder" : "Apartment/Rent",
-  "id" : "5e194ef3b35ceeb660bde340136c91d71f4561a619de1b909235c4de560d0509",
+  "id" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
   "originalFileName" : "Scan 2025-12-15 at 18.02.11.pdf",
   "pageCount" : 1,
   "readAt" : "2025-12-15T17:03:41Z",

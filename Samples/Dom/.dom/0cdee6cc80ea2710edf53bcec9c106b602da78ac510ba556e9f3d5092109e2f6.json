@@ -4,6 +4,7 @@
     "currency" : "USD",
     "minor" : 124018
   },
+  "cardsRead" : "2026-11-05T17:04:11Z",
   "documentDate" : "2026-11-05",
   "done" : {
     "event" : true,
@@ -14,7 +15,7 @@
   "fileName" : "2026-11-05 · Harborlight Card · Statement · October.pdf",
   "fileSize" : 26482,
   "folder" : "Bank & Tax/Bank",
-  "id" : "8d51dc3acae087a0de6ef4e0109b8a853c007a31b9a32a826368dabaa85659d8",
+  "id" : "0cdee6cc80ea2710edf53bcec9c106b602da78ac510ba556e9f3d5092109e2f6",
   "originalFileName" : "Scan 2026-11-05 at 18.02.11.pdf",
   "pageCount" : 1,
   "payment" : "paid",

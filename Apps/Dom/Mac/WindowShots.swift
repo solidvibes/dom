@@ -2,10 +2,10 @@
 import AppKit
 import DomCore
 
-/// The Mac store screenshots, drawn from Dom Test's own window (no screen recording needed): `-DomWindowShots <folder>`
-/// with `-DomFolderPath` on a copy of the sample letters. Steps through the scenes, writes one PNG each, then quits.
-/// The sidebar's glass draws black in such a picture; `scripts/store-assets.py` crops it off.
-/// `scripts/mac-screenshots.sh` runs it.
+/// The Mac store screenshots: `-DomWindowShots <folder>` with `-DomFolderPath` on a copy of the sample letters. Steps
+/// through the scenes; for each it writes `<name>.window` (the window's number) and waits for `scripts/mac-screenshots.sh`
+/// to capture the window into `<name>.png`, then quits. A real capture, because a view drawing itself misses the
+/// sidebar's glass and the PDF page.
 @MainActor
 enum WindowShots {
     static func runIfAsked(_ model: AppModel) async {
@@ -26,17 +26,16 @@ enum WindowShots {
         ]
         for (name, show) in scenes {
             show()
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
             try? await Task.sleep(for: .seconds(2.5))
-            write(window, to: output.appending(path: "\(name).png"))
+            let shot = output.appending(path: "\(name).png")
+            try? Data("\(window.windowNumber)".utf8).write(to: output.appending(path: "\(name).window"))
+            for _ in 0..<150 where !FileManager.default.fileExists(atPath: shot.path(percentEncoded: false)) {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
         }
         NSApp.terminate(nil)
-    }
-
-    private static func write(_ window: NSWindow, to url: URL) {
-        guard let view = window.contentView?.superview ?? window.contentView,
-              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 }
 #endif
