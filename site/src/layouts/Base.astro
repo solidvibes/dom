@@ -1,5 +1,6 @@
 ---
 import '@/styles/site.css';
+import GitHubIcon from '@/components/GitHubIcon.astro';
 import { store, site } from '@/data/store';
 
 interface Props {
@@ -44,7 +45,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
         <nav class="navlinks" aria-label="Main">
           <a href="/#how">How it works</a>
           <a href="/privacy/">Privacy</a>
-          {store.repoPublic && <a href={site.github}>GitHub</a>}
+          {store.repoPublic && <a class="ghlink" href={site.github} aria-label="Dom on GitHub" title="Dom on GitHub"><GitHubIcon /></a>}
         </nav>
         {store.appStoreUrl
           ? <a class="pill sm" href={store.appStoreUrl}>Get Dom</a>

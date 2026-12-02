@@ -1,6 +1,6 @@
 # Dom site
 
-The website at dom.solidvibes.dev: landing, privacy, support. Astro, built to plain files, no JavaScript.
+The website at dom.solidvibes.dev: landing, privacy, support. Astro, built to plain files, with one small script that plays the two step-by-step sections.
 `npm ci && npm run dev` to work on it; `npm run build` runs all checks (types, CSP, real-name check).
 
 ## Putting it live (Cloudflare dashboard, owner only)

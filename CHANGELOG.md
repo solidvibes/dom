@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- The website shows an iPhone Duo that unfolds as you scroll and plays through the steps, the Mac window with its own playing steps, small pictures on the feature cards, a GitHub icon, and says the Mac needs macOS 26.
 - A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.
