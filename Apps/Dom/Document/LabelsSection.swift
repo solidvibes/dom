@@ -24,7 +24,7 @@ struct LabelsSection: View {
         ForEach(labels, id: \.self) { label in
             HStack(spacing: 0) {
                 Button {
-                    model.show(.label(label))
+                    model.navigation.show(.label(label))
                 } label: {
                     Label(label, systemImage: "tag")
                         .padding(.leading, 12)

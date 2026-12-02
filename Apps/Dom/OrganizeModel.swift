@@ -173,7 +173,7 @@ final class OrganizeModel {
                 app.filing.renameRecent([FolderRename(from: from, to: to)])
             }
             #if os(macOS)
-            if app.sidebar == .folder(oldName) { app.sidebar = .folder(renamed) }
+            if app.navigation.sidebar == .folder(oldName) { app.navigation.sidebar = .folder(renamed) }
             #endif
             message = nil
         } catch {

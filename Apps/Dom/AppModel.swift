@@ -12,50 +12,6 @@ import VisionKit
 /// SwiftUI has its own `LibraryItem` (for Xcode's library); in this app the name means Dom's.
 typealias LibraryItem = DomCore.LibraryItem
 
-enum DomTab: String, CaseIterable, Identifiable {
-    case inbox, upcoming, folders, search
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .inbox: "Inbox"
-        case .upcoming: "Upcoming"
-        case .folders: "Folders"
-        case .search: "Search"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .inbox: "tray"
-        case .upcoming: "calendar"
-        case .folders: "folder"
-        case .search: "magnifyingglass"
-        }
-    }
-}
-
-/// A screen pushed onto a tab's stack (iPhone) or shown in the detail column (Mac).
-enum Route: Hashable {
-    case document(DocumentID)
-    case flight(CalendarEvent)
-    /// A folder path such as `Work/Norvik GmbH`.
-    case folder(String)
-    case label(String)
-    case paperCopies
-    /// Upcoming's focus day, pushed from Week or Month on the iPhone.
-    case day
-
-    /// On the Mac a list (a folder, a label, To put away) opens in the middle column; a letter or a flight on the right.
-    var isList: Bool {
-        switch self {
-        case .folder, .label, .paperCopies: true
-        case .document, .flight, .day: false
-        }
-    }
-}
-
 /// Something to tell the owner: what happened and what to do; with `access`, an Open Settings button.
 struct Notice: Identifiable {
     let id = UUID()
@@ -124,24 +80,7 @@ final class AppModel {
     private(set) var load: Load = .loading
     /// Goes up with each refresh that read the folder, so views can look again for files iCloud brought in meanwhile.
     private(set) var refreshes = 0
-    var tab: DomTab = .inbox
-    var inboxPath: [Route] = []
-    var upcomingPath: [Route] = []
-    var foldersPath: [Route] = []
-    var searchPath: [Route] = []
-    /// The Mac window's detail column.
-    var selection: Route?
-    #if os(macOS)
-    var sidebar: SidebarItem? = .inbox
-    /// The Mac window's middle column: subfolders and labels opened from a list, on top of the sidebar's choice.
-    var listPath: [Route] = []
-    /// A letter or flight opened in Upcoming: a sheet over the calendar. What it opens in turn pushes onto `upcomingSheetPath`.
-    var upcomingSheet: Route?
-    var upcomingSheetPath: [Route] = []
-    #endif
     private(set) var searchIndex = SearchIndex()
-    var searchQuery = ""
-    var isSearchPresented = false
     var notice: Notice?
     /// Goes up with each filing, for the success haptic.
     var filedCount = 0
@@ -158,6 +97,9 @@ final class AppModel {
     let reading = ReaderModel()
     private(set) var firstRun: FirstRun?
     #endif
+
+    /// Which tab, stack or column is showing, and the search field.
+    let navigation = Navigation()
 
     /// Filing, moving, tidying and Undo. The references never change; each model's own state is observed.
     @ObservationIgnored private(set) lazy var filing = FilingModel(app: self)
@@ -286,54 +228,6 @@ final class AppModel {
         firstRun = firstRun == .welcome ? .chooseFolder : nil
     }
     #endif
-
-    /// A `dom://document/<id>` link from a reminder or event.
-    func open(_ id: DocumentID) {
-        #if os(macOS)
-        show(.document(id))
-        #else
-        tab = .inbox
-        inboxPath = [.document(id)]
-        #endif
-    }
-
-    /// On the iPhone pushed onto the current tab; on the Mac a list goes to the middle column, anything else to the right.
-    /// In Upcoming a letter or flight opens as a sheet, and whatever that sheet opens pushes inside it.
-    func show(_ route: Route) {
-        #if os(macOS)
-        if upcomingSheet != nil {
-            upcomingSheetPath.append(route)
-        } else if route.isList {
-            listPath.append(route)
-        } else if sidebar == .upcoming {
-            upcomingSheet = route
-        } else {
-            selection = route
-        }
-        #else
-        switch tab {
-        case .inbox: inboxPath.append(route)
-        case .upcoming: upcomingPath.append(route)
-        case .folders: foldersPath.append(route)
-        case .search: searchPath.append(route)
-        }
-        #endif
-    }
-
-    /// After filing: back to the list the letter was opened from.
-    func closeDocument() {
-        #if os(macOS)
-        selection = nil
-        upcomingSheet = nil
-        #else
-        switch tab {
-        case .inbox: inboxPath.removeLast(min(1, inboxPath.count))
-        case .upcoming: upcomingPath.removeLast(min(1, upcomingPath.count))
-        case .folders: foldersPath.removeLast(min(1, foldersPath.count))
-        case .search: searchPath.removeLast(min(1, searchPath.count))
-        }
-        #endif
-    }
 
     /// Where letters go, from the folders on disk and the topic list.
     var placement: FolderPlacement {

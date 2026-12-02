@@ -217,7 +217,7 @@ struct DocumentView: View {
         isFiling = true
         Task {
             if await model.filing.file(item, in: folder.path) {
-                model.closeDocument()
+                model.navigation.closeDocument()
             }
             isFiling = false
         }

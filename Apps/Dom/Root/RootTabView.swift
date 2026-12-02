@@ -16,7 +16,8 @@ struct RootTabView: View {
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.tab) {
+        @Bindable var navigation = model.navigation
+        TabView(selection: $navigation.tab) {
             Tab(DomTab.inbox.title, systemImage: DomTab.inbox.systemImage, value: DomTab.inbox) {
                 InboxView().hidingSystemTabBar()
             }
@@ -49,7 +50,7 @@ struct RootTabView: View {
                             .padding(.horizontal, 21)
                     }
                     if !isPushed {
-                        DomTabBar(selection: $model.tab, scanZoom: scanZoom, addFromFiles: { model.isImporting = true }) {
+                        DomTabBar(selection: $navigation.tab, scanZoom: scanZoom, addFromFiles: { model.isImporting = true }) {
                             Task { await model.startScan() }
                         }
                         .padding(.bottom, DomTabBar.bottomGap - bottomInset)
@@ -63,10 +64,10 @@ struct RootTabView: View {
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: model.filing.ruleOffer?.saved)
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: isPushed)
         }
-        .sensoryFeedback(.selection, trigger: model.tab)
+        .sensoryFeedback(.selection, trigger: model.navigation.tab)
         .fileImporter(isPresented: $model.isImporting, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
             guard case .success(let files) = result, !files.isEmpty else { return }
-            model.tab = .inbox
+            model.navigation.tab = .inbox
             Task { await model.addToInbox(files) }
         }
         .fullScreenCover(isPresented: Binding(get: { model.scan.step != nil }, set: { if !$0 { model.scan.end() } })) {
@@ -76,11 +77,11 @@ struct RootTabView: View {
     }
 
     private var isPushed: Bool {
-        switch model.tab {
-        case .inbox: !model.inboxPath.isEmpty
-        case .upcoming: !model.upcomingPath.isEmpty
-        case .folders: !model.foldersPath.isEmpty
-        case .search: !model.searchPath.isEmpty
+        switch model.navigation.tab {
+        case .inbox: !model.navigation.inboxPath.isEmpty
+        case .upcoming: !model.navigation.upcomingPath.isEmpty
+        case .folders: !model.navigation.foldersPath.isEmpty
+        case .search: !model.navigation.searchPath.isEmpty
         }
     }
 }

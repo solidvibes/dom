@@ -60,7 +60,7 @@ struct ComingUpCard: View {
     private func row(_ item: FolderHome.ComingUp) -> some View {
         let date = DomFormat.day(item.deadline.day, withYear: true)
         return Button {
-            model.show(.document(item.id))
+            model.navigation.show(.document(item.id))
         } label: {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {

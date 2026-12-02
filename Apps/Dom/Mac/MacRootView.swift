@@ -19,12 +19,12 @@ struct MacRootView: View {
     @AppStorage("sidebarLabelsExpanded") private var labelsExpanded = false
 
     var body: some View {
-        @Bindable var model = model
+        @Bindable var navigation = model.navigation
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } content: {
-            NavigationStack(path: $model.listPath) {
+            NavigationStack(path: $navigation.listPath) {
                 content
                     .navigationDestination(for: Route.self) { RouteView(route: $0) }
             }
@@ -35,11 +35,11 @@ struct MacRootView: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
-        .onChange(of: model.sidebar) {
-            model.selection = nil
-            model.listPath = []
-            model.upcomingSheet = nil
-            model.upcomingSheetPath = []
+        .onChange(of: model.navigation.sidebar) {
+            model.navigation.selection = nil
+            model.navigation.listPath = []
+            model.navigation.upcomingSheet = nil
+            model.navigation.upcomingSheetPath = []
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
@@ -58,9 +58,9 @@ struct MacRootView: View {
     }
 
     private var sidebar: some View {
-        @Bindable var model = model
+        @Bindable var navigation = model.navigation
         let library = model.library
-        return List(selection: $model.sidebar) {
+        return List(selection: $navigation.sidebar) {
             Section {
                 Label("Inbox", systemImage: "tray")
                     .badge(library?.inbox.count ?? 0)
@@ -113,8 +113,8 @@ struct MacRootView: View {
 
     @ViewBuilder
     private var content: some View {
-        @Bindable var model = model
-        switch model.sidebar {
+        @Bindable var navigation = model.navigation
+        switch model.navigation.sidebar {
         case .inbox, nil:
             InboxContent()
                 .navigationTitle("Inbox")
@@ -130,7 +130,7 @@ struct MacRootView: View {
         case .search:
             SearchContent()
                 .navigationTitle("Search")
-                .searchable(text: $model.searchQuery, isPresented: $model.isSearchPresented, prompt: "Names, senders, words in a letter")
+                .searchable(text: $navigation.searchQuery, isPresented: $navigation.isSearchPresented, prompt: "Names, senders, words in a letter")
         case .folder(let name):
             FolderDetailView(name: name)
         case .label(let name):
@@ -144,19 +144,19 @@ struct MacRootView: View {
 
     /// The folder in the middle column: the last one opened from its list, else the sidebar's.
     private var homeFolder: String? {
-        if let top = model.listPath.last {
+        if let top = model.navigation.listPath.last {
             if case .folder(let path) = top { return path }
             return nil
         }
-        if case .folder(let name)? = model.sidebar { return name }
+        if case .folder(let name)? = model.navigation.sidebar { return name }
         return nil
     }
 
     @ViewBuilder
     private var detail: some View {
-        if model.sidebar == .upcoming {
+        if model.navigation.sidebar == .upcoming {
             MacCalendarView()
-        } else if let selection = model.selection {
+        } else if let selection = model.navigation.selection {
             RouteView(route: selection)
                 .id(selection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

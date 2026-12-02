@@ -8,8 +8,8 @@ struct InboxView: View {
     @State private var isShowingSettings = false
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.inboxPath) {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation.inboxPath) {
             InboxContent()
                 .navigationTitle("Inbox")
                 .toolbar {

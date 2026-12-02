@@ -52,7 +52,7 @@ struct FactsSection: View {
     /// "Replaces Kestrel · Insurance policy, 10 Nov 2025 ›"
     private func link(_ words: String, _ other: DocumentDetails) -> some View {
         Button {
-            model.show(.document(other.id))
+            model.navigation.show(.document(other.id))
         } label: {
             HStack(spacing: 8) {
                 Text("\(words) \(ReplacementsToCheck.title(other))")
