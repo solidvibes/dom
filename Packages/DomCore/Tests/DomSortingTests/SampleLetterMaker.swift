@@ -27,9 +27,35 @@ struct SampleLetterMaker {
         var payment: PaymentMark?
         var labels: [String]?
         var rule: String?
-        var facts: Facts?
+        var card: CardFill?
         var inbox: Bool { folder == DomFolder.inboxName }
     }
+
+    /// What a filed letter put on a card, as the reader would: one section's values and, on the letter that names the
+    /// thing best, its identity (so the identity section credits that letter).
+    struct CardFill {
+        var card: String
+        var slot: String
+        var values: [String: String]
+        var identity: [String: String] = [:]
+    }
+
+    /// The household's cards, by key: their kind, top folder, title and plain ASCII file name.
+    static let cards: [(key: String, kind: CardKind, folder: String, title: String, file: String)] = [
+        ("car", .car, "Car", "Trailmark SUV · 8LMN204", "Trailmark SUV"),
+        ("home", .home, "Apartment", "418 Willowmere Ct", "418 Willowmere Ct"),
+        ("health", .person, "Health", CardKind.meTitle, CardKind.meTitle),
+        ("bank", .person, "Bank & Tax", CardKind.meTitle, CardKind.meTitle),
+        ("other", .person, "Other", CardKind.meTitle, CardKind.meTitle),
+        ("work", .employer, "Work", "Northmere Labs", "Northmere Labs"),
+    ]
+
+    /// Values the owner typed on a card: card key, section, values.
+    static let typed: [(card: String, slot: String, values: [String: String])] = [
+        ("other", "person", ["name": "Jordan Ellis"]),
+        ("other", "passport", ["expiresOn": "2031-05-19"]),
+        ("car", "carTax", ["costPerYear": "212.00 USD"]),
+    ]
 
     static func day(_ year: Int, _ month: Int, _ day: Int) -> Day { Day(year: year, month: month, day: day)! }
 
@@ -46,43 +72,9 @@ struct SampleLetterMaker {
     static let emptyFolders = ["Apartment/Energy", "Health/Bills", "Car/Tax & Fees"]
 
     static var letters: [Letter] {
-        let car = "Trailmark SUV · 8LMN204"
-        var carPolicy = Facts(kind: .insurance, thing: car)
-        carPolicy["insurer"] = .text("Bramblewood Auto")
-        carPolicy["covers"] = .text("car")
-        carPolicy["policyNumber"] = .text("BA-220417")
-        carPolicy["costPerYear"] = .amount(dollars(128_400))
-        carPolicy["start"] = .day(day(2026, 1, 1))
-        carPolicy["end"] = .day(day(2026, 12, 31))
-        carPolicy["noticePeriod"] = .period(FactPeriod(count: 30, unit: .day))
-        var smog = Facts(kind: .checkDue, thing: car)
-        smog["what"] = .text("Emissions test")
-        smog["lastDone"] = .day(day(2026, 6, 14))
-        smog["nextDue"] = .day(day(2028, 6, 14))
-        var vehicle = Facts(kind: .vehicle, thing: car)
-        vehicle["makeAndModel"] = .text("Trailmark SUV")
-        vehicle["plate"] = .text("8LMN204")
-        vehicle["firstRegistration"] = .day(day(2023, 4, 8))
-        var lease = Facts(kind: .lease, thing: "Apt 3B")
-        lease["landlord"] = .text("Willowmere Apartments")
-        lease["address"] = .text("418 Willowmere Ct, Apt 3B, Linden Falls, OR 97999")
-        lease["rooms"] = .number(2)
-        lease["rent"] = .amount(dollars(185_000))
-        lease["deposit"] = .amount(dollars(185_000))
-        lease["start"] = .day(day(2026, 1, 1))
-        lease["noticePeriod"] = .period(FactPeriod(count: 60, unit: .day))
-        var renters = Facts(kind: .insurance, thing: "Apt 3B")
-        renters["insurer"] = .text("Ashgrove Home")
-        renters["covers"] = .text("renters")
-        renters["costPerYear"] = .amount(dollars(16_800))
-        renters["start"] = .day(day(2026, 1, 5))
-        renters["end"] = .day(day(2027, 1, 4))
-        var internet = Facts(kind: .contract, thing: "Apt 3B")
-        internet["provider"] = .text("Wrenfield Fiber")
-        internet["what"] = .text("Home internet")
-        internet["costPerMonth"] = .amount(dollars(5_500))
-        internet["start"] = .day(day(2026, 3, 1))
-        internet["minimumTermUntil"] = .day(day(2027, 2, 28))
+        let me = ["name": "Jordan Ellis"]
+        let car = ["makeAndModel": "Trailmark SUV", "plate": "8LMN204"]
+        let home = ["address": "418 Willowmere Ct, Apt 3B, Linden Falls, OR 97999"]
 
         let power = (CGFloat(0.85), CGFloat(0.55), CGFloat(0.1))
         let insurer = (CGFloat(0.13), CGFloat(0.42), CGFloat(0.33))
@@ -144,42 +136,52 @@ struct SampleLetterMaker {
                 type: "Insurance policy", subject: "Car", heading: "Your auto policy",
                 body: ["Here is your policy for the Trailmark SUV.", "Keep your insurance card in the car."],
                 rows: [("Policy", "BA-220417"), ("Coverage", "Jan 1 – Dec 31, 2026"), ("Premium", "$1,284.00")],
-                accent: insurer, facts: carPolicy
+                accent: insurer, card: CardFill(card: "car", slot: "insurance", values: [
+                    "insurer": "Bramblewood Auto", "covers": "car", "policyNumber": "BA-220417", "costPerYear": "1284.00 USD",
+                    "start": "2026-01-01", "end": "2026-12-31", "noticePeriod": "30 days",
+                ])
             ),
             Letter(
                 folder: "Car/Repairs & Service", date: day(2026, 6, 14), sender: "Copperline Auto Care", senderFull: "Copperline Auto Care",
                 type: "Emissions test", subject: "Trailmark SUV", heading: "Emissions test certificate",
                 body: ["Your vehicle passed the emissions test.", "The next test is due in two years."],
                 rows: [("Result", "Pass"), ("Next test", "June 2028")],
-                accent: neutral, facts: smog
+                accent: neutral, card: CardFill(card: "car", slot: "tuv", values: ["lastDone": "2026-06-14", "nextDue": "2028-06-14"])
             ),
             Letter(
                 folder: "Car/Purchase & Leasing", date: day(2023, 4, 8), sender: "State Motor Vehicles", senderFull: "State Motor Vehicles Division",
                 type: "Registration", subject: "Trailmark SUV", heading: "Vehicle registration",
                 body: ["This registration is valid for the vehicle below.", "Keep it in the vehicle."],
                 rows: [("Plate", "8LMN204"), ("Vehicle", "Trailmark SUV")],
-                accent: county, facts: vehicle
+                accent: county, card: CardFill(card: "car", slot: "vehicle", values: ["firstRegistration": "2023-04-08"], identity: car)
             ),
             Letter(
                 folder: "Apartment/Rent", date: day(2025, 12, 15), sender: "Willowmere Apartments", senderFull: "Willowmere Apartments",
                 type: "Lease", subject: "Apt 3B", heading: "Residential lease",
                 body: ["Lease for Apt 3B, 418 Willowmere Ct, Linden Falls.", "Rent is due on the first of each month."],
                 rows: [("Rent", "$1,850.00 a month"), ("Deposit", "$1,850.00"), ("Term", "Jan 1, 2026 – Feb 28, 2027")],
-                accent: landlord, facts: lease
+                accent: landlord, card: CardFill(card: "home", slot: "lease", values: [
+                    "landlord": "Willowmere Apartments", "rent": "1850.00 USD", "deposit": "1850.00 USD", "start": "2026-01-01",
+                    "noticePeriod": "60 days",
+                ], identity: home)
             ),
             Letter(
                 folder: "Apartment/Insurance", date: day(2026, 1, 5), sender: "Ashgrove Home", senderFull: "Ashgrove Home Insurance",
                 type: "Insurance policy", subject: "Renters", heading: "Your renters policy",
                 body: ["Your belongings at Apt 3B are covered.", "Your policy renews each January."],
                 rows: [("Premium", "$168.00 a year"), ("Renews", "January 5, 2027")],
-                accent: insurer, facts: renters
+                accent: insurer, card: CardFill(card: "home", slot: "homeContents", values: [
+                    "insurer": "Ashgrove Home", "covers": "renters", "costPerYear": "168.00 USD", "start": "2026-01-05", "end": "2027-01-04",
+                ])
             ),
             Letter(
                 folder: "Apartment/Internet & Phone", date: day(2026, 3, 2), sender: "Wrenfield Fiber", senderFull: "Wrenfield Fiber",
                 type: "Contract", subject: "Internet", heading: "Welcome to Wrenfield Fiber",
                 body: ["Your home internet is ready.", "Your plan and price are below."],
                 rows: [("Plan", "Fiber 500"), ("Price", "$55.00 a month")],
-                accent: dental, facts: internet
+                accent: dental, card: CardFill(card: "home", slot: "internet", values: [
+                    "provider": "Wrenfield Fiber", "costPerMonth": "55.00 USD", "start": "2026-03-01", "minimumTermUntil": "2027-02-28",
+                ])
             ),
             Letter(
                 folder: "Bank & Tax/Bank", date: day(2026, 11, 5), sender: "Harborlight Card", senderFull: "Harborlight Card Services",
@@ -192,19 +194,23 @@ struct SampleLetterMaker {
                 folder: "Bank & Tax/Tax", date: day(2026, 4, 10), sender: "Linden County Tax Office", senderFull: "Linden County Tax Office",
                 type: "Tax return", subject: "2025", heading: "We received your 2025 return",
                 body: ["Thank you for filing on time.", "We will write again once it is processed."],
-                accent: county
+                accent: county, card: CardFill(card: "bank", slot: "tax", values: ["taxOffice": "Linden County Tax Office"], identity: me)
             ),
             Letter(
                 folder: "Health/Insurance", date: day(2026, 1, 2), sender: "Tidewell Health", senderFull: "Tidewell Health Plan",
                 type: "Insurance card", subject: "2026", heading: "Your 2026 member cards",
                 body: ["Your new member cards are enclosed.", "Show them at every visit."],
-                accent: dental
+                rows: [("Member", "Jordan Ellis"), ("Member ID", "TWH-5582-0193"), ("Monthly premium", "$412.00")],
+                accent: dental, card: CardFill(card: "health", slot: "health", values: [
+                    "insurer": "Tidewell Health", "memberNumber": "TWH-5582-0193", "costPerMonth": "412.00 USD",
+                ], identity: me)
             ),
             Letter(
                 folder: "Work/Northmere Labs/Payroll", date: day(2026, 10, 31), sender: "Northmere Labs", senderFull: "Northmere Labs",
                 type: "Pay stub", subject: "October", heading: "Pay stub, October 2026",
                 body: ["Pay period October 1 – October 31."],
-                accent: neutral
+                rows: [("Employee", "Jordan Ellis"), ("Employee since", "March 1, 2021")],
+                accent: neutral, card: CardFill(card: "work", slot: "job", values: ["start": "2021-03-01"], identity: ["employer": "Northmere Labs"])
             ),
             Letter(
                 folder: "Other", date: day(2026, 9, 2), sender: "Linden Falls Elementary", senderFull: "Linden Falls Elementary School",
@@ -230,6 +236,7 @@ struct SampleLetterMaker {
             try Data().write(to: url.appending(path: ".keep"))
         }
         let store = DetailsStore(folder: folder)
+        var fills: [(CardLetter, CardFill)] = []
         for letter in Self.letters {
             let name = "\(letter.date) · \(letter.sender) · \(letter.type) · \(letter.subject).pdf"
             let directory = root.appending(path: letter.folder, directoryHint: .isDirectory)
@@ -258,12 +265,35 @@ struct SampleLetterMaker {
             details.labels = letter.labels
             details.suggestedByRule = letter.rule
             details.suggestedFolder = letter.inbox ? Self.suggestion(for: letter) : letter.folder
-            details.facts = letter.facts
+            if !letter.inbox { details.cardsRead = addedAt.addingTimeInterval(120) }
             try store.write(details)
+            if let fill = letter.card { fills.append((CardLetter(details: details), fill)) }
             #expect(try ThumbnailMaker.makeIfMissing(for: id, fromPDFAt: url, in: folder))
         }
         try writeUnreadableScan(in: folder, store: store)
         try writeRules(in: folder)
+        try writeCards(in: folder, fills: fills)
+    }
+
+    /// Makes each card and fills it from its letters, oldest first, through the reader's own `CardStore` and
+    /// `CardFiller`; then the owner's typed values. A car's file name drops the " · plate" so it stays plain ASCII.
+    private func writeCards(in folder: DomFolder, fills: [(CardLetter, CardFill)]) throws {
+        let store = CardStore(folder: folder)
+        var ids: [String: CardID] = [:]
+        for card in Self.cards {
+            var made = try store.create(kind: card.kind, title: card.file, inTopFolder: card.folder)
+            made.file.setTitle(card.title)
+            ids[card.key] = try store.write(made).id
+        }
+        for (letter, fill) in fills.sorted(by: { $0.0 < $1.0 }) {
+            let reading = CardReading(letter: letter, slot: fill.slot, values: fill.values, identity: fill.identity)
+            try store.update(ids[fill.card]!) { CardFiller.fill($0, with: reading, now: letter.added.addingTimeInterval(120)) }
+        }
+        let now = ISO8601DateFormatter().date(from: "2026-11-30T18:00:00Z")!
+        for typed in Self.typed {
+            let card = try #require(store.cards().first { $0.id == ids[typed.card] })
+            try store.write(CardEditor.setting(typed.values, slot: typed.slot, on: card, today: Self.day(2026, 11, 30), now: now))
+        }
     }
 
     static func suggestion(for letter: Letter) -> String {

@@ -1,0 +1,147 @@
+{
+  "file" : "Apartment/418 Willowmere Ct.md",
+  "id" : "2de7c96c98bd3c1d",
+  "schema" : 1,
+  "slots" : {
+    "home" : {
+      "fields" : {
+        "address" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "418 Willowmere Ct, Apt 3B, Linden Falls, OR 97999"
+          ]
+        }
+      },
+      "updated" : "2025-12-15T17:04:11Z"
+    },
+    "homeContents" : {
+      "fields" : {
+        "costPerYear" : {
+          "added" : "2026-01-05T17:02:11Z",
+          "day" : "2026-01-05",
+          "source" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
+          "wrote" : [
+            "168.00 USD"
+          ]
+        },
+        "covers" : {
+          "added" : "2026-01-05T17:02:11Z",
+          "day" : "2026-01-05",
+          "source" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
+          "wrote" : [
+            "renters"
+          ]
+        },
+        "end" : {
+          "added" : "2026-01-05T17:02:11Z",
+          "day" : "2026-01-05",
+          "source" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
+          "wrote" : [
+            "2027-01-04"
+          ]
+        },
+        "insurer" : {
+          "added" : "2026-01-05T17:02:11Z",
+          "day" : "2026-01-05",
+          "source" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
+          "wrote" : [
+            "Ashgrove Home"
+          ]
+        },
+        "start" : {
+          "added" : "2026-01-05T17:02:11Z",
+          "day" : "2026-01-05",
+          "source" : "2f71829ea785c8851a585ee5c012dc2109f5e80db93db1bbd92ff4e6a747566d",
+          "wrote" : [
+            "2026-01-05"
+          ]
+        }
+      },
+      "updated" : "2026-01-05T17:04:11Z"
+    },
+    "internet" : {
+      "fields" : {
+        "costPerMonth" : {
+          "added" : "2026-03-02T17:02:11Z",
+          "day" : "2026-03-02",
+          "source" : "d83efcbbc69e107a287444bedaa99876e7f2a4a66cad4b7dbe9e04abe8bade67",
+          "wrote" : [
+            "55.00 USD"
+          ]
+        },
+        "minimumTermUntil" : {
+          "added" : "2026-03-02T17:02:11Z",
+          "day" : "2026-03-02",
+          "source" : "d83efcbbc69e107a287444bedaa99876e7f2a4a66cad4b7dbe9e04abe8bade67",
+          "wrote" : [
+            "2027-02-28"
+          ]
+        },
+        "provider" : {
+          "added" : "2026-03-02T17:02:11Z",
+          "day" : "2026-03-02",
+          "source" : "d83efcbbc69e107a287444bedaa99876e7f2a4a66cad4b7dbe9e04abe8bade67",
+          "wrote" : [
+            "Wrenfield Fiber"
+          ]
+        },
+        "start" : {
+          "added" : "2026-03-02T17:02:11Z",
+          "day" : "2026-03-02",
+          "source" : "d83efcbbc69e107a287444bedaa99876e7f2a4a66cad4b7dbe9e04abe8bade67",
+          "wrote" : [
+            "2026-03-01"
+          ]
+        }
+      },
+      "updated" : "2026-03-02T17:04:11Z"
+    },
+    "lease" : {
+      "fields" : {
+        "deposit" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "1850.00 USD"
+          ]
+        },
+        "landlord" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "Willowmere Apartments"
+          ]
+        },
+        "noticePeriod" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "60 days"
+          ]
+        },
+        "rent" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "1850.00 USD"
+          ]
+        },
+        "start" : {
+          "added" : "2025-12-15T17:02:11Z",
+          "day" : "2025-12-15",
+          "source" : "9f866881c25952eee6b5e152b3c531a0c3b67d41e0f2633e7bc8426aa2b6374d",
+          "wrote" : [
+            "2026-01-01"
+          ]
+        }
+      },
+      "updated" : "2025-12-15T17:04:11Z"
+    }
+  }
+}
