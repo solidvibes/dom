@@ -197,7 +197,7 @@ h1 { font: 600 clamp(2.5rem, 6vw, 3.5rem)/1.05 var(--sans); letter-spacing: -0.0
   to { transform: none; }
 }
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 40.0625rem) {
     .fold { animation-name: centre; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --fold; animation-range: entry 20% cover 50%; }
     .whole { animation-name: reveal; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --fold; animation-range: entry 20% cover 50%; }
     .front, .back { animation-name: gone; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --fold; animation-range: entry 20% cover 50%; }
