@@ -5,10 +5,10 @@ import Testing
 
 struct OllamaClientTests {
     @Test func onlyLoopbackAddresses() throws {
-        for address in ["http://127.0.0.1:11434", "http://localhost:11434", "http://[::1]:11434"] {
+        for address in ["http://127.0.0.1:11434", "http://[::1]:11434"] {
             #expect(OllamaClient.isLoopback(URL(string: address)!), "\(address)")
         }
-        for address in ["http://192.168.1.20:11434", "https://ollama.example.com", "http://127.0.0.1.example.com", "file:///tmp"] {
+        for address in ["http://localhost:11434", "http://192.168.1.20:11434", "https://ollama.example.com", "http://127.0.0.1.example.com", "file:///tmp"] {
             #expect(!OllamaClient.isLoopback(URL(string: address)!), "\(address)")
         }
         #expect(throws: OllamaError.notLoopback) { try OllamaClient(baseURL: URL(string: "http://10.0.0.5:11434")!) }

@@ -1,5 +1,5 @@
 # Asks each contributor to sign CLA.md once, in a pull request comment. Signatures are kept on the
-# cla-signatures branch of this repo. Maintainers are listed in allowlist and never asked.
+# cla-signatures branch of this repo. Maintainers, and Claude as their co-author, are listed in allowlist and never asked.
 name: CLA
 
 on:
@@ -30,4 +30,4 @@ jobs:
           path-to-signatures: signatures/cla.json
           path-to-document: https://github.com/solidvibes/dom/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: powerworr,dependabot[bot],github-actions[bot]
+          allowlist: powerworr,claude,dependabot[bot],github-actions[bot]

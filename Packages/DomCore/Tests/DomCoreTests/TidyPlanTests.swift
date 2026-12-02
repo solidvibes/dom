@@ -173,7 +173,7 @@ struct TidyPlanTests {
 
     @Test func aToRuleCardOffersLettersAddressedToTheCompany() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         let a = try t.companyLetter("A.pdf")
         let b = try t.companyLetter("B.pdf", addressee: nil, guessedAddressee: "Muster Atelier")
         let suggestion = try #require(try t.suggestions().first)
@@ -204,7 +204,7 @@ struct TidyPlanTests {
 
     @Test func aRuleCardIsDroppedWhenItsTopFolderOrTargetChanges() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         try t.companyLetter("A.pdf", to: "Car/Insurance")
         try t.companyLetter("B.pdf", guessedFolder: "Health")
         try t.companyLetter("C.pdf", to: nil)
@@ -220,7 +220,7 @@ struct TidyPlanTests {
 
     @Test func aLetterWithARuleCardGetsNoOldFolderCard() throws {
         let t = try TidyFixture()
-        try t.addCompany()
+        _ = try t.addCompany()
         let details = try t.companyLetter("A.pdf", in: "Car/Kestrel")
         t.guesses[details.id] = TidyGuess(folder: "Car/Kestrel", topic: "Insurance", list: t.list)
         let suggestions = try t.suggestions()

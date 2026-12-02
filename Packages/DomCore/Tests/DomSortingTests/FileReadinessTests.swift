@@ -15,16 +15,19 @@ struct FileReadinessTests {
     @Test func changingFileWaits() async throws {
         let temp = try TempFolder()
         let file = try temp.file("Scan.pdf")
+        // Keeps writing until the check ends, so a late start on either side still lands inside its look.
         let writer = Task {
-            try await Task.sleep(for: .milliseconds(100))
-            let handle = try FileHandle(forWritingTo: file)
-            try handle.seekToEnd()
-            try handle.write(contentsOf: Data(" more pages".utf8))
-            try handle.close()
+            while !Task.isCancelled {
+                let handle = try FileHandle(forWritingTo: file)
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data(" more pages".utf8))
+                try handle.close()
+                try await Task.sleep(for: .milliseconds(50))
+            }
         }
-        // A longer look than the suite's: in a busy parallel run the writer can start late.
-        #expect(await FileReadiness(stabilityInterval: .seconds(2)).check([file]) == [.changing])
-        try await writer.value
+        let result = await readiness.check([file])
+        writer.cancel()
+        #expect(result == [.changing])
     }
 
     @Test func placeholderNames() {

@@ -30,7 +30,7 @@ public struct ChatMessage: Codable, Equatable, Sendable {
 /// Talks to Ollama on this Mac only. The one network connection Dom makes.
 public struct OllamaClient: Sendable {
     public static let defaultBaseURL = URL(string: "http://127.0.0.1:11434")!
-    static let loopbackHosts: Set<String> = ["127.0.0.1", "localhost", "::1", "[::1]"]
+    static let loopbackHosts: Set<String> = ["127.0.0.1", "::1", "[::1]"]
 
     public let baseURL: URL
     private let session: URLSession
