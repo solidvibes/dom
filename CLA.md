@@ -1,7 +1,5 @@
 # Contributor Licence Agreement
 
-> Template, not yet reviewed by a lawyer.
-
 This agreement is between you (the contributor) and Stojanov Ventures UG (haftungsbeschränkt), https://stojanovventures.com, which runs Dom under its Solid Vibes brand ("the UG"), for any contribution you submit to Dom (code, documentation, images or anything else, "your contribution").
 
 Dom is published under the Apache License 2.0. For contributions, this agreement applies instead of section 5 of that licence.
