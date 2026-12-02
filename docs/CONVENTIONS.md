@@ -79,3 +79,4 @@ Only real ones. Delete the section when there are none.
 - `brief` reconciles the docs with each change; "update the docs" is a brief. `review` with the docs lens lists every claim the code no longer backs.
 - A plan's `**Touches**` line names the docs it changes, so a decision stays findable from the doc later.
 - This file is made by `solidvibes init` and replaced when it runs again. Project-specific notes go in `README.md`.
+
