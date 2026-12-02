@@ -113,7 +113,7 @@ Run `xcodegen generate`, open `Dom.xcodeproj`, and run the **Dom** scheme on you
 | Folder | What |
 |---|---|
 | `Apps/Dom/` | The iPhone and Mac app (on the Mac it also reads new letters) |
-| `Apps/DomShare/` | Share → Dom on the iPhone |
+| `Apps/DomShare/` | Share → Dom on the iPhone and the Mac |
 | `Apps/DomSorter/` | Dom Sorter, the older Mac menu bar app that reads new letters (kept until it is retired) |
 | `Apps/Shared/` | Source that Dom and the share extension both compile |
 | `Packages/DomCore/` | The shared core (`DomCore`) and the reading logic (`DomSorting`), with tests |
