@@ -41,7 +41,7 @@ struct UpcomingRow: View {
             Spacer(minLength: 8)
             if let document {
                 Button {
-                    model.show(.document(document))
+                    model.navigation.show(.document(document))
                 } label: {
                     Image(systemName: "doc.text")
                         .font(.title3)

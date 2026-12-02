@@ -1,6 +1,6 @@
 import Foundation
 
-final class TempFolder {
+final class TempFolder: Sendable {
     let url: URL
 
     init() throws {

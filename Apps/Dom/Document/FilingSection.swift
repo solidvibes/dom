@@ -42,11 +42,11 @@ struct FilingSection: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(folder.map { "Folder: \($0.path.components.joined(separator: ", "))\($0.isNew ? ". New \(model.newKind(of: $0.path).noun)" : "")" } ?? "Folder: choose")
+                .accessibilityLabel(folder.map { "Folder: \($0.path.components.joined(separator: ", "))\($0.isNew ? ". New \(model.placement.newKind(of: $0.path).noun)" : "")" } ?? "Folder: choose")
                 .accessibilityHint("Opens the list of folders.")
                 .sheet(isPresented: $isPicking) {
                     FolderPicker(
-                        suggestion: model.suggestion(for: item),
+                        suggestion: model.placement.suggestion(for: item),
                         selection: Binding(get: { folder?.path }, set: { chosenFolder = $0 })
                     )
                 }
@@ -64,7 +64,7 @@ struct FilingSection: View {
                 }
             } else {
                 LabeledContent("Folder") { Text(FolderPath.display(of: item.folder)).foregroundStyle(DomTheme.muted) }
-                if let suggestion = model.moveSuggestion(for: item) {
+                if let suggestion = model.placement.moveSuggestion(for: item) {
                     Button(action: move) {
                         Label(
                             Self.moveTitle(suggestion, model: model),
@@ -76,7 +76,7 @@ struct FilingSection: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isFiling)
-                    .accessibilityLabel("Move to \(suggestion.path.components.joined(separator: ", "))\(suggestion.isNew ? ". New \(model.newKind(of: suggestion.path).noun)" : "")")
+                    .accessibilityLabel("Move to \(suggestion.path.components.joined(separator: ", "))\(suggestion.isNew ? ". New \(model.placement.newKind(of: suggestion.path).noun)" : "")")
                     .accessibilityHint("Dom read the letter again and suggests this folder.")
                 }
             }
@@ -111,17 +111,17 @@ struct FilingSection: View {
     static func fileTitle(_ folder: (path: FolderPath, isNew: Bool)?, model: AppModel) -> String {
         guard let folder else { return "Choose a folder to file" }
         guard folder.isNew else { return "File in \(folder.path.name)" }
-        return "File in new \(model.newKind(of: folder.path).noun) “\(folder.path.name)”"
+        return "File in new \(model.placement.newKind(of: folder.path).noun) “\(folder.path.name)”"
     }
 
     /// "Move to new topic Car › Parking"
     static func moveTitle(_ suggestion: (path: FolderPath, isNew: Bool), model: AppModel) -> String {
-        suggestion.isNew ? "Move to new \(model.newKind(of: suggestion.path).noun) \(suggestion.path.display)" : "Move to \(suggestion.path.display)"
+        suggestion.isNew ? "Move to new \(model.placement.newKind(of: suggestion.path).noun) \(suggestion.path.display)" : "Move to \(suggestion.path.display)"
     }
 
     /// Under a new folder: what filing into it does to the lists. `nil` for a plain new folder.
     static func joinLine(_ path: FolderPath, model: AppModel) -> String? {
-        switch model.newKind(of: path) {
+        switch model.placement.newKind(of: path) {
         case .topic where path.depth == 3: "“\(path.name)” joins the topics for every employer, so Dom can use it next time."
         case .topic: "“\(path.name)” joins the topics for \(path.top), so Dom can use it next time."
         case .employer: "“\(path.name)” is a new employer in \(path.top)."

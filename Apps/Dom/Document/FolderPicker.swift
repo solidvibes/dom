@@ -19,7 +19,7 @@ struct FolderPicker: View {
 
     /// Folders on disk and the list topics not made yet, each parent followed by its children.
     private var tree: [(path: String, isMade: Bool)] {
-        let unmade = model.unmadeTopics()
+        let unmade = model.placement.unmadeTopics()
         return (paths.map { ($0, true) } + unmade.map { ($0, false) })
             .sorted { lhs, rhs in
                 let left = FolderPath(path: lhs.path)?.components ?? [], right = FolderPath(path: rhs.path)?.components ?? []
@@ -32,7 +32,7 @@ struct FolderPicker: View {
 
     /// Up to 5, without the suggestion, only folders still on disk or on the list.
     private var recent: [FolderPath] {
-        model.recentFolders
+        model.filing.recentFolders.paths
             .compactMap(FolderPath.init(path:))
             .map { $0.matched(in: paths) }
             .filter { path in
@@ -192,7 +192,7 @@ struct FolderPicker: View {
                 Button("New Subfolder", systemImage: "folder.badge.plus") { newSubfolderIn = path.path }
             }
         }
-        .accessibilityLabel(path.components.joined(separator: ", ") + (isNew ? ". New \(model.newKind(of: path).noun)" : "") + (isMade ? "" : ". Made when you file"))
+        .accessibilityLabel(path.components.joined(separator: ", ") + (isNew ? ". New \(model.placement.newKind(of: path).noun)" : "") + (isMade ? "" : ". Made when you file"))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

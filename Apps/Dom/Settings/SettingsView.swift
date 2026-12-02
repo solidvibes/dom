@@ -121,12 +121,12 @@ struct SettingsView: View {
             ForEach(Array(rules.enumerated()), id: \.element.id) { index, rule in
                 ruleRow(rule, at: index, of: rules.count)
             }
-            .onMove { offsets, to in change { await model.moveRules(fromOffsets: offsets, toOffset: to) } }
+            .onMove { offsets, to in change { await model.organize.moveRules(fromOffsets: offsets, toOffset: to) } }
             .onDelete { offsets in
                 let ids = offsets.map { rules[$0].id }
                 change {
                     for id in ids {
-                        if let message = await model.removeRule(id: id) { return message }
+                        if let message = await model.organize.removeRule(id: id) { return message }
                     }
                     return nil
                 }
@@ -184,7 +184,7 @@ struct SettingsView: View {
             if index < count - 1 {
                 Button("Move down") { move(index, to: index + 2) }
             }
-            Button("Delete") { change { await model.removeRule(id: rule.id) } }
+            Button("Delete") { change { await model.organize.removeRule(id: rule.id) } }
         }
         .contextMenu {
             Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
@@ -195,7 +195,7 @@ struct SettingsView: View {
                 Button("Move Down", systemImage: "arrow.down") { move(index, to: index + 2) }
             }
             Button("Delete Rule", systemImage: "trash", role: .destructive) {
-                change { await model.removeRule(id: rule.id) }
+                change { await model.organize.removeRule(id: rule.id) }
             }
         }
     }
@@ -211,7 +211,7 @@ struct SettingsView: View {
     }
 
     private func move(_ index: Int, to offset: Int) {
-        change { await model.moveRules(fromOffsets: IndexSet(integer: index), toOffset: offset) }
+        change { await model.organize.moveRules(fromOffsets: IndexSet(integer: index), toOffset: offset) }
     }
 
     private func change(_ action: @escaping () async -> String?) {

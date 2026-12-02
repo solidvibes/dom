@@ -1,5 +1,6 @@
 import DomCore
 import Foundation
+import Synchronization
 import Testing
 
 struct UpcomingDaysTests {
@@ -255,18 +256,25 @@ struct UpcomingDaysTests {
     }
 }
 
-final class RecordingCalendar: CalendarReading, @unchecked Sendable {
-    var access = ToDoAccess(reminders: true, calendar: true)
-    private(set) var asked: (from: Date, to: Date)?
-    private(set) var remindersBefore: Date?
+final class RecordingCalendar: CalendarReading {
+    private struct State {
+        var asked: (from: Date, to: Date)?
+        var remindersBefore: Date?
+    }
+
+    let access = ToDoAccess(reminders: true, calendar: true)
+    private let state = Mutex(State())
+
+    var asked: (from: Date, to: Date)? { state.withLock { $0.asked } }
+    var remindersBefore: Date? { state.withLock { $0.remindersBefore } }
 
     func events(from start: Date, to end: Date) async -> [CalendarEvent] {
-        asked = (start, end)
+        state.withLock { $0.asked = (start, end) }
         return []
     }
 
     func reminders(dueBefore end: Date) async -> [ReminderItem] {
-        remindersBefore = end
+        state.withLock { $0.remindersBefore = end }
         return []
     }
 }

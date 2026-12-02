@@ -1,0 +1,85 @@
+import DomCore
+import Foundation
+
+/// Read-again requests whose file is missing or not downloaded: the request, since when this run saw it wait, and the
+/// last pass that saw it. A wait ends after `patience`; a newer request, or a gap between passes longer than `gap`
+/// (asleep, paused), starts it again.
+struct ReadAgainWait: Sendable {
+    /// How long a read again waits for its file to be found or downloaded before it fails with the reason.
+    static let patience: TimeInterval = 15 * 60
+    /// Passes come at least every minute while a file waits; a longer gap means the Mac slept or sorting was paused.
+    static let gap: TimeInterval = 5 * 60
+
+    enum Step: Equatable {
+        /// First seen waiting, or started again.
+        case started
+        case waiting
+        case givesUp
+    }
+
+    private struct Wait: Sendable {
+        let asked: Date
+        let since: Date
+        var seen: Date
+    }
+
+    private var waits: [DocumentID: Wait] = [:]
+
+    /// Notes that the request made at `asked` still waits at `now`.
+    mutating func note(_ id: DocumentID, asked: Date, now: Date) -> Step {
+        guard let wait = waits[id], wait.asked == asked, now.timeIntervalSince(wait.seen) <= Self.gap else {
+            waits[id] = Wait(asked: asked, since: now, seen: now)
+            return .started
+        }
+        waits[id]?.seen = now
+        return now.timeIntervalSince(wait.since) >= Self.patience ? .givesUp : .waiting
+    }
+
+    mutating func end(_ id: DocumentID) {
+        waits[id] = nil
+    }
+}
+
+/// The new answer applied to the current details of a letter read again. A payment mark the owner switched, and the
+/// to-do with it, stay as they are; a newer request stays for the next pass. A letter that needed a look and was never
+/// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
+struct ReadAgainUpdate {
+    let result: ReadResult
+    let asked: Date
+    let model: String
+    let pageCount: Int?
+    let usedOCR: Bool
+    let now: Date
+
+    /// The updated details, and whether they finish like a first read.
+    func applied(to details: DocumentDetails) -> (details: DocumentDetails, firstRead: Bool) {
+        var current = details
+        let ownerMark = current.paymentByOwner == true ? (payment: current.payment, toDo: current.toDo) : nil
+        current.apply(result)
+        // The owner switched the mark: it and the to-do stay as the owner left them.
+        if let ownerMark {
+            current.payment = ownerMark.payment
+            current.toDo = ownerMark.toDo
+        }
+        current.pageCount = pageCount
+        current.readAt = now
+        current.rereadAt = now
+        current.readWith = ReadWith(model: model, ocr: usedOCR)
+        current.readAgainFailed = nil
+        // A newer request made while this one was read stays, for the next pass.
+        if current.readAgain == asked { current.readAgain = nil }
+        current.readFactsAgain = nil
+        // Never renamed in Inbox: this is its first real read, so it finishes like one.
+        if current.state == .needsLook, current.folder == DomFolder.inboxName, !current.done.renamed {
+            current.state = .ready
+            current.needsLookReason = nil
+            return (current, true)
+        }
+        if current.state == .needsLook {
+            current.state = .ready
+            current.needsLookReason = nil
+            current.done = Done(renamed: true, tagged: current.done.tagged, reminder: true, event: true)
+        }
+        return (current, false)
+    }
+}

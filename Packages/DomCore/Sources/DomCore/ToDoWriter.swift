@@ -103,7 +103,7 @@ public struct DeadlineItem: Equatable, Sendable {
 }
 
 /// What the Document screen needs after an edit: change or remove the reminder and event Dom made.
-public protocol ToDoSyncing {
+public protocol ToDoSyncing: Sendable {
     /// Finds Dom's reminder (else creates it) and sets its title, due date and notes.
     func updateReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem?
     /// Finds Dom's event (else creates it) and sets its title, day and notes.
@@ -117,10 +117,11 @@ public protocol ToDoSyncing {
 extension ToDoWriter: ToDoSyncing {}
 
 /// Writes into its own reminder list and calendar (both called `name`) only; never edits or deletes anything else.
-public final class ToDoWriter {
+public final class ToDoWriter: Sendable {
     public let name: String
 
-    private let store = EKEventStore()
+    // EventKit serialises calls on the store; each EventKit object is used by one task at a time.
+    nonisolated(unsafe) private let store = EKEventStore()
 
     public init(name: String) {
         self.name = name
@@ -377,7 +378,11 @@ public final class ToDoWriter {
 
     private func reminders(in list: EKCalendar) async -> [EKReminder] {
         await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: store.predicateForReminders(in: [list])) { continuation.resume(returning: $0 ?? []) }
+            store.fetchReminders(matching: store.predicateForReminders(in: [list])) { reminders in
+                // EventKit hands these over once; only this call's task uses them after.
+                nonisolated(unsafe) let found = reminders ?? []
+                continuation.resume(returning: found)
+            }
         }
     }
 

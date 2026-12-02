@@ -2,19 +2,56 @@ import CryptoKit
 import DomCore
 @testable import DomSorting
 import Foundation
+import Synchronization
 import Testing
 
 final class FakeGuesser: DocumentReading {
-    var reachable = true
-    var installed = ["mistral:latest"]
+    private struct State {
+        var reachable = true
+        var installed = ["mistral:latest"]
+        var topic: String? = "Insurance"
+        var scripted: [String] = []
+        var timeout = false
+        var onCall: (@Sendable (Int) -> Void)?
+        var calls: [[ChatMessage]] = []
+    }
+
+    private let state = Mutex(State())
+
+    var reachable: Bool {
+        get { state.withLock { $0.reachable } }
+        set { state.withLock { $0.reachable = newValue } }
+    }
+
+    var installed: [String] {
+        get { state.withLock { $0.installed } }
+        set { state.withLock { $0.installed = newValue } }
+    }
+
     /// What it answers when `scripted` is empty.
-    var topic: String? = "Insurance"
+    var topic: String? {
+        get { state.withLock { $0.topic } }
+        set { state.withLock { $0.topic = newValue } }
+    }
+
     /// Answers handed out first, one per call.
-    var scripted: [String] = []
-    var timeout = false
+    var scripted: [String] {
+        get { state.withLock { $0.scripted } }
+        set { state.withLock { $0.scripted = newValue } }
+    }
+
+    var timeout: Bool {
+        get { state.withLock { $0.timeout } }
+        set { state.withLock { $0.timeout = newValue } }
+    }
+
     /// Runs before each call, with the number of calls so far (this one included).
-    var onCall: ((Int) -> Void)?
-    private(set) var calls: [[ChatMessage]] = []
+    var onCall: (@Sendable (Int) -> Void)? {
+        get { state.withLock { $0.onCall } }
+        set { state.withLock { $0.onCall = newValue } }
+    }
+
+    var calls: [[ChatMessage]] { state.withLock { $0.calls } }
 
     func installedModels() async throws -> [String] {
         guard reachable else { throw OllamaError.unreachable }
@@ -22,12 +59,17 @@ final class FakeGuesser: DocumentReading {
     }
 
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
-        calls.append(messages)
-        onCall?(calls.count)
-        guard reachable else { throw OllamaError.unreachable }
-        if self.timeout { throw OllamaError.timeout }
-        if !scripted.isEmpty { return scripted.removeFirst() }
-        return #"{"topic": "\#(topic ?? "none")"}"#
+        let (count, onCall) = state.withLock { state in
+            state.calls.append(messages)
+            return (state.calls.count, state.onCall)
+        }
+        onCall?(count)
+        return try state.withLock { state throws(OllamaError) in
+            guard state.reachable else { throw OllamaError.unreachable }
+            if state.timeout { throw OllamaError.timeout }
+            if !state.scripted.isEmpty { return state.scripted.removeFirst() }
+            return #"{"topic": "\#(state.topic ?? "none")"}"#
+        }
     }
 }
 
@@ -72,7 +114,7 @@ struct TidyUpkeepTests {
 
     @discardableResult
     func run(
-        failed: inout Set<DocumentID>, model: String? = "mistral", shouldStop: @escaping () async -> Bool = { false }
+        failed: inout Set<DocumentID>, model: String? = "mistral", shouldStop: @escaping @Sendable () async -> Bool = { false }
     ) async throws -> TidyUpkeep.Outcome {
         try await upkeep().run(model: { model }, timeout: 5, failed: &failed, shouldStop: shouldStop)
     }
@@ -259,11 +301,13 @@ struct TidyUpkeepTests {
 
     @Test func stopsBetweenLettersWhenAskedTo() async throws {
         for number in 1...5 { try letter(number, in: "Car/Kestrel") }
-        var asked = 0
+        let asked = Mutex(0)
         var failed = Set<DocumentID>()
         let outcome = try await run(failed: &failed, shouldStop: {
-            asked += 1
-            return asked > 2
+            asked.withLock { asked in
+                asked += 1
+                return asked > 2
+            }
         })
         #expect(outcome.stopped)
         #expect(outcome.guessed == 2)
@@ -464,11 +508,13 @@ struct TidyUpkeepTests {
         try addCompany()
         for number in 1...3 { try letter(number, in: "Bank & Tax/Tax", text: Self.toCompany) }
         guesser.scripted = Array(repeating: addressee("Muster Atelier"), count: 3)
-        var asked = 0
+        let asked = Mutex(0)
         var failed = Set<DocumentID>()
         let outcome = try await run(failed: &failed, shouldStop: {
-            asked += 1
-            return asked > 1
+            asked.withLock { asked in
+                asked += 1
+                return asked > 1
+            }
         })
         #expect(outcome.stopped)
         #expect(guesser.calls.count == 1)

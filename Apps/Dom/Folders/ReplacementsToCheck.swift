@@ -81,7 +81,7 @@ struct ReplacementButtons: View {
         Button(title) {
             isAnswering = true
             Task {
-                await model.answerReplacement(ReplacementAnswer(letter: letter, old: old, choice: choice))
+                await model.filing.answerReplacement(ReplacementAnswer(letter: letter, old: old, choice: choice))
                 isAnswering = false
             }
         }

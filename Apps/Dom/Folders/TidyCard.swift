@@ -32,17 +32,17 @@ struct TidyCard: View {
             }
             .font(.subheadline)
             .foregroundStyle(DomTheme.muted)
-            if let stayed = model.tidyStayed[suggestion.id] {
+            if let stayed = model.filing.tidyStayed[suggestion.id] {
                 Label(stayed, systemImage: "exclamationmark.circle")
                     .font(.subheadline)
                     .foregroundStyle(DomTheme.ink)
                     .accessibilityIdentifier("tidy-stayed")
             }
             Button("Move \(letters)") {
-                Task { await model.tidy(suggestion) }
+                Task { await model.filing.tidy(suggestion) }
             }
-            .buttonStyle(PrimaryButtonStyle(isBusy: model.tidying == suggestion.id))
-            .disabled(model.tidying != nil)
+            .buttonStyle(PrimaryButtonStyle(isBusy: model.filing.tidying == suggestion.id))
+            .disabled(model.filing.tidying != nil)
             .accessibilityIdentifier("tidy-move")
         }
         .padding(padding)

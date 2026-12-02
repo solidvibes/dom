@@ -9,7 +9,7 @@ struct FactTile: View {
 
     var body: some View {
         Button {
-            model.show(.document(tile.id))
+            model.navigation.show(.document(tile.id))
         } label: {
             FactTileCard(tile: tile)
         }

@@ -23,7 +23,7 @@ struct InboxRow: View {
                 if let suggestion {
                     let byRule = model.suggestingRule(for: item) != nil
                     Chip.folder(suggestion.path.display, isNew: suggestion.isNew, byRule: byRule)
-                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.newKind(of: suggestion.path), byRule: byRule))
+                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: suggestion.path), byRule: byRule))
                 }
                 if let payment = item.details?.payment {
                     Chip.payment(payment)
@@ -42,7 +42,7 @@ struct InboxRow: View {
             if let suggestion = ruleSuggestion {
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords)) {
                     Chip.folder(suggestion.path.display, isNew: suggestion.isNew, byRule: true)
-                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.newKind(of: suggestion.path), byRule: true))
+                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: suggestion.path), byRule: true))
                 }
             } else {
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords))
@@ -93,7 +93,7 @@ struct InboxRow: View {
     }
 
     /// "Suggested folder: Car, Parking. New topic.", "Suggested folder: Car, Insurance. From your rule."
-    static func suggestionLabel(_ suggestion: (path: FolderPath, isNew: Bool), kind: AppModel.NewFolderKind, byRule: Bool) -> String {
+    static func suggestionLabel(_ suggestion: (path: FolderPath, isNew: Bool), kind: NewFolderKind, byRule: Bool) -> String {
         let folder = "Suggested folder: \(suggestion.path.components.joined(separator: ", "))."
         return [folder, suggestion.isNew ? "New \(kind.noun)." : nil, byRule ? "From your rule." : nil].compactMap { $0 }.joined(separator: " ")
     }

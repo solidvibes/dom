@@ -9,8 +9,8 @@ struct FoldersView: View {
     @State private var isEditing = false
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.foldersPath) {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation.foldersPath) {
             content
                 .navigationTitle("Folders")
                 .toolbar {

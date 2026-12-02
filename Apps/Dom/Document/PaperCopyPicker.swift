@@ -32,6 +32,6 @@ struct PaperCopyPicker: View {
     private func save(_ status: PaperCopyStatus) {
         let paperCopy = PaperCopy(status: status, place: place)
         guard paperCopy != details.paperCopy else { return }
-        Task { await model.setPaperCopy(paperCopy, for: details.id) }
+        Task { await model.details.setPaperCopy(paperCopy, for: details.id) }
     }
 }

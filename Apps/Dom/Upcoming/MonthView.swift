@@ -85,7 +85,7 @@ struct MonthView: View {
 
     private func open(_ day: Day) {
         upcoming.focusDay = day
-        model.show(.day)
+        model.navigation.show(.day)
     }
 
     private func move(_ step: Int) {

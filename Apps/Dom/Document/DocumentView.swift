@@ -22,7 +22,7 @@ struct DocumentView: View {
 
     var body: some View {
         if let item = model.library?.item(for: id), let details = item.details {
-            let folder = chosenFolder.map(model.place) ?? model.suggestion(for: item)
+            let folder = chosenFolder.map(model.placement.place) ?? model.placement.suggestion(for: item)
             layout(item: item, details: details, folder: folder)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                 .navigationTitle(InboxRow.title(of: item))
@@ -205,7 +205,7 @@ struct DocumentView: View {
         isSaving = true
         Task {
             if current != DetailsEdit(details) {
-                await model.save(current, for: item)
+                await model.details.save(current, for: item)
             }
             swap(to: nil)
             isSaving = false
@@ -216,8 +216,8 @@ struct DocumentView: View {
         guard let folder, !isFiling else { return }
         isFiling = true
         Task {
-            if await model.file(item, in: folder.path) {
-                model.closeDocument()
+            if await model.filing.file(item, in: folder.path) {
+                model.navigation.closeDocument()
             }
             isFiling = false
         }
@@ -231,16 +231,16 @@ struct DocumentView: View {
     private func readAgain(_ id: DocumentID) {
         isAsking = true
         Task {
-            await model.readAgain(id)
+            await model.details.readAgain(id)
             isAsking = false
         }
     }
 
     private func move(_ item: LibraryItem) {
-        guard let suggestion = model.moveSuggestion(for: item), !isFiling else { return }
+        guard let suggestion = model.placement.moveSuggestion(for: item), !isFiling else { return }
         isFiling = true
         Task {
-            await model.move(item, to: suggestion.path)
+            await model.filing.move(item, to: suggestion.path)
             isFiling = false
         }
     }

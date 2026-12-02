@@ -138,7 +138,7 @@ struct FolderDetailView: View {
     private func addSubfolder() {
         isWorking = true
         Task {
-            problem = await model.addSubfolder(newName, in: name)
+            problem = await model.organize.addSubfolder(newName, in: name)
             isWorking = false
         }
     }

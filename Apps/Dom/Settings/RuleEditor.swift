@@ -144,7 +144,7 @@ struct RuleEditor: View {
         guard let rule = draft.rule else { return }
         isSaving = true
         Task {
-            if let message = await model.saveRule(rule) {
+            if let message = await model.organize.saveRule(rule) {
                 problem = message
             } else {
                 dismiss()
