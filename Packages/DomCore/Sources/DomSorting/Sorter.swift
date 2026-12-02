@@ -813,6 +813,8 @@ public actor Sorter {
             log.info("\(id.short, privacy: .public) cards: none")
         case .noText:
             log.notice("\(id.short, privacy: .public) cards: no text")
+        case .notWritable:
+            log.notice("\(id.short, privacy: .public) cards: card not writable by this Dom")
         case .notHere:
             // A placeholder starts downloading; a moved file is found by path upkeep. Either way, a later pass.
             let placeholder = CloudPlaceholder.placeholderURL(for: recordedURL(details))

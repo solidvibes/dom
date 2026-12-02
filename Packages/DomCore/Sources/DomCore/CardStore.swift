@@ -44,6 +44,19 @@ public struct CardStore: Sendable {
         Self.winners(in: folder).values.filter { $0.hasPrefix(name + FolderPath.separator) }.sorted().compactMap { try? read($0) }
     }
 
+    /// Whether a card inside this top folder is still an iCloud placeholder (its companion names it); those start
+    /// downloading. Until it is here the folder's card list is incomplete.
+    public func waitsForCard(inTopFolder name: String) -> Bool {
+        let named = Set(Self.companionFiles(in: folder).values)
+        let waiting = Self.scan(folder).filter {
+            $0.isPlaceholder && $0.path.hasPrefix(name + FolderPath.separator) && named.contains($0.path)
+        }
+        for found in waiting {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: found.url)
+        }
+        return !waiting.isEmpty
+    }
+
     /// A top folder's kind for a new card: from its cards, else from its built-in name; `nil` gets no new cards.
     public static func kind(ofTopFolder name: String, cards: [Card]) -> CardKind? {
         let kinds = cards.filter { $0.topFolder == name }.compactMap(\.kind)

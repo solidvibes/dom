@@ -888,6 +888,36 @@ struct SorterCardTests {
         #expect(card.slot("insurance")?.field("costPerYear")?.text == "612.00 EUR")
     }
 
+    @Test func aCardStillOnItsWayFromICloudHoldsTheFolderBack() async throws {
+        let h = try Harness()
+        let made = try Self.car(h)
+        let placeholder = h.folder.root.appending(path: "Car/.\(Self.golf).md.icloud", directoryHint: .notDirectory)
+        try FileManager.default.moveItem(at: h.folder.root.appending(path: made.path, directoryHint: .notDirectory), to: placeholder)
+        let letter = try Self.filedLetter(h)
+        await h.sorter().sortInbox()
+        #expect(h.model.calls.isEmpty)
+        #expect(try Self.details(h, letter.id).cardsRead == nil)
+
+        try FileManager.default.moveItem(at: placeholder, to: h.folder.root.appending(path: made.path, directoryHint: .notDirectory))
+        await h.sorter().sortInbox()
+        #expect(try Self.card(h, made.id).slot("insurance")?.field("insurer")?.text == "Kestrel")
+    }
+
+    @Test func aCardThisDomCantWriteEndsTheLetterInsteadOfAskingEveryPass() async throws {
+        let h = try Harness()
+        let made = try Self.car(h)
+        let companion = h.folder.cardSourcesURL(for: made.id)
+        try Data(#"{"schema": 2, "id": "\#(made.id.hex)"}"#.utf8).write(to: companion)
+        let letter = try Self.filedLetter(h)
+        await h.sorter().sortInbox()
+        #expect(h.model.calls.count == 2)
+        #expect(try Self.details(h, letter.id).cardsRead == Harness.today)
+        #expect(try Data(contentsOf: companion) == Data(#"{"schema": 2, "id": "\#(made.id.hex)"}"#.utf8))
+
+        await h.sorter().sortInbox()
+        #expect(h.model.calls.count == 2)
+    }
+
     @Test func aLetterFromBeforeTheUpdateWaitsForReadFolderAgain() async throws {
         let h = try Harness()
         try Self.car(h)

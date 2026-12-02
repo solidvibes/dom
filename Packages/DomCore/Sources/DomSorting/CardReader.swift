@@ -24,7 +24,9 @@ struct CardReader {
         case filled(CardID, section: String, madeMe: Bool)
         case asked
         case nothing
-        /// Not downloaded or not where its details say yet: a later pass.
+        /// The card can't be written by this Dom (its companion is from a newer one); the letter counts as read.
+        case notWritable
+        /// Not downloaded or not where its details say yet, or a card in its top folder isn't: a later pass.
         case notHere
         case noText
     }
@@ -64,6 +66,8 @@ struct CardReader {
         guard let top = FolderPath(path: details.folder)?.top, top != DomFolder.inboxName else {
             return try end(details.id, asked: asked, .nothing, now: now)
         }
+        // A card still on its way from iCloud would be missed: a letter could fill the wrong car or make a second Me.
+        if cards.waitsForCard(inTopFolder: top) { return Ended(result: .notHere) }
         let folderCards = cards.cards(inTopFolder: top)
         let kind = CardStore.kind(ofTopFolder: top, cards: folderCards)
         guard !folderCards.isEmpty || kind != nil else { return try end(details.id, asked: asked, .nothing, now: now) }
@@ -105,9 +109,15 @@ struct CardReader {
         }
         switch CardFiller.decide(pick: pick.card, reading: reading(pickedCard), kind: kind, cards: folderCards) {
         case .fill(let id):
-            guard try cards.update(id, { CardFiller.fill($0, with: reading($0), now: now) }) != nil else {
-                return Ended(result: .nothing, failedCalls: failed)
+            let filled: Card?
+            do {
+                filled = try cards.update(id, { CardFiller.fill($0, with: reading($0), now: now) })
+            } catch is CardStore.NotWritable {
+                // A companion from a newer Dom stays unwritable until this reader is updated: asking the model again
+                // every pass would change nothing. Read folder again fills it then.
+                return try end(details.id, asked: asked, .notWritable, now: now, failedCalls: failed)
             }
+            guard filled != nil else { return Ended(result: .nothing, failedCalls: failed) }
             return try end(details.id, asked: asked, .filled(id, section: Self.sectionKey(heading), madeMe: false), now: now, failedCalls: failed)
         case .makeMe:
             let me = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: top)

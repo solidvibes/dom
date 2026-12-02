@@ -46,7 +46,7 @@ public enum ReaderRole {
     public struct OldSorterReading: Error {}
 
     /// "Read new letters on this Mac" or "Read here instead": names this install as the reader. When two Macs tap at once,
-    /// the last write wins and the other stops at its next pass. The last read is kept. Refused while Dom Sorter reads,
+    /// the last write wins and the other stops at its next pass. The last read and `cardsSince` are kept. Refused while Dom Sorter reads,
     /// since it names nobody and wouldn't stop.
     public static func claim(in folder: DomFolder, by me: ReaderIdentity, oldSorterRunning: Bool, now: Date) throws {
         let current = ReaderHeartbeat.read(in: folder)
@@ -54,6 +54,7 @@ public enum ReaderRole {
         var next = ReaderHeartbeat(hostName: me.name, heartbeat: now, lastReadAt: current?.lastReadAt)
         next.readerID = me.id
         next.readerName = me.name
+        next.cardsSince = current?.cardsSince
         try next.write(in: folder)
     }
 

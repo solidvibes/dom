@@ -79,7 +79,7 @@ Documents/Dom/
   - iCloud conflict versions of a card merge line by line: a value you typed wins over Dom's, else the newest version's; lines, labels and sections only an older version has are added back. Companion versions merge per section by newest change; `wrote` and history are joined.
   - Card files aren't letters: they don't show in folder lists.
   - Details (schema stays 1, all optional): `cardsRead` (when the reader read the filed letter for cards, also when nothing was found), `readCardsAgain` (when you asked, with Read folder again, for it to be read for cards; cleared by the reader), `cardQuestion` (`{kind, title, slot, identity, values, picked}`: "New car: …?" waiting for your answer or for a card that matches it). Older apps ignore them.
-  - `sorter.json` gains `cardsSince`: written once by the reader that first fills cards; letters brought in from then on are read for cards once filed.
+  - `sorter.json` gains `cardsSince`: written once by the reader that first fills cards and kept when another Mac takes the reader role; letters brought in from then on are read for cards once filed.
   - The companion's `reminders` per section: `{"<deadline field>":{"deadline":"2027-11-30","externalID":"…","completed":true}}` (`completed` only when ticked done); written by the reader only.
 
 ## Do / Don't
