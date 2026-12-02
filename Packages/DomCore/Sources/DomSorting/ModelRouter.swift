@@ -9,9 +9,6 @@ public enum ReadingSource: String, CaseIterable, Sendable {
     case builtIn
 }
 
-/// Which model reads (owner, 2026-12-01): Ollama when it runs a local model, else the built-in model once downloaded.
-/// The owner may pick the other while it can read. A model the Mac already has is never downloaded again: Get model
-/// is offered only while neither can read.
 /// What reading on this Mac needs next. Ollama is looked for by asking 127.0.0.1 first; only when nothing answers is
 /// the Ollama app looked for.
 public enum OllamaGuideState: Equatable, Sendable {
@@ -27,6 +24,9 @@ public enum OllamaGuideState: Equatable, Sendable {
     case ready(model: String)
 }
 
+/// Which model reads (owner, 2026-12-01): Ollama when it runs a local model, else the built-in model once downloaded.
+/// The owner may pick the other while it can read. A model the Mac already has is never downloaded again: Get model
+/// is offered only while neither can read.
 public enum ReadingEngine {
     /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.
     public static func guide(checked: Bool, reachable: Bool, appInstalled: Bool, inUse: String?, installedCount: Int) -> OllamaGuideState {

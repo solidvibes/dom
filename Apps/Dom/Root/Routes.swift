@@ -75,7 +75,7 @@ private struct RouteDestinations: ViewModifier {
 }
 
 /// A list whose rows open a screen: on the iPhone they push it; on the Mac a letter shows on the right
-/// and a folder or label opens in the middle column (`AppModel.show`).
+/// and a folder or label opens in the middle column (`Navigation.show`).
 struct RouteList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @ViewBuilder let content: Content
