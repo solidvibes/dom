@@ -80,6 +80,8 @@ final class RuleOfferTests: XCTestCase {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: offer)
         wait(for: [gone], timeout: 5)
         XCTAssertEqual(try Data(contentsOf: folder.appending(path: ".dom/rules.json")), before)
+        let ideas = try Data(contentsOf: folder.appending(path: ".dom/rule-ideas.json"))
+        XCTAssertTrue(String(decoding: ideas, as: UTF8.self).contains(#""from\tfinanzamt\tother""#))
     }
 
     func testTheRuleMark() {

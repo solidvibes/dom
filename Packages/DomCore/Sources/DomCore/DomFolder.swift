@@ -45,6 +45,9 @@ public struct DomFolder: Sendable, Equatable {
     /// `.dom/rules.json`: the owner's sorting rules, in order. Written through `RuleStore`.
     public var rulesURL: URL { dataFolder.appending(path: "rules.json", directoryHint: .notDirectory) }
 
+    /// The rule ideas the owner declined (`RuleIdeaChoices`).
+    public var ruleIdeasURL: URL { dataFolder.appending(path: "rule-ideas.json", directoryHint: .notDirectory) }
+
     /// `.dom/tidy.json`: Dom Sorter's topic guesses for letters in old folders. Derived; only Dom Sorter writes it.
     public var tidyURL: URL { dataFolder.appending(path: "tidy.json", directoryHint: .notDirectory) }
 

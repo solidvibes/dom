@@ -7,14 +7,21 @@ struct InboxEmptyView: View {
 
     var body: some View {
         ScrollView {
-            Group {
-                if isFirst {
-                    AllSortedView(title: "Ready for your first letter.", message: Self.firstMessage)
-                } else {
-                    AllSortedView(message: Self.message)
+            VStack(spacing: 0) {
+                if RuleIdeaCard.isShown(model.filing) {
+                    RuleIdeaCard()
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
                 }
+                Group {
+                    if isFirst {
+                        AllSortedView(title: "Ready for your first letter.", message: Self.firstMessage)
+                    } else {
+                        AllSortedView(message: Self.message)
+                    }
+                }
+                .containerRelativeFrame([.horizontal, .vertical])
             }
-            .containerRelativeFrame([.horizontal, .vertical])
         }
         .background(DomTheme.paper)
         .refreshable { await model.refresh() }
