@@ -18,7 +18,7 @@ enum PreviewTour {
         NSApp.appearance = NSAppearance(named: .aqua)
         window.setFrame(NSRect(x: 0, y: 0, width: 1280, height: 720), display: true)
         window.center()
-        model.sidebar = .inbox
+        model.navigation.sidebar = .inbox
         try? await Task.sleep(for: .seconds(1))
         let frame = window.frame
         var lines = ["window \(Int(frame.minX)) \(Int(screen.frame.maxY - frame.maxY)) \(Int(frame.width)) \(Int(frame.height))"]
@@ -43,15 +43,15 @@ enum PreviewTour {
         try? await Task.sleep(for: .seconds(4))
 
         mark("letter")
-        if let id = scan?.details?.id { model.show(.document(id)) }
+        if let id = scan?.details?.id { model.navigation.show(.document(id)) }
         try? await Task.sleep(for: .seconds(5.5))
 
         mark("upcoming")
-        model.sidebar = .upcoming
+        model.navigation.sidebar = .upcoming
         try? await Task.sleep(for: .seconds(5.5))
 
         mark("folder")
-        model.sidebar = .folder("Car")
+        model.navigation.sidebar = .folder("Car")
         try? await Task.sleep(for: .seconds(5.5))
         mark("stop")
         try? await Task.sleep(for: .seconds(1))

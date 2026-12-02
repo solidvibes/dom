@@ -2,39 +2,71 @@
 import DomSorting
 import SwiftUI
 
-/// The model part of first run and Settings › Reading (owner, 2026-12-01): what reads now and a choice of the other
-/// while it can; with nothing to read with, Get model and the Ollama guide.
+/// The model part of first run and Settings › Reading (owner, 2026-12-02): one Model menu with every model that can
+/// read now, Ollama's and the built-in one; with nothing to read with, Get model and the Ollama guide.
 struct ModelSetup: View {
     @Bindable var reader: ReaderModel
 
     private var appName: String { Flavor.current.appName }
 
     var body: some View {
-        if !reader.available.isEmpty {
-            Picker("Read with", selection: Binding(get: { reader.source }, set: { reader.preferredSource = $0 })) {
-                ForEach(reader.available, id: \.self) { source in
-                    Text(label(source)).tag(ReadingSource?.some(source))
+        if reader.available.isEmpty {
+            if reader.offersDownload || reader.builtInDownload != .idle {
+                BuiltInModelRow(reader: reader)
+                Divider()
+            }
+            OllamaGuide(reader: reader)
+        } else {
+            Picker("Model", selection: choice) {
+                if reader.available.contains(.ollama) {
+                    ForEach(ollamaModels, id: \.self) { name in
+                        Text("\(name) (Ollama)").tag(ModelChoice?.some(.ollama(name)))
+                    }
+                }
+                if reader.builtInReady {
+                    Text("\(reader.builtIn.displayName) (built into \(appName))").tag(ModelChoice?.some(.builtIn))
                 }
             }
-        }
-        if reader.source == .ollama {
-            OllamaGuide(reader: reader)
-        }
-        if reader.builtInReady || reader.offersDownload || reader.builtInDownload != .idle {
-            BuiltInModelRow(reader: reader)
-        }
-        if reader.source == nil {
-            Divider()
-            OllamaGuide(reader: reader)
+            .task {
+                while !Task.isCancelled {
+                    await reader.refreshModels()
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+            if reader.builtInReady {
+                BuiltInModelRow(reader: reader)
+            }
         }
     }
 
-    private func label(_ source: ReadingSource) -> String {
-        switch source {
-        case .ollama: "Ollama · \(reader.ollamaInUse ?? "")"
-        case .builtIn: "\(reader.builtIn.displayName), built into \(appName)"
+    private var ollamaModels: [String] {
+        reader.installedModels.filter { !LocalModel.isCloud($0) }
+    }
+
+    private var choice: Binding<ModelChoice?> {
+        Binding {
+            switch reader.source {
+            case .ollama: reader.ollamaInUse.map { .ollama($0) }
+            case .builtIn: .builtIn
+            case nil: nil
+            }
+        } set: { choice in
+            switch choice {
+            case .ollama(let name):
+                reader.model = name
+                reader.preferredSource = .ollama
+            case .builtIn:
+                reader.preferredSource = .builtIn
+            case nil:
+                break
+            }
         }
     }
+}
+
+private enum ModelChoice: Hashable {
+    case ollama(String)
+    case builtIn
 }
 
 /// Get model: names the model and its size, asks, downloads with progress (can be cancelled), and can remove it again.
@@ -50,12 +82,10 @@ struct BuiltInModelRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if reader.builtInReady {
-                if reader.source == .builtIn {
-                    line(reader.isReadingOn ? "Reading with \(name), built into \(appName)." : "Ready to read with \(name), built into \(appName).")
-                } else {
-                    line("\(name) is on this Mac, built into \(appName).")
+                LabeledContent("\(name) is on this Mac (\(size))") {
+                    Button("Remove…") { confirmingRemove = true }
+                        .accessibilityLabel("Remove \(name)")
                 }
-                Button("Remove Model…") { confirmingRemove = true }
             } else {
                 switch reader.builtInDownload {
                 case .idle:

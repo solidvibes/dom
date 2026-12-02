@@ -171,4 +171,16 @@ struct ModelRouterTests {
         #expect(!builtIn.calls.isEmpty)
         #expect(ollama.calls.isEmpty)
     }
+
+    @Test func theGuideNamesWhatOllamaNeedsNext() {
+        func guide(checked: Bool = true, reachable: Bool = true, app: Bool = false, inUse: String? = nil, installed: Int = 0) -> OllamaGuideState {
+            ReadingEngine.guide(checked: checked, reachable: reachable, appInstalled: app, inUse: inUse, installedCount: installed)
+        }
+        #expect(guide(checked: false) == .checking)
+        #expect(guide(reachable: false) == .notInstalled)
+        #expect(guide(reachable: false, app: true) == .notRunning)
+        #expect(guide(installed: 0) == .getModel)
+        #expect(guide(installed: 2) == .chooseModel)
+        #expect(guide(inUse: "qwen3:8b", installed: 2) == .ready(model: "qwen3:8b"))
+    }
 }

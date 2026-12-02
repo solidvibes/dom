@@ -1,6 +1,7 @@
 import DomCore
 @testable import DomSorting
 import Foundation
+import Synchronization
 import Testing
 
 struct NoTextReader: TextReading {
@@ -9,8 +10,13 @@ struct NoTextReader: TextReading {
     }
 }
 
-final class TestClock: @unchecked Sendable {
-    var now = Harness.today
+final class TestClock: Sendable {
+    private let current = Mutex(Harness.today)
+
+    var now: Date {
+        get { current.withLock { $0 } }
+        set { current.withLock { $0 = newValue } }
+    }
 }
 
 /// What the apps learn about a read again: why it failed, and from the heartbeat what Dom Sorter is doing.
@@ -146,9 +152,10 @@ struct ReadAgainFeedbackTests {
     @Test func heartbeatSaysWhichLetterIsBeingReadAndWhatWaits() async throws {
         let h = try Harness()
         let first = try readAgainTests.letter(h, in: "Work")
-        var seen: ReaderHeartbeat?
-        h.model.whileAnswering = { seen = ReaderHeartbeat.read(in: h.folder) }
+        let saw = Mutex<ReaderHeartbeat?>(nil)
+        h.model.whileAnswering = { saw.withLock { $0 = ReaderHeartbeat.read(in: h.folder) } }
         await h.sorter().sortInbox()
+        let seen = saw.withLock { $0 }
 
         #expect(seen?.reading == first.id)
         #expect(seen?.queue == [first.id])

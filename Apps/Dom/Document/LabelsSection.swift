@@ -24,7 +24,7 @@ struct LabelsSection: View {
         ForEach(labels, id: \.self) { label in
             HStack(spacing: 0) {
                 Button {
-                    model.show(.label(label))
+                    model.navigation.show(.label(label))
                 } label: {
                     Label(label, systemImage: "tag")
                         .padding(.leading, 12)
@@ -61,6 +61,6 @@ struct LabelsSection: View {
 
     private func remove(_ label: String) {
         removed += 1
-        Task { await model.removeLabel(label, from: item) }
+        Task { await model.details.removeLabel(label, from: item) }
     }
 }

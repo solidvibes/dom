@@ -1,6 +1,7 @@
 import DomCore
 @testable import DomSorting
 import Foundation
+import Synchronization
 import Testing
 
 struct RuleSuggestionTests {
@@ -25,6 +26,35 @@ struct RuleSuggestionTests {
         try h.inboxFile("Scan.pdf", text)
         await h.sorter().sortInbox()
         return try #require(try h.details().first)
+    }
+
+    /// Read one at a time, a minute apart, so the Inbox upkeep takes them in this order.
+    func readInOrder(_ texts: [String]) async throws -> [DocumentID] {
+        var ids: [DocumentID] = []
+        for (index, text) in texts.enumerated() {
+            try h.inboxFile("Scan.pdf", text)
+            await h.sorter(now: Harness.today.addingTimeInterval(Double(index) * 60)).sortInbox()
+            ids += try h.details().map(\.id).filter { !ids.contains($0) }
+        }
+        return ids
+    }
+
+    func gatedSorter(_ gate: TopicGate) -> Sorter {
+        Sorter(
+            settings: h.settings, documentReader: gate, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
+        )
+    }
+
+    func suggestion(_ id: DocumentID) throws -> String? {
+        try DetailsStore(folder: h.folder).read(id)?.suggestedFolder
+    }
+
+    /// Waits until a pass ended with nothing waiting and `done` holds.
+    func waitUntil(_ sorter: Sorter, _ done: () throws -> Bool) async throws {
+        for await status in sorter.statusUpdates where status.activity == .allSorted {
+            if try done() { return }
+        }
     }
 
     // MARK: Targets
@@ -204,6 +234,51 @@ struct RuleSuggestionTests {
         #expect(try h.tags(first.fileName).first == "Apartment › Energy")
     }
 
+    @Test(.timeLimit(.minutes(1))) func aPauseDuringUpkeepStopsItAndTheNextPassFinishesIt() async throws {
+        let ids = try await readInOrder(["Made-up electricity bill", "Made-up electricity bill, second"])
+        try addRule(.to, "Max Mustermann", "Car")
+        h.model.topicAnswer = #"{"topic": "Fines"}"#
+        let gate = TopicGate(h.model)
+        let sorter = gatedSorter(gate)
+        gate.onFirstTopic = { await sorter.pause() }
+        await sorter.sortInbox()
+
+        #expect(try suggestion(ids[0]) == "Car/Fines")
+        #expect(try suggestion(ids[1]) == "Apartment", "Paused before the second letter")
+        #expect(h.model.topicCalls.count == 1)
+
+        await sorter.resume()
+        try await waitUntil(sorter) { try suggestion(ids[1]) == "Car/Fines" }
+        #expect(h.model.topicCalls.count == 2, "Only the letter left over is asked")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aRescanDuringUpkeepSkipsOnlyTheTopicQuestion() async throws {
+        try makeFolder("Other")
+        let ids = try await readInOrder([
+            "Made-up electricity bill", "Made-up electricity bill, second", "Made-up car insurance letter",
+        ])
+        try addRule(.from, "Kestrel", "Other")
+        try addRule(.to, "Max Mustermann", "Car")
+        h.model.topicAnswer = #"{"topic": "Fines"}"#
+        let gate = TopicGate(h.model)
+        let sorter = gatedSorter(gate)
+        gate.onFirstTopic = { await sorter.rescan() }
+        let seenAtSecondQuestion = Mutex<[String?]>([])
+        gate.onLaterTopic = {
+            let now = [ids[2], ids[1]].map { (try? suggestion($0)) ?? nil }
+            seenAtSecondQuestion.withLock { $0 = now }
+        }
+        await sorter.rescan()
+        try await waitUntil(sorter) { try suggestion(ids[1]) == "Car/Fines" }
+
+        #expect(try suggestion(ids[0]) == "Car/Fines")
+        #expect(
+            seenAtSecondQuestion.withLock { $0 } == ["Other", "Apartment"],
+            "The first pass skipped the second topic question, still applied the plain folder rule, and the next pass asked"
+        )
+        #expect(h.model.topicCalls.count == 2)
+    }
+
     @Test func aFiledLetterIsNeverReSuggested() async throws {
         let first = try await readOne("Made-up electricity bill")
         var filed = try #require(try DetailsStore(folder: h.folder).read(first.id))
@@ -238,5 +313,47 @@ struct RuleSuggestionTests {
         #expect(target("Work", suggested: "Car") == .folder("Work"))
         #expect(target("Work/Norvik GmbH", suggested: "Work/Norvik GmbH/Expenses") == .folder("Work/Norvik GmbH/Expenses"))
         #expect(target("Work/Norvik GmbH", suggested: "Work/Other GmbH/Payroll") == .askTopic(in: FolderPath(path: "Work/Norvik GmbH")!, topics: topics.workTopics))
+    }
+}
+
+/// Passes every call to the fake model; runs `onFirstTopic` during the first topic question and `onLaterTopic`
+/// during each one after, before it is answered.
+final class TopicGate: DocumentReading {
+    private struct State {
+        var topicCalls = 0
+        var onFirstTopic: (@Sendable () async -> Void)?
+        var onLaterTopic: (@Sendable () async -> Void)?
+    }
+
+    private let model: FakeModel
+    private let state = Mutex(State())
+
+    init(_ model: FakeModel) {
+        self.model = model
+    }
+
+    var onFirstTopic: (@Sendable () async -> Void)? {
+        get { state.withLock { $0.onFirstTopic } }
+        set { state.withLock { $0.onFirstTopic = newValue } }
+    }
+
+    var onLaterTopic: (@Sendable () async -> Void)? {
+        get { state.withLock { $0.onLaterTopic } }
+        set { state.withLock { $0.onLaterTopic = newValue } }
+    }
+
+    func installedModels() async throws -> [String] {
+        try await model.installedModels()
+    }
+
+    func answer(model name: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
+        if messages[0].content.contains("Pick the topic folder") {
+            let hook = state.withLock { state in
+                state.topicCalls += 1
+                return state.topicCalls == 1 ? state.onFirstTopic : state.onLaterTopic
+            }
+            await hook?()
+        }
+        return try await model.answer(model: name, messages: messages, format: format, timeout: timeout)
     }
 }

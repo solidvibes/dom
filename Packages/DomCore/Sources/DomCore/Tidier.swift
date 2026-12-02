@@ -27,6 +27,26 @@ public struct TidyResult: Equatable, Sendable {
     /// Letters no longer filed in `from` (moved, refiled, guessed again or no longer ruled meanwhile): not touched, not counted.
     /// Also a letter whose file moved but whose details couldn't be written; Dom Sorter puts them right.
     public var skipped = 0
+
+    /// "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance."
+    public var stayedMessage: String {
+        let moved = filings.count
+        let start = moved == 0
+            ? "\(Self.letters(left)) stayed in \(from.display)"
+            : "Moved \(moved) of \(Self.letters(moved + left)). \(left) stayed in \(from.display)"
+        let why = switch (nameTaken, left) {
+        case (0, _): "."
+        case (1, 1): " because a file with the same name is already in \(to.display)."
+        case let (taken, left) where taken == left: " because files with the same names are already in \(to.display)."
+        case (1, _): ". 1 has the same name as a file already in \(to.display)."
+        case let (taken, _): ". \(taken) have the same names as files already in \(to.display)."
+        }
+        return start + why
+    }
+
+    private static func letters(_ count: Int) -> String {
+        count == 1 ? "1 letter" : "\(count) letters"
+    }
 }
 
 /// Moves the letters of a tidy-up suggestion into their topic folder (or a To rule's folder), on the owner's tap

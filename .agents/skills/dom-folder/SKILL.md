@@ -1,12 +1,12 @@
 ---
 name: dom-folder
-description: Use when code moves, renames or tags files in the Dom folder, makes folders in it, writes Finder tags, thumbnails, the topic list or the sorting rules — Filer, FolderEditor, FolderPath, SuggestionTag, LabelTags, PathUpkeep, DetailsEditor, TopicList, TopicStore, SortingRules, RuleStore, RuleSuggestion, AddresseeRequest, TidyGuesses, TidyUpkeep, TidyPlan, Tidier, ThumbnailMaker, ThumbnailUpkeep.
+description: Use when code moves, renames or tags files in the Dom folder, makes folders in it, writes Finder tags, thumbnails, the topic list or the sorting rules — Filer, FolderEditor, FolderPath, SuggestionTag, LabelTags, PathUpkeep, DetailsEditor, TopicList, TopicStore, SortingRules, RuleStore, RuleSuggestion, AddresseeRequest, TidyGuesses, TidyUpkeep, TidyPlan, Tidier, ThumbnailMaker, ThumbnailUpkeep, RuleUpkeep.
 ---
 
 # Moving files and writing tags in the Dom folder
 
 > What it does lives in `docs/how-it-works/dom-folder.md`.
-> This rule covers: `Packages/DomCore/Sources/DomCore/{Filer,FolderEditor,FolderPath,SuggestionTag,LabelTags,DetailsEditor,TopicList,SortingRules,RuleStore,TidyGuesses,TidyPlan,Tidier}.swift` and `DomSorting/{PathUpkeep,RuleSuggestion,TidyUpkeep,TopicGuess,AddresseeRequest,ThumbnailMaker,ThumbnailUpkeep}.swift`.
+> This rule covers: `Packages/DomCore/Sources/DomCore/{Filer,FolderEditor,FolderPath,SuggestionTag,LabelTags,DetailsEditor,TopicList,SortingRules,RuleStore,TidyGuesses,TidyPlan,Tidier}.swift` and `DomSorting/{PathUpkeep,RuleSuggestion,RuleUpkeep,TidyUpkeep,TopicGuess,AddresseeRequest,ThumbnailMaker,ThumbnailUpkeep}.swift`.
 
 - Every move of a document goes through `Filer`; every new folder through `FolderEditor` (`add` for a top folder, `addSubfolder` below one, which `Filer` uses too): coordinated, never replacing (`FileMover`, `Coordinated.createFolder`). A folder below a top folder is made only when the owner files into it or taps New subfolder; "File all as suggested" may make the folder of a topic already on the list (never a new topic or employer), and Dom Sorter never makes one.
 - A folder path from outside (the model, the owner, a stored details file) becomes a `FolderPath` before it touches the disk. Free text is one cleaned name; never join raw strings into a path.

@@ -20,9 +20,9 @@ enum WindowShots {
 
         let letter = model.library?.inbox.first { $0.details?.sender == "Tallow Creek Electric" }?.details?.id
         let scenes: [(String, () -> Void)] = [
-            ("01-letter", { if let letter { model.show(.document(letter)) } }),
-            ("02-upcoming", { model.sidebar = .upcoming }),
-            ("03-folder", { model.sidebar = .folder("Car") }),
+            ("01-letter", { if let letter { model.navigation.show(.document(letter)) } }),
+            ("02-upcoming", { model.navigation.sidebar = .upcoming }),
+            ("03-folder", { model.navigation.sidebar = .folder("Car") }),
         ]
         for (name, show) in scenes {
             show()

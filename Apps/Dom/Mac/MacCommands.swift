@@ -56,8 +56,8 @@ struct MacCommands: Commands {
         }
         CommandMenu("Letters") {
             Button("Search") {
-                model.sidebar = .search
-                model.isSearchPresented = true
+                model.navigation.sidebar = .search
+                model.navigation.isSearchPresented = true
             }
             .keyboardShortcut("f")
             Button("Refresh") {

@@ -2,6 +2,43 @@
 import Foundation
 import Testing
 
+struct TidyResultMessageTests {
+    func result(moved: Int, left: Int, nameTaken: Int) -> TidyResult {
+        let id = FactsSample.id(1)
+        let filing = Filing(
+            id: id, from: URL(filePath: "/Dom/Car/Kestrel/A.pdf"), to: URL(filePath: "/Dom/Car/Insurance/A.pdf"),
+            folder: "Car/Insurance", stateBefore: .filed, folderBefore: "Car/Kestrel", fileNameBefore: "A.pdf"
+        )
+        return TidyResult(
+            from: FolderPath(path: "Car/Kestrel")!, to: FolderPath(path: "Car/Insurance")!,
+            filings: Array(repeating: TidyFiling(filing: filing, labelsBefore: nil, labelsAfter: nil), count: moved),
+            left: left, nameTaken: nameTaken
+        )
+    }
+
+    @Test func everyBranchOfTheStayedMessage() {
+        #expect(result(moved: 3, left: 1, nameTaken: 0).stayedMessage == "Moved 3 of 4 letters. 1 stayed in Car › Kestrel.")
+        #expect(result(moved: 0, left: 1, nameTaken: 0).stayedMessage == "1 letter stayed in Car › Kestrel.")
+        #expect(result(moved: 0, left: 2, nameTaken: 0).stayedMessage == "2 letters stayed in Car › Kestrel.")
+        #expect(
+            result(moved: 3, left: 1, nameTaken: 1).stayedMessage
+                == "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance."
+        )
+        #expect(
+            result(moved: 1, left: 2, nameTaken: 2).stayedMessage
+                == "Moved 1 of 3 letters. 2 stayed in Car › Kestrel because files with the same names are already in Car › Insurance."
+        )
+        #expect(
+            result(moved: 0, left: 3, nameTaken: 1).stayedMessage
+                == "3 letters stayed in Car › Kestrel. 1 has the same name as a file already in Car › Insurance."
+        )
+        #expect(
+            result(moved: 2, left: 3, nameTaken: 2).stayedMessage
+                == "Moved 2 of 5 letters. 3 stayed in Car › Kestrel. 2 have the same names as files already in Car › Insurance."
+        )
+    }
+}
+
 struct TidierTests {
     /// Every file under the Dom folder (details and tidy.json included), as relative paths.
     func listing(_ f: DomFixture) throws -> Set<String> {

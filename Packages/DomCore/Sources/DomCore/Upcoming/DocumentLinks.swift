@@ -3,7 +3,8 @@ import Foundation
 /// Which documents belong to a calendar event or reminder. Dom keeps the link in the document's details
 /// (`linkedEvents`) and in the `dom://document/<id>` link of the reminders and events it made.
 public struct DocumentLinks {
-    private static let link = #/dom://document/([0-9a-f]{64})/#
+    // Immutable value, never reassigned.
+    nonisolated(unsafe) private static let link = #/dom://document/([0-9a-f]{64})/#
     private let store: DetailsStore
 
     public init(folder: DomFolder) {
