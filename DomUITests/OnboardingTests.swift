@@ -1,28 +1,52 @@
 import XCTest
 
-/// First open on the iPhone with no folder chosen yet: the folder pick, with the line for someone who has no Dom folder,
-/// and the sample letters that need no folder at all.
+/// First open on the iPhone with no folder chosen yet: what Dom is, what it is built on, the folder, and the sample
+/// letters that need no folder at all. `-firstRunDone NO` starts it again whatever an earlier run left behind.
 final class OnboardingTests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
+        app.launchArguments = ["-firstRunDone", "NO", "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
         app.launch()
     }
 
-    func testChooseFolderSaysHowToMakeOne() {
-        XCTAssertTrue(element("Choose your Dom Test folder").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("No Dom Test folder yet? Make a folder called Dom Test in iCloud Drive › Documents and choose it.").exists)
+    func testFirstRunWalksToTheFolder() {
+        XCTAssertTrue(element("Welcome to Dom Test").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Any document, one Inbox").exists)
+        XCTAssertTrue(element("Sorted by local intelligence").exists)
+        screenshot("Welcome")
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(element("Built on what you already have").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Open source and free").exists)
+        XCTAssertTrue(app.links["Solid Vibes"].exists)
+        screenshot("Built on what you already have")
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(element("Where your documents live").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("iCloud Drive › Documents › Dom Test").exists)
         XCTAssertTrue(app.buttons["Choose Folder"].exists)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Choose folder"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        screenshot("Choose folder")
+    }
+
+    func testDueDatesCanWait() {
+        app.terminate()
+        app.launchArguments += ["-DomFirstRunStep", "dueDates"]
+        app.launch()
+        XCTAssertTrue(element("Never miss a due date").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Allow Reminders and Calendar"].exists)
+        screenshot("Due dates")
+        app.buttons["Not Now"].tap()
+        XCTAssertFalse(element("Never miss a due date").waitForExistence(timeout: 2))
     }
 
     func testTryWithSampleLetters() {
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(element("Built on what you already have").waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
         let tryButton = app.buttons["Try with Sample Letters"]
         XCTAssertTrue(tryButton.waitForExistence(timeout: 10))
         tryButton.tap()
@@ -52,7 +76,7 @@ final class OnboardingTests: XCTestCase {
         screenshot("Sample Folders")
 
         bar.tap()
-        XCTAssertTrue(element("Choose your Dom Test folder").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Where your documents live").waitForExistence(timeout: 10))
     }
 
     private func screenshot(_ name: String) {

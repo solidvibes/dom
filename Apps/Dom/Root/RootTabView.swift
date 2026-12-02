@@ -3,10 +3,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 #if os(iOS)
-/// Inbox · Upcoming · Folders · Search: a floating glass bar sized like iOS 26's own, with the round Scan button beside it.
-/// The Scan button zooms into the scanner and back; holding it also offers Add from Files. The bar steps aside while a screen is pushed, so its actions stay clear.
+/// Inbox · Upcoming · Folders · Search: a floating glass bar sized like iOS 26's own, with the round + button beside it.
+/// + opens a small sheet with Scan and Browse; Scan zooms from + into the scanner and back. The bar steps aside while a screen is pushed, so its actions stay clear.
 /// On a wide screen (the iPhone Duo open) iOS's own tab bar takes over: a column on the right edge, under the screen's actions,
-/// as Mail does on the Duo. Scan is its last item, so it stays at the bottom on every screen.
+/// as Mail does on the Duo. + is its last item, so it stays at the bottom on every screen.
 struct RootTabView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -16,6 +16,9 @@ struct RootTabView: View {
     @State private var barsHeight: CGFloat = 0
     /// The home indicator's inset. The tab bar is placed from it, because iOS 26 doesn't let it ignore the safe area here.
     @State private var bottomInset: CGFloat = 0
+    @State private var showsAdd = false
+    /// What the add sheet's choice starts once the sheet is gone, so the scanner or Files doesn't open over it.
+    @State private var addChoice: AddChoice?
 
     var body: some View {
         @Bindable var model = model
@@ -34,7 +37,7 @@ struct RootTabView: View {
                 SearchView().hidingSystemTabBar(!usesSystemTabBar)
             }
             if usesSystemTabBar {
-                Tab("Scan", systemImage: "doc.viewfinder", value: RootTab.scan) { Color.clear }
+                Tab("Add", systemImage: "plus", value: RootTab.add) { Color.clear }
             }
         }
         .environment(\.floatingBarsHeight, barsHeight)
@@ -56,9 +59,7 @@ struct RootTabView: View {
                             .padding(.horizontal, 21)
                     }
                     if !isPushed && !usesSystemTabBar {
-                        DomTabBar(selection: $navigation.tab, scanZoom: scanZoom, addFromFiles: { model.isImporting = true }) {
-                            Task { await model.startScan() }
-                        }
+                        DomTabBar(selection: $navigation.tab, scanZoom: scanZoom, add: { showsAdd = true }, choose: start)
                         .frame(maxWidth: DomTheme.readableWidth)
                         .padding(.bottom, DomTabBar.bottomGap - bottomInset)
                             .transition(reduceMotion ? .opacity : .offset(y: 120).combined(with: .opacity))
@@ -75,6 +76,17 @@ struct RootTabView: View {
         .onChange(of: model.navigation.tab) { _, tab in
             if tab == .search && model.navigation.searchPath.isEmpty { model.navigation.isSearchPresented = true }
         }
+        .sheet(isPresented: $showsAdd, onDismiss: {
+            if let choice = addChoice {
+                addChoice = nil
+                start(choice)
+            }
+        }) {
+            AddSheet { choice in
+                addChoice = choice
+                showsAdd = false
+            }
+        }
         .fileImporter(isPresented: $model.isImporting, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
             guard case .success(let files) = result, !files.isEmpty else { return }
             model.navigation.tab = .inbox
@@ -88,15 +100,22 @@ struct RootTabView: View {
 
     private var usesSystemTabBar: Bool { sizeClass == .regular }
 
-    /// Picking Scan in iOS's tab bar starts a scan and leaves the tab as it was.
+    /// Picking + in iOS's tab bar opens the add sheet and leaves the tab as it was.
     private var selection: Binding<RootTab> {
         Binding {
             .tab(model.navigation.tab)
         } set: { picked in
             switch picked {
             case .tab(let tab): model.navigation.tab = tab
-            case .scan: Task { await model.startScan() }
+            case .add: showsAdd = true
             }
+        }
+    }
+
+    private func start(_ choice: AddChoice) {
+        switch choice {
+        case .scan: Task { await model.startScan() }
+        case .browse: model.isImporting = true
         }
     }
 
@@ -112,7 +131,7 @@ struct RootTabView: View {
 
 private enum RootTab: Hashable {
     case tab(DomTab)
-    case scan
+    case add
 }
 
 private extension View {
@@ -121,7 +140,7 @@ private extension View {
     }
 }
 
-/// The glass bar and the round Scan button, drawn by Dom because iOS's own bar fills the width.
+/// The glass bar and the round + button, drawn by Dom because iOS's own bar fills the width.
 /// Height, bottom gap, side margins, pill, icon and label sizes are measured from iOS 26's tab bar on an iPhone 17.
 struct DomTabBar: View {
     static let scanID = "scan"
@@ -133,8 +152,8 @@ struct DomTabBar: View {
     @Namespace private var pill
     @Binding var selection: DomTab
     let scanZoom: Namespace.ID
-    let addFromFiles: () -> Void
-    let scan: () -> Void
+    let add: () -> Void
+    let choose: (AddChoice) -> Void
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
@@ -150,9 +169,9 @@ struct DomTabBar: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Tabs")
 
-                Button(action: scan) {
-                    Image(systemName: "doc.viewfinder")
-                        .font(.system(size: 24, weight: .medium))
+                Button(action: add) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(DomTheme.onPrimary)
                         .frame(width: Self.height, height: Self.height)
                         .contentShape(.circle)
@@ -160,13 +179,10 @@ struct DomTabBar: View {
                 .buttonStyle(.plain)
                 .domGlass(.regular.tint(DomTheme.ink).interactive(), solid: DomTheme.ink, in: .circle)
                 .matchedTransitionSource(id: Self.scanID, in: scanZoom)
-                .contextMenu {
-                    Button("Scan Letter", systemImage: "doc.viewfinder", action: scan)
-                    Button("Add from Files", systemImage: "folder", action: addFromFiles)
-                }
-                .accessibilityLabel("Scan")
-                .accessibilityHint("Scans a paper letter into Inbox.")
-                .accessibilityAction(named: "Add from Files", addFromFiles)
+                .accessibilityLabel("Add")
+                .accessibilityHint("Scan a paper letter or browse Files for PDFs and photos.")
+                .accessibilityAction(named: "Scan") { choose(.scan) }
+                .accessibilityAction(named: "Browse Files") { choose(.browse) }
             }
         }
         .padding(.horizontal, 21)

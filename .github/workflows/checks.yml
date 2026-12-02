@@ -41,12 +41,16 @@ jobs:
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "site=$site" >> "$GITHUB_OUTPUT"
 
-  app:
+  # The iPhone and Mac builds run side by side on two Macs; the run takes as long as the slower one.
+  ios:
+    name: app · iPhone
     needs: changes
     # Runs when the changes job says so, and also when that job failed, so a broken filter never skips the build.
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    # GitHub's standard Mac with Xcode 27, free for a public repo. Sometimes GitHub finds no Mac for it and
+    # gives up after 15 minutes ("not acquired by Runner"); re-run the failed jobs.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +63,8 @@ jobs:
           path: |
             ${{ runner.temp }}/spm
             ${{ runner.temp }}/cas
-          key: xcode-27.2-${{ hashFiles('project.yml') }}-${{ github.sha }}
-          restore-keys: xcode-27.2-${{ hashFiles('project.yml') }}-
+          key: xcode-27.2-ios-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          restore-keys: xcode-27.2-ios-${{ hashFiles('project.yml') }}-
       # The OCR tests need Apple's text-recognition model, which the CI virtual Mac cannot run.
       - run: swift test --package-path Packages/DomCore --skip TextReaderTests -Xswiftc -warnings-as-errors
       - name: Install XcodeGen 2.46.0 (checksum verified)
@@ -74,10 +78,50 @@ jobs:
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
           -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
           CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/cas" -quiet
+
+  mac:
+    name: app · Mac
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s "$XCODE"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/spm
+            ${{ runner.temp }}/cas
+          key: xcode-27.2-macos-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          restore-keys: xcode-27.2-macos-${{ hashFiles('project.yml') }}-
+      - name: Install XcodeGen 2.46.0 (checksum verified)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - run: xcodegen generate
       - run: >-
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
           -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
           CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/cas" -quiet
+
+  # The check branch protection asks for: passes when both builds passed or were skipped.
+  app:
+    needs: [ios, mac]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          IOS: ${{ needs.ios.result }}
+          MAC: ${{ needs.mac.result }}
+        run: |
+          echo "iPhone: $IOS, Mac: $MAC"
+          [[ "$IOS" =~ ^(success|skipped)$ && "$MAC" =~ ^(success|skipped)$ ]]
 
   site:
     needs: changes
