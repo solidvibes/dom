@@ -10,5 +10,5 @@ description: Use when code changes the Sorter actor's pass or a step it runs —
 
 - A pass step is a struct given `folder`, `store` and the reader that does one job and returns an outcome. It writes through `store` and returns every `DocumentDetails` it wrote; the actor merges them into `known`. A step never calls the actor's `save(_:)`.
 - Only the actor pauses, throws or catches `SorterBlocked`, waits for iCloud (`waitForICloud`), writes the heartbeat and logs. A step holds no `Logger`: it returns failures (`id` and error) and counts, and the actor logs them with `id.short`, counts and enum values only.
-- Closures a step takes from the actor are `@Sendable` and `async` (`isPaused`, `mayAskTopic`, `model`), so a step reads pass state at the moment it needs it.
+- Closures that read pass state are `@Sendable` and `async` (`isPaused`, `mayAskTopic`, `model`), so a step reads it at the moment it needs it; plain functions of details (`recordedURL`) are `@Sendable` only.
 - Time comes from the injected `now` and `sleep`, never `Date()` or `Task.sleep` inside the actor. A test fake for `sleep` suspends until the test wakes it and ends on cancel; one that returns at once makes follow-up passes loop.
