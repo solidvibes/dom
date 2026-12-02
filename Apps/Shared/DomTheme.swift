@@ -25,6 +25,8 @@ enum DomTheme {
     static let testBadge = Color(hex: 0xFF9500)
     /// The selected tab's pill.
     static let tabPill = line
+    /// The widest a list column gets on the iPhone, its 20 pt side margins included; wider screens (the iPhone Duo open) centre it.
+    static let readableWidth: CGFloat = 680
     /// Behind the tab bar and toasts when Reduce Transparency is on.
     static let solidBar = surface
 }
@@ -46,8 +48,9 @@ extension View {
     }
 
     /// Paper behind a List or Form instead of the system's grey.
+    /// On a wide iPhone screen (the iPhone Duo open) the rows keep a phone-wide column in the middle.
     func domList() -> some View {
-        scrollContentBackground(.hidden).background(DomTheme.paper)
+        modifier(DomList())
     }
 
     /// A whole-screen state (empty, loading, error) on Paper instead of the system background.
@@ -58,6 +61,20 @@ extension View {
     /// Surface behind the rows of a List or Form section. On the Mac a selectable row draws its own selection (`RouteLink`).
     func domRows() -> some View {
         listRowBackground(DomTheme.surface)
+    }
+}
+
+private struct DomList: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            #if os(iOS)
+            .safeAreaPadding(.horizontal, max(0, (width - DomTheme.readableWidth) / 2))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            #endif
+            .background(DomTheme.paper)
     }
 }
 
