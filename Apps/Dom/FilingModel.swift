@@ -48,6 +48,7 @@ struct RuleOffer: Identifiable {
 final class FilingModel {
     static let undoDuration: Duration = .seconds(8)
     static let recentFoldersKey = "recentFolders"
+    static let laterIdeasKey = "ruleIdeasLater"
 
     unowned let app: AppModel
 
@@ -60,11 +61,17 @@ final class FilingModel {
     /// After a tidy-up where letters stayed: why, per suggestion, shown on its card.
     private(set) var tidyStayed: [TidySuggestion.ID: String] = [:]
     private(set) var undoOffer: UndoOffer?
+    /// Rule ideas this device hid with Later; the Inbox card comes back when an idea not in here appears.
+    private(set) var laterIdeas: Set<String>
+    /// "Saved. Dom puts the next letter from Kestrel in Car." after Always on the Inbox card, for a few seconds.
+    private(set) var ideaSaved: String?
+    private(set) var isSavingIdea = false
     private(set) var isFilingAll = false
 
     init(app: AppModel) {
         self.app = app
         recentFolders = RecentFolders(app.defaults.stringArray(forKey: Self.recentFoldersKey) ?? [])
+        laterIdeas = Set(app.defaults.stringArray(forKey: Self.laterIdeasKey) ?? [])
     }
 
     /// Ready letters "File all as suggested" would move.
@@ -111,11 +118,13 @@ final class FilingModel {
     }
 
     /// Always changes that sender's From rule, or adds one at the bottom, then says whether it wins for this letter.
-    /// Just this once remembers nothing.
+    /// Just this once writes no rule, and Dom won't offer that sender and folder as a rule idea later.
     func answerRuleOffer(always: Bool) async {
-        guard let offer = ruleOffer else { return }
-        guard always, let folder = app.folder else {
+        guard let offer = ruleOffer, let folder = app.folder else { return }
+        guard always else {
             ruleOffer = nil
+            try? RuleIdeaChoices.decline(RuleIdea.key(kind: .from, name: offer.sender, folder: offer.folder), in: folder)
+            await app.refresh()
             return
         }
         let store = RuleStore(folder: folder)
@@ -154,6 +163,64 @@ final class FilingModel {
             if ruleOffer?.id == offer.id { ruleOffer = nil }
         }
         await app.refresh()
+    }
+
+    // MARK: Rule ideas
+
+    /// The ideas the Inbox card shows: none while the filing question or Undo shows, or while Later hides them all.
+    var cardIdeas: [RuleIdea] {
+        let ideas = app.ruleIdeas
+        guard ruleOffer == nil, undoOffer == nil, ideas.contains(where: { !laterIdeas.contains($0.id) }) else { return [] }
+        return ideas
+    }
+
+    /// "Always put letters from Kestrel in Car?" or "Always put letters to Example Ventures in Example Ventures?"
+    static func ideaQuestion(_ idea: RuleIdea) -> String {
+        "Always put letters \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)?"
+    }
+
+    /// "4 letters from them are there already."
+    static func ideaReason(_ idea: RuleIdea) -> String {
+        "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already."
+    }
+
+    /// Adds the idea as a rule at the bottom; on the Inbox card, says what it does for a few seconds.
+    /// `nil`, or why it couldn't be saved.
+    @discardableResult
+    func addIdea(_ idea: RuleIdea, fromCard: Bool) async -> String? {
+        guard !isSavingIdea else { return nil }
+        isSavingIdea = true
+        defer { isSavingIdea = false }
+        if let problem = await app.organize.saveRule(idea.rule) {
+            if fromCard { app.notice = Notice(title: "Couldn't save the rule", message: problem) }
+            return problem
+        }
+        guard fromCard else { return nil }
+        let message = "Saved. Dom puts the next letter \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)."
+        ideaSaved = message
+        AccessibilityNotification.Announcement(message).post()
+        Task {
+            try? await Task.sleep(for: Self.undoDuration)
+            if ideaSaved == message { ideaSaved = nil }
+        }
+        return nil
+    }
+
+    /// No thanks: Dom never offers this sender (or addressee) and folder again, on any device.
+    func declineIdea(_ idea: RuleIdea) async {
+        guard let folder = app.folder else { return }
+        do {
+            try RuleIdeaChoices.decline(idea.id, in: folder)
+        } catch {
+            app.notice = Notice(title: "Couldn't save that", message: "Check that iCloud Drive is on, then try again.")
+        }
+        await app.refresh()
+    }
+
+    /// Later: hides the card on this device until a new idea appears; Settings still lists them.
+    func hideIdeasForNow() {
+        laterIdeas = Set(app.ruleIdeas.map(\.id))
+        app.defaults.set(Array(laterIdeas).sorted(), forKey: Self.laterIdeasKey)
     }
 
     // MARK: Recent folders
