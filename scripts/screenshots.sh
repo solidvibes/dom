@@ -1,13 +1,20 @@
 #!/bin/bash
 # Takes the raw iPhone store screenshots on the sample letters (Samples/Dom), light and dark, in the iPhone 17 Pro Max
 # Simulator: build/screenshots/iphone-6.9/<light|dark>/NN-<name>.png. Then scripts/store-assets.py frames them.
+# `scripts/screenshots.sh duo`: the same on the iPhone Duo Simulator's big inner screen, into build/screenshots/iphone-duo.
+# Open the Duo first (Simulator › Device › Posture › Open); no command line sets the fold.
 # Never the real Dom folder. Waits while another xcodebuild runs: one build at a time on this Mac.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-DEVICE="iPhone 17 Pro Max"
-OUT="$PWD/build/screenshots/iphone-6.9"
+if [ "${1:-}" = duo ]; then
+  DEVICE="iPhone Duo"
+  OUT="$PWD/build/screenshots/iphone-duo"
+else
+  DEVICE="iPhone 17 Pro Max"
+  OUT="$PWD/build/screenshots/iphone-6.9"
+fi
 DERIVED="${TMPDIR:-/tmp}/DomScreenshotsDerivedData"
 
 while pgrep -x xcodebuild >/dev/null; do echo "Waiting for another xcodebuild…"; sleep 20; done
@@ -29,6 +36,10 @@ for mode in light dark; do
     -only-testing:DomUITests/StoreScreenshots -quiet
   count=$(find "$OUT/$mode" -name '*.png' | wc -l | tr -d ' ')
   [ "$count" -eq 5 ] || { echo "❌ $mode: $count of 5 screenshots"; exit 1; }
+  if [ "$DEVICE" = "iPhone Duo" ]; then
+    width=$(sips -g pixelWidth "$OUT/$mode/01-inbox.png" | awk '/pixelWidth/ { print $2 }')
+    [ "$width" -gt 1500 ] || { echo "❌ Taken on the Duo's small outer screen. Open the Duo and run again."; exit 1; }
+  fi
 done
 
 xcrun simctl ui "$DEVICE" appearance light

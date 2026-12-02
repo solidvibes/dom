@@ -68,7 +68,9 @@ struct UpcomingContent: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             ViewSwitch(mode: $mode)
                 .padding(.horizontal, 20)
+                .frame(maxWidth: DomTheme.readableWidth)
                 .padding(.bottom, 8)
+                .frame(maxWidth: .infinity)
                 .background(DomTheme.paper)
         }
         .onChange(of: mode) { _, mode in

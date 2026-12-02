@@ -52,6 +52,7 @@ struct RootTabView: View {
                         DomTabBar(selection: $model.tab, scanZoom: scanZoom, addFromFiles: { model.isImporting = true }) {
                             Task { await model.startScan() }
                         }
+                        .frame(maxWidth: DomTheme.readableWidth)
                         .padding(.bottom, DomTabBar.bottomGap - bottomInset)
                             .transition(reduceMotion ? .opacity : .offset(y: 120).combined(with: .opacity))
                     }

@@ -53,8 +53,9 @@ end
 
 # deliver reports success here but uploads nothing for these display types, so talk to the API directly.
 SCREENSHOT_TYPES = {
-  'ios' => ['IOS', 'APP_IPHONE_67'],    # 6.9" iPhone, 1320x2868
-  'osx' => ['MAC_OS', 'APP_DESKTOP'],   # Mac, 2880x1800
+  'ios' => ['IOS', 'APP_IPHONE_67'],        # 6.9" iPhone, 1320x2868
+  'ios-duo' => ['IOS', 'APP_IPHONE_DUO'],   # iPhone Duo, inner screen, 2853x2007
+  'osx' => ['MAC_OS', 'APP_DESKTOP'],       # Mac, 2880x1800
 }.freeze
 
 def upload_screenshots(version, platform, path)
@@ -134,12 +135,13 @@ platform :ios do
     UI.success("Uploaded to App Store Connect (iOS)")
   end
 
-  # Replaces the version's iPhone screenshots with the framed set in fastlane/screenshots/ios (made by
+  # Replaces the version's iPhone screenshots with the framed sets in fastlane/screenshots/ios and ios-duo (made by
   # scripts/screenshots.sh and scripts/store-assets.py). No metadata, no binary, never submits.
   # fastlane ios screenshots version:1.0
-  desc "Upload the framed iPhone screenshots to App Store Connect"
+  desc "Upload the framed iPhone and iPhone Duo screenshots to App Store Connect"
   lane :screenshots do |options|
     upload_screenshots(options.fetch(:version), 'ios', File.join(__dir__, 'screenshots/ios'))
+    upload_screenshots(options.fetch(:version), 'ios-duo', File.join(__dir__, 'screenshots/ios-duo'))
   end
 end
 

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One letter: the summary card, its labels, the pages, the details Dom read (editable), and where it goes.
 /// While editing, the card and labels give way to the fields and the pages stay in view, smaller.
-/// On the Mac, from a detail column 720 pt wide, the pages fill the right and the rest scrolls on the left.
+/// From 720 pt wide (a Mac detail column, the iPhone Duo open), the pages fill the right and the rest scrolls on the left.
 struct DocumentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,7 +17,7 @@ struct DocumentView: View {
     @State private var isAsking = false
     @State private var size: CGSize = .zero
 
-    /// The Mac detail width from which the pages sit beside the card.
+    /// The width from which the pages sit beside the card.
     static let wideWidth: CGFloat = 720
 
     var body: some View {
@@ -54,7 +54,6 @@ struct DocumentView: View {
 
     @ViewBuilder
     private func layout(item: LibraryItem, details: DocumentDetails, folder: (path: FolderPath, isNew: Bool)?) -> some View {
-        #if os(macOS)
         if size == .zero {
             // One empty frame while the column is measured, so the letter doesn't jump from narrow to wide.
             DomTheme.paper
@@ -70,9 +69,6 @@ struct DocumentView: View {
         } else {
             form(item: item, details: details, folder: folder, showsPages: true)
         }
-        #else
-        form(item: item, details: details, folder: folder, showsPages: true)
-        #endif
     }
 
     private func form(item: LibraryItem, details: DocumentDetails, folder: (path: FolderPath, isNew: Bool)?, showsPages: Bool) -> some View {
