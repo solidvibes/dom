@@ -1,10 +1,10 @@
-# Checks for every pull request and every push to main. The site build runs only when site/ changes.
+# Checks for every pull request. A merge to main is not checked again: its pull request just was.
+# The app build runs only when the pull request touches something the app is built from, the site
+# build only when site/ changes. A skipped job still counts as passed for branch protection.
 name: Checks
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -18,18 +18,52 @@ env:
   XCODE: /Applications/Xcode_27.2.app
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+      site: ${{ steps.changed.outputs.site }}
+    steps:
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')"
+          workflow='^\.github/workflows/checks\.yml$'
+          # Anything not on this list builds the app, so a new kind of file is checked by default.
+          not_app='^(docs|site|fastlane|scripts|\.agents|\.solidvibes|\.claude|\.github)/|^[^/]+\.md$|^(LICENSE|NOTICE|Gemfile|Gemfile\.lock|\.gitignore)$'
+          if grep -qE "$workflow" <<<"$files" || grep -vqE "$not_app" <<<"$files"; then app=true; else app=false; fi
+          if grep -qE "$workflow|^site/" <<<"$files"; then site=true; else site=false; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+
   app:
+    needs: changes
+    # Runs when the changes job says so, and also when that job failed, so a broken filter never skips the build.
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
+    env:
+      SPM: ${{ github.workspace }}/../spm
+      CAS: ${{ github.workspace }}/../cas
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sudo xcode-select -s "$XCODE"
+      # Downloaded packages and Xcode's compilation cache. The cache is keyed by content, not file dates,
+      # so a later push to the same pull request reuses what did not change.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-${{ hashFiles('Packages/*/Package.swift') }}
+          path: |
+            ${{ env.SPM }}
+            ${{ env.CAS }}
+          key: xcode-27.2-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          restore-keys: xcode-27.2-${{ hashFiles('project.yml') }}-
       # The OCR tests need Apple's text-recognition model, which the CI virtual Mac cannot run.
       - run: swift test --package-path Packages/DomCore --skip TextReaderTests -Xswiftc -warnings-as-errors
       - name: Install XcodeGen 2.46.0 (checksum verified)
@@ -41,39 +75,26 @@ jobs:
       - run: xcodegen generate
       - run: >-
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
-          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+          -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$SPM"
+          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$CAS" -quiet
       - run: >-
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
-          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -quiet
+          -destination 'platform=macOS' -clonedSourcePackagesDirPath "$SPM"
+          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$CAS" -quiet
 
   site:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: changed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')"
-          else
-            files="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null || echo site/)"
-          fi
-          grep -qE '^site/|^\.github/workflows/checks\.yml$' <<<"$files" && echo run=true >> "$GITHUB_OUTPUT" || echo run=false >> "$GITHUB_OUTPUT"
-      - if: steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: site/.nvmrc
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - if: steps.changed.outputs.run == 'true'
-        run: npm ci && npm run build
+      - run: npm ci && npm run build
         working-directory: site
