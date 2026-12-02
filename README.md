@@ -134,3 +134,5 @@ How to contribute and run the checks: [CONTRIBUTING.md](CONTRIBUTING.md). Securi
 Copyright 2026 Solid Vibes, a brand of Stojanov Ventures UG (haftungsbeschränkt) (https://stojanovventures.com)
 
 Open source under the [Apache License 2.0](LICENSE). Keep [NOTICE](NOTICE) with any copy you share.
+
+The licence covers the code, not the Dom name or app icon. A copy you share needs its own name and icon.
