@@ -96,7 +96,9 @@ struct CardReader {
             found = CardAnswer.fields(from: facts, request: fieldsRequest)
         } else {
             let answered = await ask(fieldsRequest.systemPrompt, fieldsRequest.userMessage(text: letterText), fieldsRequest.schema,
-                                     model: model, retry: fieldsRequest.retryMessage) { try CardAnswer.fields($0, request: fieldsRequest) }
+                                     model: model, retry: fieldsRequest.retryMessage) {
+                try CardAnswer.fields($0, request: fieldsRequest, letter: letterText)
+            }
             failed += answered.failedCalls
             if answered.ollamaAway { return Ended(result: .nothing, ollamaAway: true, failedCalls: failed) }
             found = answered.value ?? CardAnswer.Fields()

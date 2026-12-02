@@ -37,7 +37,7 @@ struct CardAnswerTests {
         {"insurer": "  Kestrel\\nVersicherung ", "costPerYear": {"value": 612.5, "currency": "eur"}, "end": "2027-12-31", \
         "noticePeriod": {"count": 1, "unit": "month"}, "Broker": "Müller", "makeAndModel": "VW Golf", "plate": "K-AB 1234", "vin": null}
         """
-        let found = try CardAnswer.fields(answer, request: fields)
+        let found = try CardAnswer.fields(answer, request: fields, letter: "")
         #expect(found.values == [
             "insurer": "Kestrel Versicherung", "costPerYear": "612.50 EUR", "end": "2027-12-31", "noticePeriod": "1 month",
             "own·broker": "Müller",
@@ -50,8 +50,18 @@ struct CardAnswerTests {
         {"insurer": "", "costPerYear": {"value": -3, "currency": "EUR"}, "end": "1900-01-01", \
         "noticePeriod": {"count": 99, "unit": "month"}, "Broker": 7}
         """
-        #expect(try CardAnswer.fields(answer, request: fields).isEmpty)
-        #expect(throws: CardAnswerError(problem: "the answer is not a JSON object")) { try CardAnswer.fields("[]", request: fields) }
+        #expect(try CardAnswer.fields(answer, request: fields, letter: "").isEmpty)
+        #expect(throws: CardAnswerError(problem: "the answer is not a JSON object")) { try CardAnswer.fields("[]", request: fields, letter: "") }
+    }
+
+    @Test func anAmountTakesTheCurrencyPrintedInTheLetter() throws {
+        let answer = #"{"costPerYear": {"value": 45, "currency": "EUR"}}"#
+        let us = try CardAnswer.fields(answer, request: fields, letter: "Your premium: $45.00 per year", localCurrency: "EUR")
+        #expect(us.values == ["costPerYear": "45.00 USD"])
+        let symbol = try CardAnswer.fields(#"{"costPerYear": {"value": 45, "currency": "€"}}"#, request: fields, letter: "", localCurrency: "USD")
+        #expect(symbol.values == ["costPerYear": "45.00 EUR"], "The model's symbol maps to its code")
+        let none = try CardAnswer.fields(#"{"costPerYear": {"value": 45, "currency": null}}"#, request: fields, letter: "", localCurrency: "GBP")
+        #expect(none.values == ["costPerYear": "45.00 GBP"], "Neither the letter nor the model: the Mac's region")
     }
 
     @Test func factsTheOwnerFixedAreTakenByFieldKey() {

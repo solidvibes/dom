@@ -175,6 +175,45 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// The edit form for the VW Golf's Insurance.
+    func testCardEditForm() throws {
+        openGolfInsurance()
+        reveal(app.buttons["Edit Insurance"]).tap()
+        XCTAssertTrue(app.textFields["Per year"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// The history sheet of the VW Golf's Insurance: the values now and the earlier Kestrel policy.
+    func testSlotHistory() throws {
+        openGolfInsurance()
+        reveal(app.buttons["History, Insurance"]).tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Use this value")).firstMatch.waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// Scrolls until the element is on screen: down the page, then back up.
+    private func reveal(_ element: XCUIElement) -> XCUIElement {
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < 8 {
+            app.swipeUp()
+            tries += 1
+        }
+        tries = 0
+        while !(element.exists && element.isHittable) && tries < 16 {
+            app.swipeDown()
+            tries += 1
+        }
+        return element
+    }
+
+    private func openGolfInsurance() {
+        openCar()
+        let insurance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Insurance, Kestrel")).firstMatch
+        XCTAssertTrue(insurance.waitForExistence(timeout: 10))
+        insurance.tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
+    }
+
     /// A letter that asks "New car: BMW 320d · B-CD 567?", from the Car folder's list.
     func testDocumentWithACardQuestion() throws {
         openCar()

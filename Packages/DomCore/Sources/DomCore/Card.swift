@@ -115,7 +115,7 @@ public struct Card: Equatable, Sendable {
 }
 
 /// One section on a card, with its fields and where each value came from.
-public struct CardSlot: Equatable, Sendable {
+public struct CardSlot: Equatable, Sendable, Identifiable {
     /// The section key, `<key>·<identity>` for a repeatable section, or `own·<heading>` for one the owner added.
     public let id: String
     /// The catalogue section; `nil` for one the owner added.

@@ -45,11 +45,17 @@ public enum CardAnswer {
         public var isEmpty: Bool { values.isEmpty && identity.isEmpty }
     }
 
-    public static func fields(_ json: String, request: CardFieldsRequest) throws -> Fields {
+    /// An amount takes the currency printed by it in `letter` (as `ModelAnswer` does), else the model's, else `localCurrency`.
+    public static func fields(
+        _ json: String, request: CardFieldsRequest, letter: String,
+        localCurrency: String = Locale.current.currency?.identifier ?? "USD"
+    ) throws -> Fields {
         let answer = try object(json)
         var fields = Fields()
         for field in request.fields {
-            guard let text = answer[field.key].flatMap({ cardText($0, as: field.type, today: request.today) }) else { continue }
+            guard let text = answer[field.key].flatMap({
+                cardText($0, as: field.type, today: request.today, letter: letter, localCurrency: localCurrency)
+            }) else { continue }
             if field.isIdentity {
                 fields.identity[field.id] = text
             } else {
@@ -84,9 +90,10 @@ public enum CardAnswer {
     }
 
     /// The value checked by `FactRules`, as written on a card; a line the owner added is checked as text.
-    static func cardText(_ json: JSONValue, as type: FactFieldType?, today: Day) -> String? {
+    static func cardText(_ json: JSONValue, as type: FactFieldType?, today: Day, letter: String, localCurrency: String) -> String? {
         guard let type else { return FactRules.text(string(json)) }
-        return value(json, as: type).flatMap { FactRules.value($0, today: today) }.map(\.cardText)
+        return value(json, as: type, letter: letter, localCurrency: localCurrency)
+            .flatMap { FactRules.value($0, today: today) }.map(\.cardText)
     }
 
     private static func string(_ value: JSONValue?) -> String? {
@@ -101,7 +108,7 @@ public enum CardAnswer {
         }
     }
 
-    private static func value(_ json: JSONValue, as type: FactFieldType) -> FactValue? {
+    private static func value(_ json: JSONValue, as type: FactFieldType, letter: String, localCurrency: String) -> FactValue? {
         switch type {
         case .text:
             return string(json).map(FactValue.text)
@@ -111,9 +118,12 @@ public enum CardAnswer {
             return number(json).map(FactValue.number)
         case .amount:
             guard case .object(let object) = json, let value = number(object["value"]), value.isFinite,
-                  value >= 0, value < maxAmount, let currency = string(object["currency"])
+                  value >= 0, value < maxAmount
             else { return nil }
-            return .amount(Amount(minor: Int64((value * 100).rounded()), currency: currency))
+            let minor = Int64((value * 100).rounded())
+            let model = string(object["currency"]).map { $0.trimmingCharacters(in: .whitespaces) }
+                .flatMap { LetterCurrency.currency($0.uppercased()) ?? LetterCurrency.currency($0) }
+            return .amount(Amount(minor: minor, currency: LetterCurrency.detect(in: letter, minor: minor) ?? model ?? localCurrency))
         case .period:
             guard case .object(let object) = json, let count = number(object["count"]), count.rounded() == count,
                   abs(count) < 1000, let unit = string(object["unit"]).flatMap(FactPeriod.Unit.init(rawValue:))

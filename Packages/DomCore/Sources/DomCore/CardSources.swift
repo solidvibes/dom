@@ -54,6 +54,8 @@ public struct CardSources: Equatable, Sendable {
         public var reminders: [String: SlotReminder]
         /// The section was taken off the card; its values stay here.
         public var removed: Date?
+        /// The section's lines as they were on the card when it was taken off, so adding it back restores them.
+        public var removedLines: [String]?
         var unknown: [String: JSONValue]
 
         public init(updated: Date) {
@@ -240,7 +242,7 @@ extension CardSources: Codable {
 }
 
 extension CardSources.Slot: Codable {
-    private static let known: Set<String> = ["updated", "fields", "history", "letterSays", "reminders", "removed"]
+    private static let known: Set<String> = ["updated", "fields", "history", "letterSays", "reminders", "removed", "lines"]
 
     public init(from decoder: Decoder) throws {
         typealias Key = CardSources.Key
@@ -251,6 +253,7 @@ extension CardSources.Slot: Codable {
         letterSays = try container.decodeIfPresent([String: CardSources.LetterSays].self, forKey: Key("letterSays")) ?? [:]
         reminders = try container.decodeIfPresent([String: CardSources.SlotReminder].self, forKey: Key("reminders")) ?? [:]
         removed = try container.decodeIfPresent(Date.self, forKey: Key("removed"))
+        removedLines = try container.decodeIfPresent([String].self, forKey: Key("lines"))
         unknown = try CardSources.unknownKeys(in: container, known: Self.known)
     }
 
@@ -264,6 +267,7 @@ extension CardSources.Slot: Codable {
         if !letterSays.isEmpty { try container.encode(letterSays, forKey: Key("letterSays")) }
         if !reminders.isEmpty { try container.encode(reminders, forKey: Key("reminders")) }
         try container.encodeIfPresent(removed, forKey: Key("removed"))
+        try container.encodeIfPresent(removedLines, forKey: Key("lines"))
     }
 }
 

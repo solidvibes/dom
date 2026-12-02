@@ -3,13 +3,15 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// "Filed 3 letters" or "Moved to Apartment" with Undo, shown for 8 seconds.
+/// "Filed 3 letters", "Moved to Apartment" or "Removed Insurance" with Undo, shown for 8 seconds.
 struct UndoOffer: Identifiable {
     let id = UUID()
     let filings: [Filing]
     let message: String
     /// A tidy-up: Undo puts the letters and their labels back.
     var tidy: TidyResult?
+    /// A change to a card: Undo puts the card back, while nothing else changed it.
+    var cardEdit: CardEditor.Edit?
 
     init(filings: [Filing], message: String? = nil) {
         self.filings = filings
@@ -20,6 +22,11 @@ struct UndoOffer: Identifiable {
         let count = tidy.filings.count
         self.init(filings: [], message: "Moved \(count == 1 ? "1 letter" : "\(count) letters") to \(tidy.to.display)")
         self.tidy = tidy
+    }
+
+    init(cardEdit: CardEditor.Edit, message: String) {
+        self.init(filings: [], message: message)
+        self.cardEdit = cardEdit
     }
 }
 
@@ -195,7 +202,8 @@ final class FilingModel {
 
     // MARK: Undo
 
-    private func offerUndo(_ offer: UndoOffer) {
+    /// Also used by the card edits, so one toast shows the last change.
+    func offerUndo(_ offer: UndoOffer) {
         undoOffer = offer
         AccessibilityNotification.Announcement(offer.message).post()
         Task {
@@ -207,6 +215,10 @@ final class FilingModel {
     func undoFiling() async {
         guard let folder = app.folder, let offer = undoOffer else { return }
         undoOffer = nil
+        if let edit = offer.cardEdit {
+            await app.cardEdits.undo(edit)
+            return
+        }
         if let tidy = offer.tidy {
             tidyStayed = [:]
             let stayed = await Task.detached { Tidier(folder: folder).undo(tidy) }.value

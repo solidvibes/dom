@@ -138,6 +138,25 @@ public struct CardFile: Equatable, Sendable {
         lines += labels.map { Self.fieldLine($0, "") + "\n" }
     }
 
+    /// Takes the section's lines (heading to the next heading) off the file and returns them as they were.
+    public mutating func removeSection(at line: Int) -> [String] {
+        guard let section = sections.first(where: { $0.line == line }) else { return [] }
+        let removed = Array(lines[section.line..<section.end])
+        lines.removeSubrange(section.line..<section.end)
+        return removed
+    }
+
+    /// Lines as they were (a removed section), at the end of the file after an empty line.
+    public mutating func appendLines(_ added: [String]) {
+        guard !added.isEmpty else { return }
+        if let last = lines.indices.last {
+            endLastLine(at: last)
+            if !Self.content(lines[last]).trimmingCharacters(in: .whitespaces).isEmpty { lines.append("\n") }
+        }
+        lines += added
+        if let last = lines.indices.last { endLastLine(at: last) }
+    }
+
     /// A line as it is, after the section's last line that isn't empty; used to merge iCloud versions.
     mutating func addLine(_ content: String, toSectionAt line: Int) {
         guard let section = sections.first(where: { $0.line == line }) else { return }

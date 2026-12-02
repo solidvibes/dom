@@ -10,6 +10,8 @@ One plain sentence per entry.
 - A letter says which card it filled ("Filled VW Golf › Insurance"), and a card's deadline in Upcoming opens the card.
 - A folder whose older letters were never read for cards asks you to Read folder again, and an old letter's deadline reminder stays open until a card reminder takes its place.
 - The Facts group, Replace and Keep both are gone from letters and folder pages; cards take their place.
+- On a card you can edit a section, see its history and bring back an earlier value or the letter's value, rename the card, mark it sold or current, and add or remove sections, with Undo.
+- A card's amount takes the currency printed on its letter too.
 - A letter's amount takes the currency printed on it, so a $45 bill no longer shows as €45.
 - The App Store page gets a short video for iPhone and Mac, recorded from the app on the made-up letters.
 - On the iPhone Duo's big screen, a letter shows its page beside the card and lists sit in a centred column instead of stretching edge to edge.

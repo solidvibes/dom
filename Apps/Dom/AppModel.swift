@@ -111,6 +111,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var details = DetailsModel(app: self)
     /// Answers to "New car: …?".
     @ObservationIgnored private(set) lazy var cardQuestions = CardQuestionsModel(app: self)
+    /// The owner's changes to a card.
+    @ObservationIgnored private(set) lazy var cardEdits = CardEditsModel(app: self)
 
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false
