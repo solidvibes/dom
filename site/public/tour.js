@@ -1,8 +1,8 @@
-// How it works plays by itself: a step every 5 seconds while the section is on screen.
+// Each tour (How it works, At your desk) plays by itself: a step every 5 seconds while it is on screen.
 // Hovering, tapping or focusing a step stops it; it starts again after 5 quiet seconds.
-const tour = document.querySelector('.tour');
-if (tour && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const steps = [...tour.querySelectorAll('input[name="tour"]')];
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const tour of still ? [] : document.querySelectorAll('.tour')) {
+  const steps = [...tour.querySelectorAll(':scope > input[type="radio"]')];
   let timer = 0;
   let hovered = false;
   let visible = false;

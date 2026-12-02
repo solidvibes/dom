@@ -1,6 +1,6 @@
 ---
 interface Props {
-  name: 'scan' | 'inbox' | 'sort' | 'reminder' | 'calendar' | 'iphone' | 'mac' | 'model' | 'cloud' | 'rules' | 'decisions' | 'plans';
+  name: 'scan' | 'inbox' | 'sort' | 'reminder' | 'calendar' | 'folder' | 'iphone' | 'mac' | 'model' | 'cloud' | 'rules' | 'decisions' | 'plans';
 }
 const { name } = Astro.props;
 ---
@@ -36,6 +36,7 @@ const { name } = Astro.props;
       <circle cx="20.5" cy="20" r="1.6" fill="currentColor" stroke="none" />
     </>
   )}
+  {name === 'folder' && <path d="M4 10a2.5 2.5 0 0 1 2.5-2.5h5.2l2.6 3H25.5A2.5 2.5 0 0 1 28 13v10.5a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 4 23.5z" />}
   {name === 'iphone' && (
     <>
       <rect x="9" y="3.5" width="14" height="25" rx="3.5" />

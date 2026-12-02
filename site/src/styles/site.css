@@ -141,16 +141,16 @@ h1 { font: 600 clamp(2.5rem, 6vw, 3.5rem)/1.05 var(--sans); letter-spacing: -0.0
 .ic .ico { width: 30px; height: 30px; }
 .tab .bar { display: none; position: absolute; left: 1.25rem; right: 1.25rem; bottom: 0.375rem; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .tab .bar::after { content: ''; position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); }
-#t1:checked ~ .tabs .t1, #t2:checked ~ .tabs .t2, #t3:checked ~ .tabs .t3, #t4:checked ~ .tabs .t4 { background: var(--surface); color: var(--ink); }
-#t1:checked ~ .tabs .t1 .tx, #t2:checked ~ .tabs .t2 .tx, #t3:checked ~ .tabs .t3 .tx, #t4:checked ~ .tabs .t4 .tx { color: var(--muted); }
-#t1:focus-visible ~ .tabs .t1, #t2:focus-visible ~ .tabs .t2, #t3:focus-visible ~ .tabs .t3, #t4:focus-visible ~ .tabs .t4 { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tour:has(> input:nth-of-type(1):checked) .tabs li:nth-child(1) .tab, .tour:has(> input:nth-of-type(2):checked) .tabs li:nth-child(2) .tab, .tour:has(> input:nth-of-type(3):checked) .tabs li:nth-child(3) .tab, .tour:has(> input:nth-of-type(4):checked) .tabs li:nth-child(4) .tab { background: var(--surface); color: var(--ink); }
+.tour:has(> input:nth-of-type(1):checked) .tabs li:nth-child(1) .tx, .tour:has(> input:nth-of-type(2):checked) .tabs li:nth-child(2) .tx, .tour:has(> input:nth-of-type(3):checked) .tabs li:nth-child(3) .tx, .tour:has(> input:nth-of-type(4):checked) .tabs li:nth-child(4) .tx { color: var(--muted); }
+.tour:has(> input:nth-of-type(1):focus-visible) .tabs li:nth-child(1) .tab, .tour:has(> input:nth-of-type(2):focus-visible) .tabs li:nth-child(2) .tab, .tour:has(> input:nth-of-type(3):focus-visible) .tabs li:nth-child(3) .tab, .tour:has(> input:nth-of-type(4):focus-visible) .tabs li:nth-child(4) .tab { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* the device: a metal edge round a thin black bezel; the two halves meet at the hinge with no seam */
-.fold { --screen: calc(100cqw - 6px - 2.2cqw); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); perspective: 2600px; view-timeline-name: --fold; container-type: inline-size; }
+.fold { --r: 30px; --screen: calc(100cqw - 6px - 2.2cqw); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); perspective: 2600px; view-timeline-name: --fold; container-type: inline-size; }
 .fold img { display: block; height: auto; }
 .body { padding: 3px; background: linear-gradient(140deg, #ebe7e1, #a9a39b 30%, #f4f1ec 52%, #8c867e 78%, #d9d4cd); box-shadow: var(--shot-shadow); }
 .half { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; background: #0b0a09; }
-.half .f { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s; }
+.tour .f { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s; }
 .half picture, .half img { width: var(--screen); max-width: none; }
 .whole { grid-column: 1 / 3; grid-row: 1; border-radius: 30px; }
 .whole .half { padding: 1.1cqw; border-radius: 27px; }
@@ -164,14 +164,14 @@ h1 { font: 600 clamp(2.5rem, 6vw, 3.5rem)/1.05 var(--sans); letter-spacing: -0.0
 .cover picture { display: block; height: 100%; }
 .cover img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 20px; }
 .leaf::after { content: ''; position: absolute; inset: 0; backface-visibility: hidden; border-radius: 30px 0 0 30px; background: linear-gradient(90deg, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.15)); opacity: 0; pointer-events: none; }
-#t1:checked ~ .fold .f1, #t2:checked ~ .fold .f2, #t3:checked ~ .fold .f3, #t4:checked ~ .fold .f4 { opacity: 1; visibility: visible; }
+.tour:has(> input:nth-of-type(1):checked) .f:nth-child(1), .tour:has(> input:nth-of-type(2):checked) .f:nth-child(2), .tour:has(> input:nth-of-type(3):checked) .f:nth-child(3), .tour:has(> input:nth-of-type(4):checked) .f:nth-child(4) { opacity: 1; visibility: visible; }
 
 /* playing by itself (tour.js adds .playing): the bar under the shown step fills in 5 seconds */
 @keyframes tourbar {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-.playing #t1:checked ~ .tabs .t1 .bar, .playing #t2:checked ~ .tabs .t2 .bar, .playing #t3:checked ~ .tabs .t3 .bar, .playing #t4:checked ~ .tabs .t4 .bar { display: block; }
+.tour.playing:has(> input:nth-of-type(1):checked) .tabs li:nth-child(1) .bar, .tour.playing:has(> input:nth-of-type(2):checked) .tabs li:nth-child(2) .bar, .tour.playing:has(> input:nth-of-type(3):checked) .tabs li:nth-child(3) .bar, .tour.playing:has(> input:nth-of-type(4):checked) .tabs li:nth-child(4) .bar { display: block; }
 .playing .bar::after { animation: tourbar 5s linear both; }
 
 @keyframes unfold {
@@ -180,7 +180,8 @@ h1 { font: 600 clamp(2.5rem, 6vw, 3.5rem)/1.05 var(--sans); letter-spacing: -0.0
   to { transform: none; visibility: hidden; }
 }
 @keyframes reveal {
-  from, 99.9% { clip-path: inset(-80px -80px -80px 50%); }
+  from { clip-path: inset(0 -80px 0 50% round var(--r) 0 0 var(--r)); }
+  25%, 99.9% { clip-path: inset(0 -80px 0 50% round 0); }
   to { clip-path: none; }
 }
 @keyframes shade {
@@ -282,30 +283,17 @@ figcaption { font-size: 0.875rem; color: var(--muted); }
 .close h2 { margin: 0; }
 .close p { margin: 0; color: var(--muted); max-width: 44ch; }
 
-/* the Mac: frame drawn here, the screen is a screenshot on the made-up letters */
-.mac { max-width: 56rem; margin: 0.5rem auto 0; padding: 0 4%; }
-.mac picture, .mac img { display: block; width: 100%; height: auto; }
-.lid { background: #1a1714; border-radius: 2.4% / 3.7%; padding: 1.3% 1.3% 1.6%; box-shadow: 0 0 0 1px #4a443d, var(--shot-shadow); }
-.screen { aspect-ratio: 16 / 10; border-radius: 0.6%; display: grid; place-items: center; background: radial-gradient(80% 90% at 20% 10%, #f3e6d3, transparent 60%), radial-gradient(70% 80% at 90% 90%, #c9d6e3, transparent 60%), #e9e2d8; overflow: hidden; }
-.win { width: 84%; display: grid; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.25), 0 18px 40px rgb(0 0 0 / 0.28); background: var(--paper); }
-.ms { grid-area: 1 / 1; }
-.ms + .ms { opacity: 0; }
-@keyframes slide {
-  0% { opacity: 0; }
-  3%, 33% { opacity: 1; }
-  36%, 100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ms { opacity: 0; animation: slide 18s linear infinite both; }
-  .ms.m2 { animation-delay: 6s; }
-  .ms.m3 { animation-delay: 12s; }
-}
-.base { position: relative; height: clamp(9px, 1.7vw, 17px); margin: 0 -5%; border-radius: 0 0 40% 40% / 0 0 100% 100%; background: linear-gradient(#e4e0da, #c8c3bc 60%, #a8a29b); box-shadow: var(--shot-shadow); }
-.base::before { content: ''; position: absolute; left: 50%; top: 0; width: 14%; height: 38%; transform: translateX(-50%); border-radius: 0 0 8px 8px; background: rgb(0 0 0 / 0.1); }
+/* the Mac: the Dom window, its steps beside it, like the Duo but mirrored */
+.tour.desk { grid-template-columns: 1fr minmax(16rem, 20rem); }
+.win { display: grid; border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.22), 0 24px 56px rgb(26 23 20 / 0.2); }
+.win .bar3 { height: 28px; display: flex; gap: 7px; align-items: center; padding: 0 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.win .bar3 span { width: 11px; height: 11px; border-radius: 50%; background: #ec6a5e; }
+.win .bar3 span + span { background: #f4bf4f; }
+.win .bar3 span + span + span { background: #61c554; }
+.win .shots { display: grid; }
+.win img { display: block; width: 100%; height: auto; }
 @media (prefers-color-scheme: dark) {
-  .base { background: linear-gradient(#55504a, #3d3833 60%, #2a2622); }
-  .base::before { background: rgb(0 0 0 / 0.35); }
-  .screen { background: radial-gradient(80% 90% at 20% 10%, #4a3b2c, transparent 60%), radial-gradient(70% 80% at 90% 90%, #2a3a4c, transparent 60%), #221e1b; }
+  .win { box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 24px 56px rgb(0 0 0 / 0.5); }
 }
 
 /* text pages */
@@ -335,7 +323,7 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
   .call.c2, .call.c4, .call.c6 { right: -1.5rem; }
   section.s { padding: 3rem 0; }
   .cards3, .facts, .needs { grid-template-columns: 1fr; }
-  .tour { grid-template-columns: 1fr; gap: 1.5rem; }
+  .tour, .tour.desk { grid-template-columns: 1fr; gap: 1.5rem; }
   .tabs ol { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   .tab { grid-template-columns: 1fr; gap: 0.5rem; padding: 0.75rem; align-items: start; }
   .tab .ic { width: 44px; height: 44px; border-radius: 14px; }
@@ -345,7 +333,11 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
   .whole { border-radius: 18px; }
   .whole .half { border-radius: 15px; }
   .whole img { border-radius: 11px; }
+  .fold { --r: 18px; }
   .front, .leaf::after { border-radius: 18px 0 0 18px; }
+  .desk .tabs { order: -1; }
+  .desk .tabs ol { grid-template-columns: repeat(3, 1fr); }
+  .desk .tab b { font-size: 0.9375rem; }
   .front .half { border-radius: 15px 0 0 15px; }
   .front img { border-radius: 11px 0 0 11px; }
   .back { border-radius: 18px; }
