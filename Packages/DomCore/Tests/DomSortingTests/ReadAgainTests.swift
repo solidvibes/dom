@@ -1,6 +1,7 @@
 import DomCore
 @testable import DomSorting
 import Foundation
+import Synchronization
 import Testing
 
 struct ReadAgainTests {
@@ -412,9 +413,10 @@ struct ReadFactsAgainTests {
     @Test func lettersCardsAndTheQueueSayNothing() async throws {
         let h = try Harness()
         let before = try letter(h)
-        var seen: ReaderHeartbeat?
-        h.model.whileAnswering = { seen = ReaderHeartbeat.read(in: h.folder) }
+        let saw = Mutex<ReaderHeartbeat?>(nil)
+        h.model.whileAnswering = { saw.withLock { $0 = ReaderHeartbeat.read(in: h.folder) } }
         await h.sorter().sortInbox()
+        let seen = saw.withLock { $0 }
 
         let heartbeat = try #require(seen)
         #expect(heartbeat.reading == nil)

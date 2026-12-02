@@ -3,6 +3,7 @@ import DomCore
 @testable import DomSorting
 import Foundation
 import ImageIO
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 
@@ -54,15 +55,46 @@ final class FakeModel: DocumentReading {
     "suggestedFolder": "Work/Norvik GmbH/Payroll", "newSubfolder": null, "payment": "toPay", "labels": ["Payroll"], "keepTrack": "none"}
     """
 
-    var reachable = true
-    var installed = ["mistral:latest"]
+    private struct State {
+        var reachable = true
+        var installed = ["mistral:latest"]
+        var topicAnswer = #"{"topic": "none"}"#
+        var whileAnswering: (@Sendable () throws -> Void)?
+        var factsAnswer = FakeModel.policyFacts
+        var calls: [[ChatMessage]] = []
+    }
+
+    private let state = Mutex(State())
+
+    var reachable: Bool {
+        get { state.withLock { $0.reachable } }
+        set { state.withLock { $0.reachable = newValue } }
+    }
+
+    var installed: [String] {
+        get { state.withLock { $0.installed } }
+        set { state.withLock { $0.installed = newValue } }
+    }
+
     /// The answer to a rule's topic question; "slow" times out.
-    var topicAnswer = #"{"topic": "none"}"#
+    var topicAnswer: String {
+        get { state.withLock { $0.topicAnswer } }
+        set { state.withLock { $0.topicAnswer = newValue } }
+    }
+
     /// Runs while the model is "thinking", e.g. the owner renaming the file.
-    var whileAnswering: (() throws -> Void)?
+    var whileAnswering: (@Sendable () throws -> Void)? {
+        get { state.withLock { $0.whileAnswering } }
+        set { state.withLock { $0.whileAnswering = newValue } }
+    }
+
     /// The facts answer; "slow" times out, "away" is Ollama not reachable.
-    var factsAnswer = FakeModel.policyFacts
-    private(set) var calls: [[ChatMessage]] = []
+    var factsAnswer: String {
+        get { state.withLock { $0.factsAnswer } }
+        set { state.withLock { $0.factsAnswer = newValue } }
+    }
+
+    var calls: [[ChatMessage]] { state.withLock { $0.calls } }
 
     var factsCalls: [[ChatMessage]] { calls.filter { $0[0].content.contains("write down the facts") } }
     /// A rule's topic question.
@@ -77,15 +109,20 @@ final class FakeModel: DocumentReading {
 
     /// The made-up letter's text decides the answer: "slow" times out, "nonsense" gives an invalid answer.
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
-        guard reachable else { throw OllamaError.unreachable }
-        calls.append(messages)
+        let whileAnswering = try state.withLock { state throws(OllamaError) in
+            guard state.reachable else { throw OllamaError.unreachable }
+            state.calls.append(messages)
+            return state.whileAnswering
+        }
         try whileAnswering?()
         if messages[0].content.contains("write down the facts") {
+            let factsAnswer = factsAnswer
             if factsAnswer == "slow" { throw OllamaError.timeout }
             if factsAnswer == "away" { throw OllamaError.unreachable }
             return factsAnswer
         }
         if messages[0].content.contains("Pick the topic folder") {
+            let topicAnswer = topicAnswer
             if topicAnswer == "slow" { throw OllamaError.timeout }
             return topicAnswer
         }
@@ -111,39 +148,62 @@ final class FakeToDo: ToDoWriting {
         case save(DeadlineItem), update(DeadlineItem), complete(DeadlineItem)
     }
 
-    var access = ToDoAccess(reminders: true, calendar: true)
-    private(set) var reminders: [ToDoItem] = []
-    private(set) var events: [ToDoItem] = []
-    private(set) var deadlineCalls: [DeadlineCall] = []
+    private struct State {
+        var access = ToDoAccess(reminders: true, calendar: true)
+        var reminders: [ToDoItem] = []
+        var events: [ToDoItem] = []
+        var deadlineCalls: [DeadlineCall] = []
+    }
+
+    private let state = Mutex(State())
+
+    var access: ToDoAccess {
+        get { state.withLock { $0.access } }
+        set { state.withLock { $0.access = newValue } }
+    }
+
+    var reminders: [ToDoItem] { state.withLock { $0.reminders } }
+    var events: [ToDoItem] { state.withLock { $0.events } }
+    var deadlineCalls: [DeadlineCall] { state.withLock { $0.deadlineCalls } }
 
     func saveDeadlineReminder(_ item: DeadlineItem, now: Date) async throws -> ExternalItem? {
-        guard access.reminders else { return nil }
-        deadlineCalls.append(.save(item))
-        return ExternalItem(externalID: "deadline-\(deadlineCalls.count)")
+        state.withLock { state in
+            guard state.access.reminders else { return nil }
+            state.deadlineCalls.append(.save(item))
+            return ExternalItem(externalID: "deadline-\(state.deadlineCalls.count)")
+        }
     }
 
     func updateDeadlineReminder(_ item: DeadlineItem, now: Date) async throws -> ExternalItem? {
-        guard access.reminders else { return nil }
-        deadlineCalls.append(.update(item))
-        return item.existing
+        state.withLock { state in
+            guard state.access.reminders else { return nil }
+            state.deadlineCalls.append(.update(item))
+            return item.existing
+        }
     }
 
     func completeDeadlineReminder(_ item: DeadlineItem) async throws -> Bool {
-        guard access.reminders else { return false }
-        deadlineCalls.append(.complete(item))
-        return true
+        state.withLock { state in
+            guard state.access.reminders else { return false }
+            state.deadlineCalls.append(.complete(item))
+            return true
+        }
     }
 
     func saveReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem? {
-        guard access.reminders else { return nil }
-        reminders.append(item)
-        return ExternalItem(externalID: "reminder-\(reminders.count)")
+        state.withLock { state in
+            guard state.access.reminders else { return nil }
+            state.reminders.append(item)
+            return ExternalItem(externalID: "reminder-\(state.reminders.count)")
+        }
     }
 
     func saveEvent(_ item: ToDoItem) async throws -> ExternalItem? {
-        guard access.calendar else { return nil }
-        events.append(item)
-        return ExternalItem(externalID: "event-\(events.count)")
+        state.withLock { state in
+            guard state.access.calendar else { return nil }
+            state.events.append(item)
+            return ExternalItem(externalID: "event-\(state.events.count)")
+        }
     }
 }
 
@@ -155,7 +215,7 @@ struct FakeTextReader: TextReading {
     }
 }
 
-final class Harness {
+final class Harness: Sendable {
     static let sortedName = "2026-10-28 · Lichtwerke · Electricity bill · October.pdf"
     static let today = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 12))!
 
@@ -163,13 +223,18 @@ final class Harness {
     let folder: DomFolder
     let model = FakeModel()
     let toDo = FakeToDo()
-    var settings: SorterSettings
+    private let currentSettings: Mutex<SorterSettings>
+
+    var settings: SorterSettings {
+        get { currentSettings.withLock { $0 } }
+        set { currentSettings.withLock { $0 = newValue } }
+    }
 
     init() throws {
         temp = try TempFolder()
         folder = DomFolder(root: temp.url.appending(path: "Dom", directoryHint: .isDirectory))
         try folder.setUp()
-        settings = SorterSettings(folder: folder.root, model: "mistral", answerTimeout: 5)
+        currentSettings = Mutex(SorterSettings(folder: folder.root, model: "mistral", answerTimeout: 5))
     }
 
     func sorter(

@@ -2,14 +2,14 @@ import DomCore
 import Foundation
 import os
 
-public protocol TextReading {
+public protocol TextReading: Sendable {
     func read(pdfAt url: URL) async throws -> ReadText
 }
 
 extension TextReader: TextReading {}
 
 /// The model call.
-public protocol DocumentReading {
+public protocol DocumentReading: Sendable {
     func installedModels() async throws -> [String]
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String
 }
@@ -21,7 +21,7 @@ extension OllamaClient: DocumentReading {
     }
 }
 
-public protocol ToDoWriting {
+public protocol ToDoWriting: Sendable {
     var access: ToDoAccess { get }
     /// `nil`: not saved now (no access); try again later.
     func saveReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem?
@@ -297,7 +297,7 @@ public actor Sorter {
         do {
             let outcome = try await upkeep.run(
                 model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed,
-                shouldStop: { self.tidyShouldStop() }
+                shouldStop: { await self.tidyShouldStop() }
             )
             tidyFailed = failed
             if outcome.waitingForModel { lastTidy = previous }

@@ -24,10 +24,11 @@ public struct Flight: Equatable, Sendable {
 
 /// Finds a flight in an event's text. Parts that are not written there stay `nil`; nothing is guessed.
 public enum FlightParser {
-    private static let keyword = #/\b(?:flight|flug)\b/#.ignoresCase()
-    private static let routePair = #/\b([A-Z]{3})\s?[–—→>\-]+\s?([A-Z]{3})\b/#
-    private static let flightNumber = #/\b([A-Z0-9]{2}\s?\d{1,4})\b/#
-    private static let booking = #/(?i:booking|confirmation|reservation|pnr|buchungs\w*)(?i:\s+(?:code|reference|ref|number|no|nummer|referenz))?[\s:#.\-]*([A-Z0-9]{5,8})\b/#
+    // Immutable values, never reassigned.
+    nonisolated(unsafe) private static let keyword = #/\b(?:flight|flug)\b/#.ignoresCase()
+    nonisolated(unsafe) private static let routePair = #/\b([A-Z]{3})\s?[–—→>\-]+\s?([A-Z]{3})\b/#
+    nonisolated(unsafe) private static let flightNumber = #/\b([A-Z0-9]{2}\s?\d{1,4})\b/#
+    nonisolated(unsafe) private static let booking = #/(?i:booking|confirmation|reservation|pnr|buchungs\w*)(?i:\s+(?:code|reference|ref|number|no|nummer|referenz))?[\s:#.\-]*([A-Z0-9]{5,8})\b/#
 
     /// A flight when the text has the word "Flight" or "Flug", or an airport pair like SFO–JFK.
     public static func parse(title: String, location: String? = nil, notes: String? = nil) -> Flight? {

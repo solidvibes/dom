@@ -52,7 +52,7 @@ public enum ReadingEngine {
 
 /// The model call for Dom on the Mac: the model Dom runs itself by its id, every other name to Ollama on this Mac.
 public struct ModelRouter: DocumentReading {
-    public struct Local {
+    public struct Local: Sendable {
         let id: String
         let ready: @Sendable () -> Bool
         let reader: DocumentReading

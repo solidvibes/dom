@@ -1,6 +1,7 @@
 import CoreGraphics
 import EventKit
 import Foundation
+import Synchronization
 
 /// An event from any calendar, read live.
 public struct CalendarEvent: Hashable, Sendable {
@@ -77,7 +78,7 @@ public struct ReminderItem: Equatable, Sendable {
     public var isDeadline: Bool { isInDomList && DomLink.isDeadline(notes: notes) }
 }
 
-public protocol CalendarReading {
+public protocol CalendarReading: Sendable {
     var access: ToDoAccess { get }
     func events(from start: Date, to end: Date) async -> [CalendarEvent]
     /// Open reminders due up to `end` (overdue included) from the lists shown, plus undated ones from the Dom list.
@@ -86,21 +87,26 @@ public protocol CalendarReading {
 
 /// Reads the calendars and reminder lists the owner chose. It changes things only on the owner's tap: ticks a reminder
 /// done, and adds, changes or deletes an event in a calendar Dom may write to.
-public final class CalendarSource: CalendarReading {
+public final class CalendarSource: CalendarReading, Sendable {
     public let domListName: String
     /// The other flavor's list and calendar ("Dom Test" in Dom, "Dom" in Dom Test): never shown, so never ticked.
     public let hiddenName: String
     /// The only calendar events may be written to ("Dom Test" in Dom Test); `nil` in Dom.
     public let writesOnlyTo: String?
-    public var choices: UpcomingChoices
+    public var choices: UpcomingChoices {
+        get { chosen.withLock { $0 } }
+        set { chosen.withLock { $0 = newValue } }
+    }
 
-    private let store = EKEventStore()
+    private let chosen: Mutex<UpcomingChoices>
+    // EventKit serialises calls on the store; each EventKit object is used by one task at a time.
+    nonisolated(unsafe) private let store = EKEventStore()
 
     public init(domListName: String, hiding hiddenName: String, writesOnlyTo: String?, choices: UpcomingChoices) {
         self.domListName = domListName
         self.hiddenName = hiddenName
         self.writesOnlyTo = writesOnlyTo
-        self.choices = choices
+        chosen = Mutex(choices)
     }
 
     /// Every calendar and reminder list the owner can choose from; the other flavor's are left out.
@@ -164,9 +170,10 @@ public final class CalendarSource: CalendarReading {
     public func reminders(dueBefore end: Date) async -> [ReminderItem] {
         let lists = shown(.reminder)
         guard access.reminders, !lists.isEmpty else { return [] }
-        let domList = lists.filter { $0.title == domListName }
-        async let dated = fetch(store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: lists))
-        async let inDomList = domList.isEmpty ? [] : fetch(store.predicateForReminders(in: domList))
+        let ids = lists.map(\.calendarIdentifier)
+        let domIDs = lists.filter { $0.title == domListName }.map(\.calendarIdentifier)
+        async let dated = fetch(ids: ids, end: end)
+        async let inDomList = domIDs.isEmpty ? [] : fetch(ids: domIDs, end: nil)
         return await dated + inDomList.filter { $0.dueDay == nil }
     }
 
@@ -180,14 +187,21 @@ public final class CalendarSource: CalendarReading {
     /// Fires when anything changes in Calendar or Reminders (here or on another device), so the list can refresh.
     public func changes() -> AsyncStream<Void> {
         AsyncStream { continuation in
-            let observer = NotificationCenter.default.addObserver(
+            // Only handed back to NotificationCenter.removeObserver, which is thread-safe.
+            nonisolated(unsafe) let observer = NotificationCenter.default.addObserver(
                 forName: .EKEventStoreChanged, object: store, queue: nil
             ) { _ in continuation.yield() }
             continuation.onTermination = { _ in NotificationCenter.default.removeObserver(observer) }
         }
     }
 
-    private func fetch(_ predicate: NSPredicate) async -> [ReminderItem] {
+    /// Open reminders in these lists: due up to `end`, or all of them when `end` is `nil`.
+    private func fetch(ids: [String], end: Date?) async -> [ReminderItem] {
+        let calendars = ids.compactMap(store.calendar(withIdentifier:))
+        guard !calendars.isEmpty else { return [] }
+        let predicate = end.map {
+            store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: $0, calendars: calendars)
+        } ?? store.predicateForReminders(in: calendars)
         let domListName = domListName
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in

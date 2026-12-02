@@ -59,7 +59,8 @@ struct TidyUpkeep {
     ///   - shouldStop: asked before each letter the model is asked about; `true` ends the run, so a new scan never
     ///     waits behind the guesses.
     func run(
-        model: () async -> String?, timeout: TimeInterval, failed: inout Set<DocumentID>, shouldStop: () async -> Bool
+        model: @Sendable () async -> String?, timeout: TimeInterval, failed: inout Set<DocumentID>,
+        shouldStop: @Sendable () async -> Bool
     ) async throws -> Outcome {
         let details = try store.all()
         let topics = TopicStore(folder: folder).read()
@@ -112,7 +113,8 @@ struct TidyUpkeep {
     /// only when the addressee came from a question, so it isn't asked again.
     private func ruleStep(
         _ letters: [DocumentDetails], rules: SortingRules, topics: TopicList, folders: [String], run: inout Run,
-        failed: inout Set<DocumentID>, model: () async -> String?, timeout: TimeInterval, shouldStop: () async -> Bool
+        failed: inout Set<DocumentID>, model: @Sendable () async -> String?, timeout: TimeInterval,
+        shouldStop: @Sendable () async -> Bool
     ) async {
         let toRules = rules.rules.filter { $0.kind == .to && $0.isTopOnDisk(folders) }
         guard !toRules.isEmpty else {
@@ -211,7 +213,7 @@ struct TidyUpkeep {
     // MARK: Asking
 
     /// The model, asked for once per run; `nil` (and `waitingForModel`) when Ollama doesn't answer.
-    private func modelName(_ run: inout Run, _ model: () async -> String?) async -> String? {
+    private func modelName(_ run: inout Run, _ model: @Sendable () async -> String?) async -> String? {
         if run.model == nil { run.model = .some(await model()) }
         guard case .some(.some(let name)) = run.model else {
             run.outcome.waitingForModel = true
@@ -221,7 +223,7 @@ struct TidyUpkeep {
     }
 
     /// Before the model is asked about a letter: `false` (and the run ends) when a stop was asked for.
-    private func startAsking(_ run: inout Run, shouldStop: () async -> Bool) async -> Bool {
+    private func startAsking(_ run: inout Run, shouldStop: @Sendable () async -> Bool) async -> Bool {
         if await shouldStop() {
             run.outcome.stopped = true
             run.over = true
