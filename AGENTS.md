@@ -11,6 +11,7 @@ Everything about the project lives in `docs/`. Start at `docs/README.md`. Why it
 - Documents never leave my devices and my own iCloud. No cloud AI, no outside service.
 - Never delete or overwrite an original scan or document.
 - The sorter renames only inside Inbox, at most once; nothing is deleted or overwritten; moves fail rather than replace.
+- Dom may create and update its own card files in top folders; it never deletes, never overwrites a file it didn't make, and only changes its own lines.
 - Never pay, sign or reply for me; only remind.
 - Apple's apps keep their data (Reminders, Calendar, Contacts); Dom shows and writes, never keeps a copy.
 - Everything in English: file names, folders, to-dos.

@@ -91,40 +91,6 @@ public enum FactKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public enum FactFieldType: Sendable {
-    case text, day, amount, number, period
-}
-
-public struct FactField: Equatable, Sendable {
-    public let key: String
-    public let label: String
-    public let type: FactFieldType
-    /// One of the up to 3 rows a folder home tile shows.
-    public let onTile: Bool
-
-    init(_ key: String, _ label: String, _ type: FactFieldType, onTile: Bool = false) {
-        self.key = key
-        self.label = label
-        self.type = type
-        self.onTile = onTile
-    }
-}
-
-/// A notice period: 1 to 36 days, weeks, months or years.
-public struct FactPeriod: Codable, Equatable, Sendable {
-    public enum Unit: String, Codable, CaseIterable, Sendable {
-        case day, week, month, year
-    }
-
-    public var count: Int
-    public var unit: Unit
-
-    public init(count: Int, unit: Unit) {
-        self.count = count
-        self.unit = unit
-    }
-}
-
 /// One fact the kind has no field for: "Parking space" / "no. 14".
 public struct ExtraFact: Codable, Equatable, Sendable {
     public var label: String
@@ -133,49 +99,6 @@ public struct ExtraFact: Codable, Equatable, Sendable {
     public init(label: String, value: String) {
         self.label = label
         self.value = value
-    }
-}
-
-/// One field's value, read for its type.
-public enum FactValue: Equatable, Sendable {
-    case text(String)
-    case day(Day)
-    case amount(Amount)
-    case number(Double)
-    case period(FactPeriod)
-
-    var json: JSONValue {
-        switch self {
-        case .text(let text): .string(text)
-        case .day(let day): .string(day.description)
-        case .amount(let amount): .object(["minor": .integer(amount.minor), "currency": .string(amount.currency)])
-        case .number(let number): number.rounded() == number && abs(number) < 1e15 ? .integer(Int64(number)) : .number(number)
-        case .period(let period): .object(["count": .integer(Int64(period.count)), "unit": .string(period.unit.rawValue)])
-        }
-    }
-
-    init?(_ json: JSONValue, as type: FactFieldType) {
-        switch (type, json) {
-        case (.text, .string(let text)) where !text.isEmpty:
-            self = .text(text)
-        case (.day, .string(let text)):
-            guard let day = Day(string: text) else { return nil }
-            self = .day(day)
-        case (.amount, .object(let object)):
-            guard case .integer(let minor)? = object["minor"], case .string(let currency)? = object["currency"] else { return nil }
-            self = .amount(Amount(minor: minor, currency: currency))
-        case (.number, .integer(let number)):
-            self = .number(Double(number))
-        case (.number, .number(let number)):
-            self = .number(number)
-        case (.period, .object(let object)):
-            guard case .integer(let count)? = object["count"], case .string(let raw)? = object["unit"],
-                  let unit = FactPeriod.Unit(rawValue: raw), let count = Int(exactly: count)
-            else { return nil }
-            self = .period(FactPeriod(count: count, unit: unit))
-        default:
-            return nil
-        }
     }
 }
 

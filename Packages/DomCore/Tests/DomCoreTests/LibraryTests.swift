@@ -226,4 +226,26 @@ struct LibraryTests {
         #expect(ReaderStatus(read, now: now.addingTimeInterval(31 * 60)) == .off(since: now))
         #expect(try f.library().items.allSatisfy { $0.details == nil })
     }
+
+    @Test func cardFilesAreLeftOutAtEveryDepth() throws {
+        let f = try DomFixture()
+        let store = CardStore(folder: f.folder)
+        let golf = try store.create(kind: .car, title: "VW Golf", inTopFolder: "Car")
+        let bmw = try store.create(kind: .car, title: "BMW 320d", inTopFolder: "Car")
+        let me = try store.create(kind: .person, title: "Me", inTopFolder: "Health")
+        try f.makeFolder("Car/BMW/Papers")
+        try FileManager.default.moveItem(at: f.folder.url(of: bmw.path), to: f.folder.url(of: "Car/BMW/Papers/BMW 320d.md"))
+        var sources = try CardSources.decode(Data(contentsOf: f.folder.cardSourcesURL(for: me.id)))
+        sources.file = "Health/Me.md"
+        try CardSources.encode(sources).write(to: f.folder.cardSourcesURL(for: me.id))
+        try FileManager.default.moveItem(at: f.folder.url(of: me.path), to: f.url("Health", ".Me.md.icloud"))
+        try f.file("Car", "Notes.md", "# Notes\nInsurer: Kestrel\n")
+        try f.file("Health", ".Plan.md.icloud")
+
+        let library = try f.library()
+        #expect(library.items(under: "Car").map(\.fileName) == ["Notes.md"])
+        #expect(library.items(in: "Health").map(\.fileName) == ["Plan.md"])
+        #expect(library.items(in: "Car").first?.status == .ownFile)
+        #expect(!library.items.contains { $0.fileName == (golf.path as NSString).lastPathComponent })
+    }
 }

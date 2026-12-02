@@ -175,12 +175,25 @@ struct ConflictVersions: Sendable {
 }
 
 extension ConflictVersions {
-    /// Conflict versions on this device that read as JSON are merged (by `merge`, with the current version) and
+    /// JSON files merged as fields; see the generic version.
+    func mergeAndResolve(
+        _ url: URL, merge: ([(fields: DetailsStore.Fields, modified: Date)]) -> DetailsStore.Fields
+    ) throws -> Bool {
+        try mergeAndResolve(
+            url,
+            decode: { try JSONDecoder().decode(DetailsStore.Fields.self, from: $0) },
+            encode: DetailsStore.encode,
+            merge: { versions in merge(versions.map { (fields: $0.value, modified: $0.modified) }) }
+        )
+    }
+
+    /// Conflict versions on this device that decode are merged (by `merge`, with the current version) and
     /// resolved; any other stays unresolved and the current version is read as it is, so a conflict never makes the
     /// file unreadable. While one not on this device yet is newer than the current version, nothing is written (a
     /// write would make the current version win over it) and iCloud is asked for it. Returns whether writing is safe.
-    func mergeAndResolve(
-        _ url: URL, merge: ([(fields: DetailsStore.Fields, modified: Date)]) -> DetailsStore.Fields
+    func mergeAndResolve<Value>(
+        _ url: URL, decode: (Data) throws -> Value, encode: (Value) throws -> Data,
+        merge: ([(value: Value, modified: Date)]) -> Value
     ) throws -> Bool {
         let versions = unresolved(url)
         guard !versions.isEmpty else { return true }
@@ -190,17 +203,14 @@ extension ConflictVersions {
             try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         }
         if notHere.contains(where: { ($0.modified ?? .distantPast) > currentModified }) { return false }
-        let readable = versions.compactMap { version -> (version: Version, fields: DetailsStore.Fields)? in
-            guard version.isLocal, let data = try? Data(contentsOf: version.url),
-                  let fields = try? JSONDecoder().decode(DetailsStore.Fields.self, from: data)
-            else { return nil }
-            return (version, fields)
+        let readable = versions.compactMap { version -> (version: Version, value: Value)? in
+            guard version.isLocal, let data = try? Data(contentsOf: version.url), let value = try? decode(data) else { return nil }
+            return (version, value)
         }
         guard !readable.isEmpty else { return true }
-        let currentFields = try JSONDecoder().decode(DetailsStore.Fields.self, from: try Coordinated.read(url))
-        let current = (fields: currentFields, modified: currentModified)
-        let merged = [current] + readable.map { (fields: $0.fields, modified: $0.version.modified ?? .distantPast) }
-        try Coordinated.replace(url, with: try DetailsStore.encode(merge(merged)))
+        let current = (value: try decode(try Coordinated.read(url)), modified: currentModified)
+        let merged = [current] + readable.map { (value: $0.value, modified: $0.version.modified ?? .distantPast) }
+        try Coordinated.replace(url, with: try encode(merge(merged)))
         for (version, _) in readable {
             resolve(url, version.url)
         }

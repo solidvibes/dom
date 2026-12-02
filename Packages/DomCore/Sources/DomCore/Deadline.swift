@@ -75,3 +75,38 @@ public struct Deadline: Equatable, Sendable {
     }
 }
 
+
+extension Deadline {
+    /// A current card's deadlines in one section, by the field each is recorded under: "Last day to cancel Allianz
+    /// insurance (VW Golf)", "Book TÜV (VW Golf)", "Passport expires" (a "Me" card adds no name). Only catalogue
+    /// fields make deadlines; a value that doesn't read makes none.
+    public static func next(card: Card, slot: CardSlot, today: Day) -> [String: Deadline] {
+        guard card.status.isCurrent, let section = slot.section else { return [:] }
+        let values = slot.values
+        let text = { (key: String?) -> String? in
+            if let key, case .text(let text)? = values[key] { text } else { nil }
+        }
+        let day = { (key: String) -> Day? in
+            if case .day(let day)? = values[key] { day } else { nil }
+        }
+        let suffix = card.title == CardKind.meTitle ? "" : " (\(card.shortTitle))"
+        var deadlines: [String: Deadline] = [:]
+        for rule in section.deadlines {
+            switch rule {
+            case .cancel(let end, let notice):
+                var period: FactPeriod?
+                if case .period(let value)? = values[notice] { period = value }
+                deadlines[rule.field] = renewing(end: day(end), notice: period, today: today)
+                    .map { Deadline(day: $0, title: cancelTitle(text(section.keyField), section.noun) + suffix) }
+            case .due(let field):
+                let what = section.instanceField.flatMap(text).map { "\($0) \(section.noun)" } ?? section.noun
+                deadlines[rule.field] = day(field).flatMap { $0 >= today ? $0 : nil }
+                    .map { Deadline(day: $0, title: "Book \(what)\(suffix)") }
+            case .expires(let field):
+                deadlines[rule.field] = day(field).flatMap { $0 >= today ? $0 : nil }
+                    .map { Deadline(day: $0, title: "\(section.name) expires\(suffix)") }
+            }
+        }
+        return deadlines
+    }
+}

@@ -48,6 +48,13 @@ public struct DomFolder: Sendable, Equatable {
     /// `.dom/tidy.json`: Dom Sorter's topic guesses for letters in old folders. Derived; only Dom Sorter writes it.
     public var tidyURL: URL { dataFolder.appending(path: "tidy.json", directoryHint: .notDirectory) }
 
+    /// `.dom/cards/`: each card's companion (sources, history, reminders).
+    public var cardsFolder: URL { dataFolder.appending(path: "cards", directoryHint: .isDirectory) }
+
+    public func cardSourcesURL(for id: CardID) -> URL {
+        cardsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
+    }
+
     public func detailsURL(for id: DocumentID) -> URL {
         dataFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }

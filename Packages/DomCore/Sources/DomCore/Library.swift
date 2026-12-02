@@ -48,7 +48,8 @@ public struct LabelUse: Hashable, Identifiable, Sendable {
 
 /// Every document in the Dom folder, found by name without downloading anything: details are matched to files
 /// by folder and name, then by name in any folder (a move in Finder or Files keeps the name). Dom Sorter fixes
-/// the rest (`PathUpkeep`). Folders are read down to 3 levels; files deeper aren't listed.
+/// the rest (`PathUpkeep`). Folders are read down to 3 levels; files deeper aren't listed. Card files aren't letters
+/// and are left out.
 /// A refresh re-reads only details files whose modification date changed.
 public struct Library: Sendable {
     public let folder: DomFolder
@@ -75,9 +76,10 @@ public struct Library: Sendable {
         let details = try loadDetails()
         folderNames = try folder.folderNames()
         folderPaths = try folder.folderPaths()
+        let cards = CardStore.cardFiles(in: folder)
         var files: [LibraryItem] = []
         for path in [DomFolder.inboxName] + folderPaths {
-            files += try self.files(in: path)
+            files += try self.files(in: path).filter { !cards.contains($0.id) }
         }
         (items, missing) = Self.match(details, to: files)
     }
