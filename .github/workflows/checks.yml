@@ -47,9 +47,6 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
-    env:
-      SPM: ${{ github.workspace }}/../spm
-      CAS: ${{ github.workspace }}/../cas
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,8 +57,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ${{ env.SPM }}
-            ${{ env.CAS }}
+            ${{ runner.temp }}/spm
+            ${{ runner.temp }}/cas
           key: xcode-27.2-${{ hashFiles('project.yml') }}-${{ github.sha }}
           restore-keys: xcode-27.2-${{ hashFiles('project.yml') }}-
       # The OCR tests need Apple's text-recognition model, which the CI virtual Mac cannot run.
@@ -75,12 +72,12 @@ jobs:
       - run: xcodegen generate
       - run: >-
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
-          -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$SPM"
-          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$CAS" -quiet
+          -destination 'generic/platform=iOS Simulator' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/cas" -quiet
       - run: >-
           xcodebuild build -project Dom.xcodeproj -scheme DomTest
-          -destination 'platform=macOS' -clonedSourcePackagesDirPath "$SPM"
-          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$CAS" -quiet
+          -destination 'platform=macOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+          CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/cas" -quiet
 
   site:
     needs: changes
