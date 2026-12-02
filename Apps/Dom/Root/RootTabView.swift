@@ -37,7 +37,7 @@ struct RootTabView: View {
                 SearchView().hidingSystemTabBar(!usesSystemTabBar)
             }
             if usesSystemTabBar {
-                Tab("Add", systemImage: "plus", value: RootTab.add) { Color.clear }
+                Tab("Add", systemImage: "plus", value: RootTab.add) { DomTheme.paper }
             }
         }
         .environment(\.floatingBarsHeight, barsHeight)
