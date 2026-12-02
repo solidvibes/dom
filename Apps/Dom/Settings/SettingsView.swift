@@ -12,58 +12,99 @@ struct SettingsView: View {
     @State private var problem: String?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if model.folder == nil {
-                    ContentUnavailableView(
-                        "Choose your folder first", systemImage: "folder",
-                        description: Text("Open \(Flavor.current.appName) and choose your \(Flavor.current.folderName) folder.")
-                    )
-                    .domScreen()
-                } else {
-                    List {
-                        rules
-                        topics
-                        reading
-                        calendars
-                    }
-                    .domList()
-                }
-            }
-            .navigationTitle("Settings")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                #if os(iOS)
-                if !model.rules.rules.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) { EditButton() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-                #endif
-            }
-            .sheet(item: $editing) { RuleEditor(draft: $0) }
-            .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
-            .alert(
-                "Couldn't change your rules",
-                isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
-                presenting: problem
-            ) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { problem in
-                Text(problem)
-            }
-            .task {
-                await model.refresh()
-                await upcoming.prepare(folder: model.folder)
-            }
-        }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 560)
+        settings
+        #else
+        NavigationStack {
+            settings
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if !model.rules.rules.isEmpty {
+                        ToolbarItem(placement: .topBarLeading) { EditButton() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
         #endif
     }
+
+    private var settings: some View {
+        Group {
+            if model.folder == nil {
+                ContentUnavailableView(
+                    "Choose your folder first", systemImage: "folder",
+                    description: Text("Open \(Flavor.current.appName) and choose your \(Flavor.current.folderName) folder.")
+                )
+                .domScreen()
+            } else {
+                #if os(macOS)
+                tabs
+                #else
+                List {
+                    rules
+                    topics
+                    reading
+                    calendars
+                }
+                .domList()
+                #endif
+            }
+        }
+        .sheet(item: $editing) { RuleEditor(draft: $0) }
+        .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
+        .alert(
+            "Couldn't change your rules",
+            isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
+            presenting: problem
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem)
+        }
+        .task {
+            await model.refresh()
+            await upcoming.prepare(folder: model.folder)
+        }
+    }
+
+    #if os(macOS)
+    /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General, each short enough to fit.
+    private var tabs: some View {
+        TabView {
+            Tab("Sorting", systemImage: "line.3.horizontal.decrease") {
+                NavigationStack {
+                    page {
+                        rules
+                        topics
+                    }
+                }
+            }
+            Tab("Reading", systemImage: "envelope") {
+                page {
+                    reading
+                    access
+                }
+            }
+            Tab("General", systemImage: "gearshape") {
+                page {
+                    general
+                    calendars
+                }
+            }
+        }
+    }
+
+    private func page(@ViewBuilder _ sections: () -> some View) -> some View {
+        List { sections() }
+            .domList()
+            .toggleStyle(.switch)
+            .frame(width: 520)
+            .frame(minHeight: 420)
+    }
+    #endif
 
     // MARK: Sorting rules
 
@@ -224,14 +265,29 @@ struct SettingsView: View {
             ReadingSwitch(reader: model.reading)
             ModelSetup(reader: model.reading)
             AnswerTimeoutPicker(reader: model.reading)
-            ToDoAccessRow(reader: model.reading, kind: .reminders)
-            ToDoAccessRow(reader: model.reading, kind: .calendar)
-            OpenAtLoginRow(loginItem: model.reading.loginItem)
-        } header: {
-            SectionHeader(title: "Reading on this Mac")
         } footer: {
             Text("Only one Mac reads your letters. Letters wait in Inbox until it does.")
                 .foregroundStyle(DomTheme.muted)
+        }
+        .domRows()
+    }
+
+    private var access: some View {
+        Section {
+            ToDoAccessRow(reader: model.reading, kind: .reminders, explains: false)
+            ToDoAccessRow(reader: model.reading, kind: .calendar, explains: false)
+        } header: {
+            SectionHeader(title: "\(Flavor.current.appName) can use")
+        } footer: {
+            Text("To-dos and dates go into the \(Flavor.current.toDoName) list and calendar.")
+                .foregroundStyle(DomTheme.muted)
+        }
+        .domRows()
+    }
+
+    private var general: some View {
+        Section {
+            OpenAtLoginRow(loginItem: model.reading.loginItem)
         }
         .domRows()
     }

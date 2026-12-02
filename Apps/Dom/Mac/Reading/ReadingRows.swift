@@ -9,14 +9,16 @@ struct ReadingSwitch: View {
 
     var body: some View {
         if reader.isReadingOn {
-            Toggle("Read new letters on this Mac", isOn: Binding(get: { true }, set: { if !$0 { reader.stopReading() } }))
-            Text(reader.activity.words)
-                .foregroundStyle(DomTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            Toggle(isOn: Binding(get: { true }, set: { if !$0 { reader.stopReading() } })) {
+                Text("Read new letters on this Mac")
+                Text(reader.activity.words)
+            }
+            .toggleStyle(.switch)
         } else {
             switch reader.verdict {
             case .thisMac, .noneNamed:
                 Toggle("Read new letters on this Mac", isOn: Binding(get: { false }, set: { if $0 { reader.readHere() } }))
+                    .toggleStyle(.switch)
             case .otherMac:
                 Text(reader.stateWords)
                     .foregroundStyle(DomTheme.ink)
@@ -31,10 +33,12 @@ struct ReadingSwitch: View {
     }
 }
 
-/// Reminders or Calendar, each asked on its own: where the reader puts to-dos, and where it puts dates.
+/// Reminders or Calendar, each asked on its own: where the reader puts to-dos, and where it puts dates. Without
+/// `explains` the caption shows only when access is denied (Settings says it once for both).
 struct ToDoAccessRow: View {
     let reader: ReaderModel
     let kind: AccessKind
+    var explains = true
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -53,7 +57,9 @@ struct ToDoAccessRow: View {
             }
         } label: {
             Text(kind.appName)
-            Text(caption)
+            if explains || reader.access(kind) == .denied {
+                Text(caption)
+            }
         }
         .task(id: scenePhase) { reader.refreshToDoAccess() }
     }
@@ -77,6 +83,7 @@ struct OpenAtLoginRow: View {
             Text("Open at login")
             Text("\(Flavor.current.appName) waits in the menu bar and reads new letters.")
         }
+        .toggleStyle(.switch)
         .disabled(!LoginItem.isAvailable)
         .task(id: scenePhase) { loginItem.refresh() }
         if !LoginItem.isAvailable {
@@ -105,7 +112,7 @@ struct AnswerTimeoutPicker: View {
     private static let choices: [TimeInterval] = [60, 120, 300, 600, 1800, 3600]
 
     var body: some View {
-        Picker("Wait for an answer up to", selection: $reader.answerTimeout) {
+        Picker("Wait for an answer", selection: $reader.answerTimeout) {
             ForEach(choices, id: \.self) { seconds in
                 Text(Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))).tag(seconds)
             }
