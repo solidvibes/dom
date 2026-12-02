@@ -1,6 +1,6 @@
 ---
 interface Props {
-  name: 'scan' | 'inbox' | 'sort' | 'reminder' | 'calendar';
+  name: 'scan' | 'inbox' | 'sort' | 'reminder' | 'calendar' | 'iphone' | 'mac' | 'model' | 'cloud' | 'rules' | 'decisions' | 'plans';
 }
 const { name } = Astro.props;
 ---
@@ -34,6 +34,42 @@ const { name } = Astro.props;
       <rect x="5" y="7" width="22" height="20" rx="3.5" />
       <path d="M5 13.5h22M11 4.5v5M21 4.5v5" />
       <circle cx="20.5" cy="20" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  )}
+  {name === 'iphone' && (
+    <>
+      <rect x="9" y="3.5" width="14" height="25" rx="3.5" />
+      <path d="M14 7h4" />
+    </>
+  )}
+  {name === 'mac' && (
+    <>
+      <rect x="6" y="7" width="20" height="14" rx="2" />
+      <path d="M3 25h26" />
+    </>
+  )}
+  {name === 'model' && (
+    <>
+      <rect x="9" y="9" width="14" height="14" rx="2.5" />
+      <path d="M13 9V5M19 9V5M13 27v-4M19 27v-4M9 13H5M9 19H5M27 13h-4M27 19h-4" />
+    </>
+  )}
+  {name === 'cloud' && <path d="M10 24h13a5.5 5.5 0 0 0 .6-11A7.5 7.5 0 0 0 9.3 14.2 5 5 0 0 0 10 24z" />}
+  {name === 'rules' && (
+    <>
+      <path d="M9 4.5h10l5 5v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-19a2 2 0 0 1 2-2z" />
+      <path d="M19 4.5v5h5M11.5 16h9M11.5 20.5h6" />
+    </>
+  )}
+  {name === 'decisions' && (
+    <>
+      <path d="M16 28V4M16 7h8.5l2.5 3-2.5 3H16M16 15H7.5L5 18l2.5 3H16" />
+    </>
+  )}
+  {name === 'plans' && (
+    <>
+      <circle cx="8" cy="8.5" r="2.5" /><circle cx="8" cy="23.5" r="2.5" />
+      <path d="M8 11v10M14 8.5h13M14 16h13M14 23.5h9" />
     </>
   )}
 </svg>
