@@ -87,16 +87,6 @@ struct OllamaLiveTests {
             #expect(tags == [path.display] + labels)
             if item.sender?.localizedCaseInsensitiveContains("Norvik") == true {
                 #expect(suggested == "Work/Norvik GmbH/Payroll")
-                #expect(item.facts == nil)
-                #expect(item.factsPending == nil)
-            }
-            if item.fileName.localizedCaseInsensitiveContains("Kestrel") {
-                let facts = try #require(item.facts)
-                #expect(facts.kind == .insurance)
-                #expect(facts.text("insurer")?.localizedCaseInsensitiveContains("Kestrel") == true)
-                #expect(facts.day("end") == Day(year: 2027, month: 12, day: 31))
-                #expect(facts.period("noticePeriod") == FactPeriod(count: 1, unit: .month))
-                #expect(item.factsPending == nil)
             }
             if item.sender?.localizedCaseInsensitiveContains("Müller") == true {
                 #expect(suggested == "Car/Insurance")

@@ -59,12 +59,14 @@ struct ReaderRoleTests {
         let h = try Harness()
         var old = heartbeat(at: Harness.today, reader: Self.study)
         old.lastReadAt = Harness.today.addingTimeInterval(-3600)
+        old.cardsSince = Harness.today.addingTimeInterval(-86_400)
         try old.write(in: h.folder)
 
         try ReaderRole.claim(in: h.folder, by: Self.kitchen, oldSorterRunning: false, now: Harness.today)
         let now = try #require(ReaderHeartbeat.read(in: h.folder))
         #expect(now.readerID == "A1")
         #expect(now.lastReadAt == old.lastReadAt)
+        #expect(now.cardsSince == old.cardsSince)
         #expect(verdict(now, me: Self.kitchen) == .thisMac)
         #expect(verdict(now, me: Self.study) == .otherMac(name: "MacBook Air"))
     }

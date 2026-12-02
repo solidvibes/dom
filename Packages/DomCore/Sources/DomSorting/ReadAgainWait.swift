@@ -41,7 +41,7 @@ struct ReadAgainWait: Sendable {
 }
 
 /// The new answer applied to the current details of a letter read again. A payment mark the owner switched, and the
-/// to-do with it, stay as they are; a newer request stays for the next pass. A letter that needed a look and was never
+/// to-do with it, stay as they are; a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
 /// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
 struct ReadAgainUpdate {
     let result: ReadResult
@@ -68,7 +68,10 @@ struct ReadAgainUpdate {
         current.readAgainFailed = nil
         // A newer request made while this one was read stays, for the next pass.
         if current.readAgain == asked { current.readAgain = nil }
-        current.readFactsAgain = nil
+        // Read for cards again too: a filed letter at once (and on a later pass if that can't finish now), any
+        // other once it is filed.
+        current.cardsRead = nil
+        if current.state == .filed, current.folder != DomFolder.inboxName { current.readCardsAgain = current.readCardsAgain ?? now }
         // Never renamed in Inbox: this is its first real read, so it finishes like one.
         if current.state == .needsLook, current.folder == DomFolder.inboxName, !current.done.renamed {
             current.state = .ready

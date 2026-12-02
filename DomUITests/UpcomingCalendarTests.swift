@@ -1,7 +1,7 @@
 import XCTest
 
 /// Upcoming's List · Day · Week · Month switch over the made-up calendar (`-DomCalendarFixture YES`, read only by Dom Test), around the
-/// real today: Dentist and a Dom to-do today, Car service overdue from two days ago, Book club five days ago, Team lunch tomorrow
+/// real today: Dentist and a Dom to-do today, Car service overdue from two days ago (linked to the VW Golf's Insurance), Book club five days ago, Team lunch tomorrow
 /// (more in `EventEditingTests`).
 /// The saved view outlives a test, so each test first taps the view it needs and ends on List.
 final class UpcomingCalendarTests: XCTestCase {
@@ -105,6 +105,20 @@ final class UpcomingCalendarTests: XCTestCase {
         XCTAssertTrue(segment("Month").isSelected)
         XCTAssertTrue(cell(startingWith: "Today,").waitForExistence(timeout: 5))
         segment("List").tap()
+    }
+
+    func testOpenCardOpensTheCardAtItsSection() {
+        let open = app.buttons["Open card"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
+        let insurer = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", "Insurer", "Kestrel")).firstMatch
+        XCTAssertTrue(insurer.waitForExistence(timeout: 5))
+        let bar = app.navigationBars["VW Golf"].frame.maxY
+        let atTop = expectation(for: NSPredicate { _, _ in insurer.isHittable && insurer.frame.minY < bar + 120 }, evaluatedWith: nil)
+        wait(for: [atTop], timeout: 5)
+        app.buttons["BackButton"].tap()
+        XCTAssertTrue(segment("List").waitForExistence(timeout: 5))
     }
 
     private func openUpcoming() {

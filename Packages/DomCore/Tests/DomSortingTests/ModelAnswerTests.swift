@@ -23,7 +23,6 @@ struct ModelAnswerTests {
             "newSubfolder": "null",
             "payment": "\"toPay\"",
             "labels": "[\"Stadtwerke\"]",
-            "keepTrack": "\"none\"",
         ]
         fields.merge(overrides) { _, new in new }
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
@@ -314,16 +313,9 @@ struct ModelAnswerTests {
         #expect(back.payment == .toPay)
     }
 
-    @Test func keepTrack() throws {
-        #expect(try validate(answer()).keepTrack == nil)
-        #expect(try validate(answer(["keepTrack": "\"insurance\""])).keepTrack == .insurance)
-        #expect(try validate(answer(["keepTrack": "\"checkDue\""])).keepTrack == .checkDue)
-        for odd in ["\"pet\"", "\"Insurance\"", "null", "3"] {
-            #expect(try validate(answer(["keepTrack": odd])).keepTrack == nil)
-        }
-        #expect(throws: ModelAnswerError(problem: "the field keepTrack is missing")) {
-            try validate(answer().replacingOccurrences(of: "\"keepTrack\"", with: "\"track\""))
-        }
+    @Test func theFirstReadNoLongerAsksWhatToKeepTrackOf() throws {
+        #expect(!ModelAnswer.fieldNames.contains("keepTrack"))
+        #expect(try validate(answer(["keepTrack": "\"insurance\""])).sender == "Stadtwerke Musterstadt")
     }
 
     @Test func paymentMissingOrInvalidIsRetried() throws {

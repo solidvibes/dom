@@ -4,10 +4,6 @@ import Foundation
 /// dropped (`nil`), never fixed up.
 public enum FactRules {
     public static let maxText = 60
-    public static let maxThing = 60
-    public static let maxExtra = 3
-    public static let maxExtraLabel = 30
-    public static let maxExtraValue = 60
     public static let periodCounts = 1...36
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
     static let maxAmountMinor: Int64 = 1_000_000_000
@@ -52,29 +48,5 @@ public enum FactRules {
         case .number(let raw): number(raw).map(FactValue.number)
         case .period(let raw): period(raw).map(FactValue.period)
         }
-    }
-
-    public static func thing(_ raw: String?) -> String? {
-        text(raw, cap: maxThing)
-    }
-
-    /// The first 3 extra facts with both a label and a value.
-    public static func extra(_ raw: [ExtraFact]) -> [ExtraFact] {
-        Array(raw.compactMap { fact in
-            guard let label = text(fact.label, cap: maxExtraLabel), let value = text(fact.value, cap: maxExtraValue) else { return nil }
-            return ExtraFact(label: label, value: value)
-        }.prefix(maxExtra))
-    }
-
-    /// Every field of the kind checked again (a field that fails or doesn't read is dropped), the thing and the
-    /// extra facts cleaned. Keys the kind doesn't know (from a newer Dom) are kept as they are.
-    public static func cleaned(_ facts: Facts, today: Day) -> Facts {
-        var cleaned = facts
-        cleaned.thing = thing(facts.thing)
-        cleaned.extra = extra(facts.extra)
-        for field in facts.kind.fields where facts.fields[field.key] != nil {
-            cleaned[field.key] = facts[field.key].flatMap { value($0, today: today) }
-        }
-        return cleaned
     }
 }

@@ -72,6 +72,39 @@ struct FixtureLetters {
         ]
     }
 
+    /// Five yearly car insurance letters for one made-up car: the car and the insurer spelled differently each year, the
+    /// last one from another insurer. The answer is what a good model gives for the Insurance section.
+    struct YearlyLetter {
+        let year: Int
+        let lines: [String]
+        let answer: String
+    }
+
+    static let yearlyInsurance: [YearlyLetter] = [
+        (2022, "VHV Allgemeine Versicherung AG", "VW Golf 1.5 TSI", "K-JW 4821", "980,00", "V-77310"),
+        (2023, "VHV Versicherungen", "Volkswagen Golf", "K JW4821", "1.010,00", "V-77310"),
+        (2024, "VHV", "VW Golf VIII", "KJW 4821", "1.050,00", "V-77310"),
+        (2025, "VHV Allgemeine", "Golf", "K-JW-4821", "1.100,00", "V 77310"),
+        (2026, "Allianz Versicherungs-AG", "VW Golf", "K-JW 4821", "1.212,00", "AS-123-456"),
+    ].map { year, insurer, car, plate, premium, policy in
+        let euros = premium.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+        return YearlyLetter(
+            year: year,
+            lines: [
+                insurer, "Kundenservice Kfz", "", "Herrn Jonas Weidmann", "Birkenweg 7", "50667 Köln", "",
+                "Datum: 10.11.\(year)", "Versicherungsschein-Nr. \(policy)", "",
+                "Beitragsrechnung Kfz-Versicherung \(year + 1)", "Fahrzeug: \(car), amtl. Kennzeichen \(plate)",
+                "Haftpflicht und Vollkasko", "Versicherungszeitraum: 01.01.\(year + 1) bis 31.12.\(year + 1)",
+                "Jahresbeitrag: \(premium) EUR", "Kündigungsfrist: 1 Monat zum Ablauf", "Ihre \(insurer)",
+            ],
+            answer: """
+            {"insurer": "\(insurer)", "covers": "car", "policyNumber": "\(policy)", \
+            "costPerYear": {"value": \(euros), "currency": "EUR"}, "start": "\(year + 1)-01-01", "end": "\(year + 1)-12-31", \
+            "noticePeriod": {"count": 1, "unit": "month"}, "makeAndModel": "\(car)", "plate": "\(plate)", "vin": null}
+            """
+        )
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_LETTERS"] == "1"))
     func write() throws {
         let root = URL(filePath: #filePath)
@@ -107,6 +140,80 @@ struct FixtureLetters {
             try store.write(details)
             #expect(try ThumbnailMaker.makeIfMissing(for: id, fromPDFAt: url, in: folder) || FileManager.default.fileExists(atPath: folder.thumbnailURL(for: id).path(percentEncoded: false)))
         }
+    }
+
+    /// Writes the cards the folder home UI tests read, from the fixture's letters: the VW Golf (Car details, both
+    /// Kestrel policies, the TÜV report, a car tax the owner typed), a sold Opel Corsa under Earlier, a "New car: BMW
+    /// 320d · B-CD 567?" asked by two letters, and Lindenstr. 12 from the lease with a line the owner added. The
+    /// Heimschutz policy and the Norvik payslip stay unread for cards, so Apartment and Work ask for Read folder again.
+    /// Run by hand after the letters: `DOM_MAKE_FIXTURE_CARDS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_CARDS"] == "1"))
+    func writeCards() throws {
+        let root = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DomUITests/Fixture/Dom", directoryHint: .isDirectory)
+        let folder = DomFolder(root: root)
+        let store = DetailsStore(folder: folder)
+        let cards = CardStore(folder: folder)
+        let now = ISO8601DateFormatter().date(from: "2026-11-30T09:00:00Z")!
+        #expect(cards.cards().isEmpty, "Starts from a fixture without cards")
+        let letters = try store.all()
+        func letter(_ sender: String, _ date: Day) throws -> DocumentDetails {
+            try #require(letters.first { $0.sender == sender && $0.documentDate == date })
+        }
+        func fill(_ card: Card, _ details: DocumentDetails, _ slot: String, _ values: [String: String]) throws -> Card {
+            let reading = CardReading(letter: CardLetter(details: details), slot: slot, values: values)
+            return try cards.write(CardFiller.fill(try #require(try cards.read(card.path)), with: reading, now: now))
+        }
+        func read(_ details: DocumentDetails, question: CardQuestion? = nil) throws {
+            var details = try #require(try store.read(details.id))
+            details.cardsRead = now
+            details.cardQuestion = question
+            try store.write(details)
+        }
+
+        var golf = try cards.create(kind: .car, title: Self.thing, inTopFolder: "Car")
+        let registration = try letter("KBA", Self.day(2019, 5, 2))
+        golf = try fill(golf, registration, "vehicle", ["makeAndModel": "VW Golf", "plate": "K-AB 1234", "firstRegistration": "2019-05-02"])
+        let policies = [try letter("Kestrel", Self.day(2025, 11, 10)), try letter("Kestrel", Self.day(2026, 11, 12))]
+        for (policy, (perYear, end)) in zip(policies, [("612.00 EUR", "2035-12-31"), ("624.00 EUR", "2036-12-31")]) {
+            golf = try fill(golf, policy, "insurance", [
+                "insurer": "Kestrel", "covers": "car", "policyNumber": "AL-4471102", "costPerYear": perYear, "start": "2026-01-01",
+                "end": end, "noticePeriod": "1 month",
+            ])
+        }
+        let tuev = try letter("TUV Sud", Self.day(2026, 3, 1))
+        golf = try fill(golf, tuev, "tuv", ["lastDone": "2026-03-01", "nextDue": "2036-03-01"])
+        golf.file.setValue("148.00 EUR", atLine: try #require(golf.slot("carTax")?.field("costPerYear")).line)
+        try cards.write(golf)
+
+        var opel = try cards.create(kind: .car, title: "Opel Corsa · K-XY 99", inTopFolder: "Car")
+        opel.file.setStatus(.past("sold", Self.day(2023, 6, 30)))
+        opel.file.setValue("Opel Corsa", atLine: try #require(opel.slot("vehicle")?.field("makeAndModel")).line)
+        opel.file.setValue("K-XY 99", atLine: try #require(opel.slot("vehicle")?.field("plate")).line)
+        try cards.write(opel)
+
+        let bmw = { (insurer: String, perYear: String) in
+            CardQuestion(
+                kind: .car, title: "BMW 320d · B-CD 567", slot: "insurance",
+                identity: ["makeAndModel": "BMW 320d", "plate": "B-CD 567"], values: ["insurer": insurer, "costPerYear": perYear]
+            )
+        }
+        for details in [registration, tuev, try letter("Kestrel", Self.day(2026, 3, 14))] + policies { try read(details) }
+        try read(try letter("HKV", Self.day(2026, 11, 2)), question: bmw("HKV", "1490.64 EUR"))
+        try read(try letter("Kestrel", Self.day(2026, 6, 2)), question: bmw("Kestrel", "1380.00 EUR"))
+
+        var home = try cards.create(kind: .home, title: "Lindenstr. 12", inTopFolder: "Apartment")
+        let lease = try letter("Hausverwaltung Meier", Self.day(2024, 2, 1))
+        home = try fill(home, lease, "home", ["address": "Lindenstr. 12, 10115 Berlin", "sizeSquareMetres": "72", "rooms": "3"])
+        home = try fill(home, lease, "lease", [
+            "landlord": "Hausverwaltung Meier", "rent": "1450.00 EUR", "extraCosts": "220.00 EUR", "deposit": "4350.00 EUR",
+            "start": "2024-03-01", "noticePeriod": "3 months",
+        ])
+        home.file.addField("Parking space", value: "no. 14", toSectionAt: try #require(home.slot("lease")).file.line)
+        try cards.write(home)
+        try read(lease)
     }
 
     /// A one-page PDF with the lines in Helvetica (Windows Latin-1, for "Ü").

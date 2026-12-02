@@ -9,7 +9,7 @@ public actor Sorter {
     static let pdfExtension = "pdf"
     static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff"]
     static let maxAttempts = 2
-    static let factsAgainPerPass = 3
+    static let cardsAgainPerPass = 3
     static let quickRetry = Duration.seconds(5)
     static let longestOllamaWait = Duration.seconds(60)
     static let upkeepInterval: TimeInterval = 10 * 60
@@ -34,6 +34,7 @@ public actor Sorter {
     private var nextSettings: SorterSettings?
     private var folder: DomFolder
     private var store: DetailsStore
+    private var cardStore: CardStore
     private var paused = false
 
     private var idCache = IDCache()
@@ -94,6 +95,7 @@ public actor Sorter {
         heartbeat = SorterHeartbeat(hostName: reader?.name ?? SorterHeartbeat.currentHostName, reader: reader)
         folder = DomFolder(root: settings.folder)
         store = DetailsStore(folder: folder)
+        cardStore = CardStore(folder: folder)
         status = SorterStatus(activity: .allSorted, needsLook: [], access: toDoWriter.access)
         (statusUpdates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
@@ -177,8 +179,9 @@ public actor Sorter {
         if !paused {
             await ruleUpkeep()
             await readAgainAsked()
-            await pendingFacts()
-            await readFactsAgainAsked()
+            await readFiledForCards()
+            await readCardsAgainAsked()
+            await applyCardQuestions()
             await deadlineReminders()
             unreadable = passUnreadable
             syncing = passSyncing
@@ -197,7 +200,7 @@ public actor Sorter {
     /// letters as soon as a new scan is asked for or the sorter is paused.
     private func tidyIfIdle() async {
         guard !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
-              !known.values.contains(where: { $0.factsPending != nil || $0.readFactsAgain != nil }),
+              !known.values.contains(where: waitsForCards),
               let model = settings.model, !model.isEmpty
         else { return }
         let now = now()
@@ -260,6 +263,7 @@ public actor Sorter {
         if next.folder != settings.folder {
             folder = DomFolder(root: next.folder)
             store = DetailsStore(folder: folder)
+            cardStore = CardStore(folder: folder)
             idCache = IDCache()
             attempts = [:]
             known = [:]
@@ -483,7 +487,6 @@ public actor Sorter {
         reading = nil
         beat(read: true)
         try await finish(ready, at: url)
-        try await factsStep(details.id)
     }
 
     /// The model's checked answer; an invalid one is sent back once with what was wrong. `nil` when there is none
@@ -688,8 +691,7 @@ public actor Sorter {
             log.info("\(details.id.short, privacy: .public) read again")
             reading = nil
             beat(read: true)
-            try await finish(current, at: url)
-            return try await factsStep(details.id)
+            return try await finish(current, at: url)
         }
         if current.state == .ready, current.folder == DomFolder.inboxName {
             if let oldSuggestion, oldSuggestion != current.suggestedFolder {
@@ -708,7 +710,8 @@ public actor Sorter {
         reading = nil
         beat(read: true)
         makeThumbnail(details.id, from: url)
-        try await factsStep(details.id)
+        // A filed letter is read for cards again at once; it replaces its own earlier values.
+        if current.readCardsAgain != nil, await readForCards(current) == nil, let passBlock { throw SorterBlocked(activity: passBlock) }
     }
 
     /// Clears the request and says why, so the apps can offer Try again. Only the request this pass picked up;
@@ -720,153 +723,139 @@ public actor Sorter {
         try save(current)
     }
 
-    // MARK: Facts and deadline reminders
+    // MARK: Cards and deadline reminders
 
-    /// Letters with `factsPending`, in any folder, oldest first: left over from a crash, an iCloud wait or Ollama away.
-    private func pendingFacts() async {
-        let pending = known.values.filter { $0.factsPending != nil }.sorted { $0.addedAt < $1.addedAt }
-        for details in pending {
-            guard !paused else { break }
-            do {
-                try await factsStep(details.id)
-            } catch let blocked as SorterBlocked {
-                passBlock = blocked.activity
-                break
-            } catch let waiting as DetailsStore.WaitingForICloud {
-                waitForICloud(waiting.id)
-            } catch {
-                log.error("\(details.id.short, privacy: .public) facts not read this time: \(Self.kind(error), privacy: .public)")
-            }
-        }
-    }
-
-    private var factsReader: FactsReader {
-        FactsReader(
-            folder: folder, store: store, reader: documentReader, textReader: textReader, timeout: settings.answerTimeout,
-            recordedURL: recordedURL
+    private var cardReader: CardReader {
+        CardReader(
+            folder: folder, store: store, cards: cardStore, reader: documentReader, textReader: textReader,
+            timeout: settings.answerTimeout, recordedURL: recordedURL
         )
     }
 
-    /// Asks the model for the fields of the kind in `factsPending`. Success, a second failure or a timeout end the
-    /// step (`factsPending` cleared); Ollama away keeps it for a later pass. The letter is never marked "needs a look"
-    /// for this.
-    private func factsStep(_ id: DocumentID) async throws {
-        guard let details = known[id], let kind = details.factsPending else { return }
-        // The owner fixed the facts meanwhile: nothing to ask.
-        if details.factsEdited == true { return try endFactsStep(id, with: nil) }
-        let model = try await requireModel()
-        let text: String
-        switch await factsReader.text(of: details) {
-        case .text(let found): text = found
-        // Not on this Mac yet, or moved: path upkeep finds it, a later pass asks.
-        case .notHere: return
-        case .unreadable:
-            log.notice("\(id.short, privacy: .public) facts: no text")
-            return try endFactsStep(id, with: nil)
+    /// Letters brought in from `cardsSince` on are read for cards once filed; older ones only through Read folder again.
+    private var cardsSince: Date {
+        heartbeat.cardsSince(in: folder) {
+            known.values.filter { $0.folder == DomFolder.inboxName }.map(\.addedAt).min() ?? now()
         }
-        try endFactsStep(id, with: try await askFacts(kind, text: text, id: id, model: model))
     }
 
-    /// That kind's fields; `nil` after a second failure or a timeout. Ollama away throws `SorterBlocked`.
-    private func askFacts(_ kind: FactKind, text: String, id: DocumentID, model: String) async throws -> Facts? {
-        let asked = try await factsReader.askFacts(kind, text: text, library: Array(known.values), today: Day(date: now()), model: model)
-        for error in asked.failedCalls {
-            log.error("\(id.short, privacy: .public) facts call failed: \(Self.kind(error), privacy: .public)")
+    private func isFiled(_ details: DocumentDetails) -> Bool {
+        CardsWaiting.isFiled(details)
+    }
+
+    private func waitsForCards(_ details: DocumentDetails) -> Bool {
+        CardsWaiting.isWaiting(details, cardsSince: cardsSince)
+    }
+
+    /// Filed letters not yet read for cards, oldest first, after Inbox and full Read again requests.
+    private func readFiledForCards() async {
+        let since = cardsSince
+        let waiting = known.values
+            .filter { isFiled($0) && $0.readCardsAgain == nil && $0.cardsRead == nil && $0.addedAt >= since }
+            .sorted { CardLetter(details: $0) < CardLetter(details: $1) }
+        for details in waiting {
+            guard !paused, await readForCards(details) != nil else { break }
         }
-        if asked.ollamaAway { throw SorterBlocked(activity: .waitingForOllama) }
-        return asked.value
     }
 
-    private func endFactsStep(_ id: DocumentID, with facts: Facts?) throws {
-        guard let ended = try factsReader.endFactsStep(id, with: facts) else { return }
-        if let written = ended.written { known[id] = written }
-        log.info("\(id.short, privacy: .public) facts: \(ended.found ? "read" : "none", privacy: .public)")
-    }
-
-    // MARK: Read folder again
-
-    /// Letters with `readFactsAgain`, oldest document first, at most 3 per pass, after Inbox, full Read again requests
-    /// and pending facts steps, so new scans and a single Read again never wait behind a whole folder.
-    private func readFactsAgainAsked() async {
+    /// Letters with `readCardsAgain`, oldest letter first, at most 3 per pass, after new filed letters, so new scans
+    /// and a single Read again never wait behind a whole folder.
+    private func readCardsAgainAsked() async {
         let asked = known.values
-            .filter { $0.readFactsAgain != nil && $0.state != .reading }
-            .sorted { ($0.letterDay, $0.addedAt, $0.id.hex) < ($1.letterDay, $1.addedAt, $1.id.hex) }
+            .filter { isFiled($0) && $0.readCardsAgain != nil }
+            .sorted { CardLetter(details: $0) < CardLetter(details: $1) }
         var read = 0
         for details in asked {
-            guard !paused, read < Self.factsAgainPerPass else { break }
-            do {
-                if try await readFactsAgain(details) { read += 1 }
-            } catch let blocked as SorterBlocked {
-                passBlock = blocked.activity
-                break
-            } catch let waiting as DetailsStore.WaitingForICloud {
-                waitForICloud(waiting.id)
-            } catch {
-                log.error("\(details.id.short, privacy: .public) facts not read again this time: \(Self.kind(error), privacy: .public)")
-            }
+            guard !paused, read < Self.cardsAgainPerPass else { break }
+            guard let tookTurn = await readForCards(details) else { break }
+            if tookTurn { read += 1 }
         }
     }
 
-    /// Facts only: the kind, then that kind's fields. Writes only `facts` and clears the request. Never renames, moves,
-    /// re-tags, makes a thumbnail, sets `rereadAt` or `readAgainFailed`, or touches to-dos, reminders or events, and
-    /// isn't shown on the letter's card. A failure just clears the request. Returns whether the letter took a turn.
-    private func readFactsAgain(_ details: DocumentDetails) async throws -> Bool {
-        guard let asked = details.readFactsAgain else { return false }
-        // The owner fixed the facts: theirs stay.
-        if details.factsEdited == true {
-            try endReadFactsAgain(details.id, asked: asked, with: nil)
-            return false
+    /// One letter's card step with its failures logged: whether it took a turn (its text was there), `nil` when the
+    /// pass should stop (Ollama away, a block).
+    private func readForCards(_ details: DocumentDetails) async -> Bool? {
+        do {
+            return try await cardStep(details.id)
+        } catch let blocked as SorterBlocked {
+            passBlock = blocked.activity
+            return nil
+        } catch let waiting as DetailsStore.WaitingForICloud {
+            waitForICloud(waiting.id)
+        } catch let waiting as CardStore.WaitingForICloud {
+            log.notice("\(details.id.short, privacy: .public) card \(waiting.id.short, privacy: .public) waiting for iCloud; left alone")
+        } catch {
+            log.error("\(details.id.short, privacy: .public) not read for cards this time: \(Self.kind(error), privacy: .public)")
         }
+        return true
+    }
+
+    /// Question 1 picks the card and section, question 2 its values; the card is filled, or a question for the owner
+    /// saved on the letter. Ollama away throws `SorterBlocked`; a letter not here yet waits for a later pass. Returns
+    /// whether it took a turn.
+    @discardableResult
+    private func cardStep(_ id: DocumentID) async throws -> Bool {
+        guard let details = known[id], isFiled(details) else { return false }
         let model = try await requireModel()
-        let text: String
-        switch await factsReader.text(of: details) {
-        case .text(let found):
-            text = found
+        let ended = try await cardReader.read(details, model: model, today: Day(date: now()), now: now())
+        for error in ended.failedCalls {
+            log.error("\(id.short, privacy: .public) card call failed: \(Self.kind(error), privacy: .public)")
+        }
+        if ended.ollamaAway { throw SorterBlocked(activity: .waitingForOllama) }
+        if let written = ended.written { known[id] = written }
+        switch ended.result {
+        case .filled(let card, let section, let madeMe):
+            log.info("\(id.short, privacy: .public) cards: \(madeMe ? "made" : "filled", privacy: .public) \(card.short, privacy: .public) \(section, privacy: .public)")
+        case .asked:
+            log.info("\(id.short, privacy: .public) cards: question")
+        case .nothing:
+            log.info("\(id.short, privacy: .public) cards: none")
+        case .noText:
+            log.notice("\(id.short, privacy: .public) cards: no text")
+        case .notWritable:
+            log.notice("\(id.short, privacy: .public) cards: card not writable by this Dom")
         case .notHere:
             // A placeholder starts downloading; a moved file is found by path upkeep. Either way, a later pass.
             let placeholder = CloudPlaceholder.placeholderURL(for: recordedURL(details))
             if exists(placeholder) { _ = await readiness.check([placeholder]) }
             return false
-        case .unreadable:
-            log.notice("\(details.id.short, privacy: .public) facts again: no text")
-            try endReadFactsAgain(details.id, asked: asked, with: nil)
-            return true
         }
-        var facts: Facts?
-        if let kind = try await askKind(text: text, id: details.id, model: model) {
-            facts = try await askFacts(kind, text: text, id: details.id, model: model)
-        }
-        try endReadFactsAgain(details.id, asked: asked, with: facts)
         return true
     }
 
-    /// What the letter keeps track of; `nil` for none, after a second failure or a timeout. Ollama away throws
-    /// `SorterBlocked`.
-    private func askKind(text: String, id: DocumentID, model: String) async throws -> FactKind? {
-        let asked = try await factsReader.askKind(text: text, today: Day(date: now()), model: model)
-        for error in asked.failedCalls {
-            log.error("\(id.short, privacy: .public) kind call failed: \(Self.kind(error), privacy: .public)")
+    /// A waiting question whose identity a card now matches (made by an answer or by hand) is filled there and cleared.
+    private func applyCardQuestions() async {
+        for details in known.values where details.cardQuestion != nil {
+            guard !paused else { break }
+            do {
+                guard let applied = try cardReader.applyQuestion(details, now: now()) else { continue }
+                known[details.id] = applied.written
+                log.info("\(details.id.short, privacy: .public) cards: question applied to \(applied.card.short, privacy: .public)")
+            } catch let waiting as DetailsStore.WaitingForICloud {
+                waitForICloud(waiting.id)
+            } catch {
+                log.error("\(details.id.short, privacy: .public) question not applied this time: \(Self.kind(error), privacy: .public)")
+            }
         }
-        if asked.ollamaAway { throw SorterBlocked(activity: .waitingForOllama) }
-        return asked.value
     }
 
-    private func endReadFactsAgain(_ id: DocumentID, asked: Date, with facts: Facts?) throws {
-        guard let ended = try factsReader.endReadFactsAgain(id, asked: asked, with: facts) else { return }
-        if let written = ended.written { known[id] = written }
-        log.info("\(id.short, privacy: .public) facts again: \(ended.found ? "read" : "none", privacy: .public)")
-    }
-
-    /// One deadline reminder per letter with facts, kept in line at the end of every pass.
+    /// Deadline reminders from the cards' sections; old letter reminders ticked done first, kept in line at the end
+    /// of every pass.
     private func deadlineReminders() async {
-        let outcome = await DeadlineReminders(store: store, writer: toDoWriter)
-            .run(library: Array(known.values), today: Day(date: now()), now: now())
-        for details in outcome.changed {
+        let outcome = await DeadlineReminders(store: store, cardStore: cardStore, writer: toDoWriter)
+            .run(library: Array(known.values), cards: cardStore.cards(), cardsSince: cardsSince, today: Day(date: now()), now: now())
+        for details in outcome.completedLetters {
             known[details.id] = details
-            log.info("\(details.id.short, privacy: .public) deadline reminder \(details.deadlineReminder?.completed == true ? "completed" : "saved", privacy: .public)")
+            log.info("\(details.id.short, privacy: .public) letter deadline reminder completed")
         }
-        for id in outcome.failed {
-            log.error("\(id.short, privacy: .public) deadline reminder not saved this time")
+        for section in outcome.sections {
+            log.info("\(section.card.short, privacy: .public) \(section.section, privacy: .public) deadline reminders saved")
+        }
+        for id in outcome.failedLetters {
+            log.error("\(id.short, privacy: .public) letter deadline reminder not completed this time")
+        }
+        for failure in outcome.failedCards {
+            log.error("\(failure.card.short, privacy: .public) deadline reminders not saved this time: \(Self.kind(failure.error), privacy: .public)")
         }
     }
 
@@ -1151,9 +1140,5 @@ extension DocumentDetails {
         suggestedByRule = result.suggestedByRule
         labels = result.labels.isEmpty ? nil : result.labels
         payment = result.payment
-        // Asked next, unless the owner fixed the facts: theirs always win.
-        if let kind = result.keepTrack, factsEdited != true {
-            factsPending = kind
-        }
     }
 }

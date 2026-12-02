@@ -3,15 +3,15 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// "Filed 3 letters" or "Moved to Apartment" with Undo, shown for 8 seconds.
+/// "Filed 3 letters", "Moved to Apartment" or "Removed Insurance" with Undo, shown for 8 seconds.
 struct UndoOffer: Identifiable {
     let id = UUID()
     let filings: [Filing]
     let message: String
     /// A tidy-up: Undo puts the letters and their labels back.
     var tidy: TidyResult?
-    /// Replace or Keep both: Undo takes the answer back.
-    var replacement: ReplacementAnswer?
+    /// A change to a card: Undo puts the card back, while nothing else changed it.
+    var cardEdit: CardEditor.Edit?
 
     init(filings: [Filing], message: String? = nil) {
         self.filings = filings
@@ -24,9 +24,9 @@ struct UndoOffer: Identifiable {
         self.tidy = tidy
     }
 
-    init(replacement: ReplacementAnswer) {
-        self.init(filings: [], message: replacement.choice == .replace ? "Replaced" : "Kept both")
-        self.replacement = replacement
+    init(cardEdit: CardEditor.Edit, message: String) {
+        self.init(filings: [], message: message)
+        self.cardEdit = cardEdit
     }
 }
 
@@ -42,8 +42,7 @@ struct RuleOffer: Identifiable {
     var saved: String?
 }
 
-/// Filing, moving and tidying letters with Undo, the rule offer after filing elsewhere, Replace or Keep both, and the
-/// recent folders.
+/// Filing, moving and tidying letters with Undo, the rule offer after filing elsewhere, and the recent folders.
 @MainActor
 @Observable
 final class FilingModel {
@@ -203,7 +202,8 @@ final class FilingModel {
 
     // MARK: Undo
 
-    private func offerUndo(_ offer: UndoOffer) {
+    /// Also used by the card edits, so one toast shows the last change.
+    func offerUndo(_ offer: UndoOffer) {
         undoOffer = offer
         AccessibilityNotification.Announcement(offer.message).post()
         Task {
@@ -215,16 +215,8 @@ final class FilingModel {
     func undoFiling() async {
         guard let folder = app.folder, let offer = undoOffer else { return }
         undoOffer = nil
-        if let answer = offer.replacement {
-            do {
-                try DetailsEditor(folder: folder).undoReplacementAnswer(answer)
-                app.sortSoon()
-            } catch is DetailsStore.WaitingForICloud {
-                app.notice = .waitingForICloud
-            } catch {
-                app.notice = Notice(title: "Couldn't undo", message: "Pull down to refresh, then try again.")
-            }
-            await app.refresh()
+        if let edit = offer.cardEdit {
+            await app.cardEdits.undo(edit)
             return
         }
         if let tidy = offer.tidy {
@@ -284,26 +276,5 @@ final class FilingModel {
 
     private static func letters(_ count: Int) -> String {
         count == 1 ? "1 letter" : "\(count) letters"
-    }
-
-    // MARK: Replacements
-
-    /// Saves the answer on the newer letter (the old one is never touched); Undo takes it back, and Dom Sorter looks again
-    /// at the old letter's deadline reminder.
-    func answerReplacement(_ answer: ReplacementAnswer) async {
-        guard let folder = app.folder else { return }
-        do {
-            if try DetailsEditor(folder: folder).answerReplacement(answer) == nil {
-                app.notice = Notice(title: "Couldn't save the answer", message: "Pull down to refresh, then try again.")
-            } else {
-                offerUndo(UndoOffer(replacement: answer))
-                app.sortSoon()
-            }
-        } catch is DetailsStore.WaitingForICloud {
-            app.notice = .waitingForICloud
-        } catch {
-            app.notice = Notice(title: "Couldn't save the answer", message: "Pull down to refresh, then try again.")
-        }
-        await app.refresh()
     }
 }

@@ -1,0 +1,89 @@
+{
+  "file" : "Apartment/Lindenstr. 12.md",
+  "id" : "5ac8450986616b97",
+  "schema" : 1,
+  "slots" : {
+    "home" : {
+      "fields" : {
+        "address" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "Lindenstr. 12, 10115 Berlin"
+          ]
+        },
+        "rooms" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "3"
+          ]
+        },
+        "sizeSquareMetres" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "72"
+          ]
+        }
+      },
+      "updated" : "2026-11-30T09:00:00Z"
+    },
+    "lease" : {
+      "fields" : {
+        "deposit" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "4350.00 EUR"
+          ]
+        },
+        "extraCosts" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "220.00 EUR"
+          ]
+        },
+        "landlord" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "Hausverwaltung Meier"
+          ]
+        },
+        "noticePeriod" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "3 months"
+          ]
+        },
+        "rent" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "1450.00 EUR"
+          ]
+        },
+        "start" : {
+          "added" : "2024-02-01T10:05:00Z",
+          "day" : "2024-02-01",
+          "source" : "19305fb2a3a8034ca88e264475a0b3e8abdadce39f8bb256feae89eed2f69b0f",
+          "wrote" : [
+            "2024-03-01"
+          ]
+        }
+      },
+      "updated" : "2026-11-30T09:00:00Z"
+    }
+  }
+}

@@ -92,9 +92,6 @@ struct DocumentView: View {
                 if let labels = details.labels, !labels.isEmpty {
                     LabelsSection(item: item, labels: labels)
                 }
-                if let old = model.replacementSuggestion(for: item) {
-                    Section { ReplacementPrompt(item: item, old: old) }.domRows()
-                }
             }
             if showsPages {
                 Section {
@@ -106,9 +103,8 @@ struct DocumentView: View {
             DetailsSection(details: details, edit: $edit)
             if edit != nil {
                 ToDoSection(edit: $edit)
-                FactsEditor(details: details, edit: $edit)
             } else {
-                FactsSection(details: details)
+                LetterCardSection(item: item, details: details)
             }
             FilingSection(
                 item: item, details: details, edit: edit, chosenFolder: $chosenFolder, folder: folder, isFiling: isFiling,
@@ -244,5 +240,46 @@ struct DocumentView: View {
     /// The card and the fields swap smoothly; a plain change under Reduce Motion.
     private func swap(to edit: DetailsEdit?) {
         withAnimation(reduceMotion ? nil : .smooth) { self.edit = edit }
+    }
+}
+
+/// Which card the letter filled ("Filled VW Golf › Insurance ›", opening the card at that section), or its
+/// "New car: …?" question while it waits for the owner. Nothing for a letter that filled no card.
+private struct LetterCardSection: View {
+    @Environment(AppModel.self) private var model
+    let item: LibraryItem
+    let details: DocumentDetails
+
+    var body: some View {
+        if let filled = model.filledCard(by: details.id) {
+            Section {
+                Button {
+                    model.navigation.show(.card(filled.card.id, slot: filled.slot.id))
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Filled \(filled.card.shortTitle) › \(filled.slot.heading)")
+                            .foregroundStyle(DomTheme.ink)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(DomTheme.muted)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the card.")
+                .accessibilityIdentifier("filled-card")
+            }
+            .domRows()
+        } else if let question = details.cardQuestion, let top = FolderPath(path: item.folder)?.top {
+            let home = model.cardsHome(top)
+            if let asked = home.questions.first(where: { $0.id == question.group }) {
+                Section { CardQuestionView(question: asked, choices: home.choices).padding(.vertical, 8) }
+                    .domRows()
+            }
+        }
     }
 }

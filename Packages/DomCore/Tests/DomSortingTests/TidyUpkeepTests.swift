@@ -103,6 +103,8 @@ struct TidyUpkeepTests {
         details.type = "Premium"
         details.subject = "Car"
         details.addressee = addressee
+        // Already read for cards, so the sorter's only model calls here are the tidy guesses.
+        details.cardsRead = Harness.today
         try store.write(details)
         if let text { try store.writeText(text, for: id) }
         return id

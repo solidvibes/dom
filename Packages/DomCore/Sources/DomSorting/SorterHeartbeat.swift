@@ -11,6 +11,7 @@ struct SorterHeartbeat {
     let reader: ReaderIdentity?
     private var written: ReaderHeartbeat?
     private var lastReadAt: Date?
+    private var cardsSince: Date?
     private var loaded = false
 
     init(hostName: String, reader: ReaderIdentity? = nil) {
@@ -18,18 +19,17 @@ struct SorterHeartbeat {
         self.reader = reader
     }
 
-    /// The last read survives a restart: it is taken from the file the first time. Returns whether it wrote.
+    /// The last read and `cardsSince` survive a restart: they are taken from the file the first time. Returns
+    /// whether it wrote.
     @discardableResult
     mutating func beat(
         in folder: DomFolder, now: Date, read: Bool = false, queue: [DocumentID] = [], reading: DocumentID? = nil,
         unreadable: [String] = [], syncing: [DocumentID] = [], model: String? = nil
     ) throws -> Bool {
-        if !loaded {
-            lastReadAt = ReaderHeartbeat.read(in: folder)?.lastReadAt
-            loaded = true
-        }
+        load(from: folder)
         if read { lastReadAt = now }
         var next = ReaderHeartbeat(hostName: hostName, heartbeat: now, lastReadAt: lastReadAt)
+        next.cardsSince = cardsSince
         next.queue = queue.isEmpty ? nil : queue
         next.reading = reading
         next.unreadable = unreadable.isEmpty ? nil : unreadable.sorted()
@@ -45,6 +45,23 @@ struct SorterHeartbeat {
         try next.write(in: folder)
         written = next
         return true
+    }
+
+    /// The start of reading for cards, from the file; when there is none yet, `start` (written with the next beat).
+    mutating func cardsSince(in folder: DomFolder, start: () -> Date) -> Date {
+        load(from: folder)
+        if let cardsSince { return cardsSince }
+        let since = start()
+        cardsSince = since
+        return since
+    }
+
+    private mutating func load(from folder: DomFolder) {
+        guard !loaded else { return }
+        let file = ReaderHeartbeat.read(in: folder)
+        lastReadAt = file?.lastReadAt
+        cardsSince = file?.cardsSince
+        loaded = true
     }
 
     static var currentHostName: String {

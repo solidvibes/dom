@@ -172,20 +172,18 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var payment: PaymentMark?
     /// The owner set the payment mark, so Read again leaves it. Written only when true.
     public var paymentByOwner: Bool?
-    /// What the letter keeps track of: a kind, the thing, typed fields and up to 3 extra facts.
+    /// What the letter kept track of before cards; read only, for Read folder again.
     public var facts: Facts?
-    /// The owner fixed the facts in Edit, so a read never writes them again. Written only when true.
+    /// The owner fixed those facts on the letter before cards; Read folder again uses them instead of the model's.
     public var factsEdited: Bool?
-    /// The kind whose fields Dom Sorter still has to ask the model for; cleared when the facts step ends.
-    public var factsPending: FactKind?
-    /// The letter this one replaces, after the owner's Replace. Counts once this letter is out of Inbox.
-    public var replaces: DocumentID?
-    /// Letters the owner said Keep both to.
-    public var keepsBoth: [DocumentID]?
-    /// When the owner asked, with Read folder again, for the facts to be read again; cleared by Dom Sorter.
-    public var readFactsAgain: Date?
     /// The one deadline reminder Dom Sorter made. Written by Dom Sorter only.
     public var deadlineReminder: DeadlineReminder?
+    /// When the reader last read the filed letter for cards, also when nothing was found.
+    public var cardsRead: Date?
+    /// When the owner asked, with Read folder again, for the letter to be read for cards; cleared by the reader.
+    public var readCardsAgain: Date?
+    /// "New car: …?", waiting for the owner, or for a card that comes to match it.
+    public var cardQuestion: CardQuestion?
 
     public init(
         id: DocumentID,
@@ -270,11 +268,10 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         paymentByOwner = optional(.paymentByOwner)
         facts = optional(.facts)
         factsEdited = optional(.factsEdited)
-        factsPending = optional(.factsPending)
-        replaces = optional(.replaces)
-        keepsBoth = optional(.keepsBoth)
-        readFactsAgain = optional(.readFactsAgain)
         deadlineReminder = optional(.deadlineReminder)
+        cardsRead = optional(.cardsRead)
+        readCardsAgain = optional(.readCardsAgain)
+        cardQuestion = optional(.cardQuestion)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -288,8 +285,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              originalImage, pageCount, addedAt, readAt, readWith, sender, senderFull, type, subject,
              documentDate, amount, dueDate, toDo, suggestedFolder, reminder, calendarEvent, paperCopy, linkedEvents,
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
-             readAgainFailed, payment, paymentByOwner, facts, factsEdited, factsPending, replaces, keepsBoth,
-             readFactsAgain, deadlineReminder, addressee, suggestedByRule
+             readAgainFailed, payment, paymentByOwner, facts, factsEdited,
+             deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -298,5 +295,6 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         CodingKeys.paperCopy.stringValue: Set(PaperCopy.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.facts.stringValue: Set(Facts.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.deadlineReminder.stringValue: Set(DeadlineReminder.CodingKeys.allCases.map(\.stringValue)),
+        CodingKeys.cardQuestion.stringValue: Set(CardQuestion.CodingKeys.allCases.map(\.stringValue)),
     ]
 }

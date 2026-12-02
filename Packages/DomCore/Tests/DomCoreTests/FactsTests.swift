@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// Made-up letters with facts, for the facts, replacement and folder home tests.
+/// Made-up letters, with facts as letters carried them before cards.
 enum FactsSample {
     static func id(_ n: Int) -> DocumentID {
         DocumentID(hex: String(repeating: String(format: "%02x", n), count: 32))!
@@ -46,12 +46,10 @@ enum FactsSample {
 struct FactsTests {
     @Test func typedAccessorsReadTheTable() {
         let facts = FactsSample.insurance()
-        #expect(facts.text("insurer") == "Kestrel")
-        #expect(facts.amount("costPerYear") == Amount(minor: 61200, currency: "EUR"))
-        #expect(facts.day("end") == Day(year: 2027, month: 12, day: 31))
-        #expect(facts.period("noticePeriod") == FactPeriod(count: 1, unit: .month))
-        #expect(facts.provider == "Kestrel")
-        #expect(facts.heading == "Car insurance")
+        #expect(facts["insurer"] == .text("Kestrel"))
+        #expect(facts["costPerYear"] == .amount(Amount(minor: 61200, currency: "EUR")))
+        #expect(facts["end"] == .day(Day(year: 2027, month: 12, day: 31)!))
+        #expect(facts["noticePeriod"] == .period(FactPeriod(count: 1, unit: .month)))
         #expect(facts.fields["end"] == .string("2027-12-31"))
         #expect(facts.fields["costPerYear"] == .object(["minor": .integer(61200), "currency": .string("EUR")]))
         #expect(facts.fields["noticePeriod"] == .object(["count": .integer(1), "unit": .string("month")]))
@@ -64,20 +62,11 @@ struct FactsTests {
         facts.fields["noticePeriod"] = .object(["count": .integer(1), "unit": .string("fortnight")])
         facts.fields["insurer"] = .string("")
         facts.fields["sizeSquareMetres"] = .integer(72)
-        #expect(facts.day("end") == nil)
-        #expect(facts.amount("costPerYear") == nil)
-        #expect(facts.period("noticePeriod") == nil)
-        #expect(facts.text("insurer") == nil)
+        #expect(facts["end"] == nil)
+        #expect(facts["costPerYear"] == nil)
+        #expect(facts["noticePeriod"] == nil)
+        #expect(facts["insurer"] == nil)
         #expect(facts["sizeSquareMetres"] == nil)
-        #expect(facts.setFields.isEmpty)
-    }
-
-    @Test func vehicleProviderIsThePlateElseTheVIN() {
-        var facts = Facts(kind: .vehicle, thing: "VW Golf · K-AB 1234")
-        facts["vin"] = .text("WVWZZZ1KZAW000001")
-        #expect(facts.provider == "WVWZZZ1KZAW000001")
-        facts["plate"] = .text("K-AB 1234")
-        #expect(facts.provider == "K-AB 1234")
     }
 
     @Test func numbersAreWrittenAsIntegersWhenWhole() {
@@ -86,7 +75,7 @@ struct FactsTests {
         facts["rooms"] = .number(2.5)
         #expect(facts.fields["sizeSquareMetres"] == .integer(72))
         #expect(facts.fields["rooms"] == .number(2.5))
-        #expect(facts.number("sizeSquareMetres") == 72)
+        #expect(facts["sizeSquareMetres"] == .number(72))
     }
 
     @Test func emptyPartsAreLeftOutOfTheJSON() throws {

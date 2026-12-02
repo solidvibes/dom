@@ -62,7 +62,7 @@ public struct ToDoItem: Equatable, Sendable {
     }
 
     /// The saved item if its external ID still resolves, else one whose notes `match` (a letter's to-do passes
-    /// `DomLink.notes(_:contain:)`, a deadline reminder `DomLink.deadlineNotes(_:contain:)`).
+    /// `DomLink.notes(_:contain:)`, a deadline reminder `DomLink.notes(_:containLink:)`).
     public static func find<Item>(
         existing: ExternalItem?,
         byExternalID: (String) -> Item?,
@@ -75,24 +75,26 @@ public struct ToDoItem: Equatable, Sendable {
     }
 }
 
-/// The one deadline reminder for a letter: due 4 weeks before the deadline, alert at 09:00 that day.
+/// One deadline reminder: an old letter's (`dom://deadline/<id>`) or a card section's (`dom://card/<id>/<slot>`), due
+/// 4 weeks before the deadline, alert at 09:00 that day. Found and owned by its link.
 public struct DeadlineItem: Equatable, Sendable {
-    public var id: DocumentID
+    public var link: URL
     /// "Last day to cancel Kestrel car insurance: 30 Nov 2027".
     public var title: String
     public var dueDay: Day
-    public var fileName: String
+    /// The letter's file name or the card's title, shown in the notes above the link.
+    public var label: String
     public var existing: ExternalItem?
 
-    public init(id: DocumentID, title: String, dueDay: Day, fileName: String, existing: ExternalItem?) {
-        self.id = id
+    public init(link: URL, title: String, dueDay: Day, label: String, existing: ExternalItem?) {
+        self.link = link
         self.title = title
         self.dueDay = dueDay
-        self.fileName = fileName
+        self.label = label
         self.existing = existing
     }
 
-    public var notes: String { "\(fileName)\n\(DomLink.deadlineURL(for: id).absoluteString)" }
+    public var notes: String { "\(label)\n\(link.absoluteString)" }
 
     /// 09:00 on the due day, only while that is still ahead.
     public static func alarmDate(dueDay: Day, now: Date, calendar: Calendar = .current) -> Date? {
@@ -192,7 +194,7 @@ public final class ToDoWriter: Sendable {
         guard access.reminders else { return nil }
         let list = try domCalendar(for: .reminder)
         let made = await reminders(in: list).first {
-            !$0.isCompleted && $0.title == item.title && DomLink.deadlineNotes($0.notes ?? "", contain: item.id)
+            !$0.isCompleted && $0.title == item.title && DomLink.notes($0.notes ?? "", containLink: item.link)
         }
         if let made { return made.calendarItemExternalIdentifier.map(ExternalItem.init) }
         return try createDeadlineReminder(item, in: list, now: now)
@@ -204,7 +206,7 @@ public final class ToDoWriter: Sendable {
         guard access.reminders else { return nil }
         let list = try domCalendar(for: .reminder)
         guard let found = await findDeadlineReminder(item, in: list) else { return try createDeadlineReminder(item, in: list, now: now) }
-        guard Self.isOwnDeadline(found.notes, id: item.id) else { return nil }
+        guard DomLink.ownsDeadline(notes: found.notes, link: item.link) else { return nil }
         found.title = item.title
         found.notes = item.notes
         for alarm in found.alarms ?? [] {
@@ -220,7 +222,7 @@ public final class ToDoWriter: Sendable {
     public func completeDeadlineReminder(_ item: DeadlineItem) async throws -> Bool {
         guard access.reminders else { return false }
         let list = try domCalendar(for: .reminder)
-        if let found = await findDeadlineReminder(item, in: list), Self.isOwnDeadline(found.notes, id: item.id), !found.isCompleted {
+        if let found = await findDeadlineReminder(item, in: list), DomLink.ownsDeadline(notes: found.notes, link: item.link), !found.isCompleted {
             found.isCompleted = true
             try store.save(found, commit: true)
         }
@@ -271,11 +273,6 @@ public final class ToDoWriter: Sendable {
         DomLink.notes(notes ?? "", contain: id)
     }
 
-    /// Only a reminder whose notes carry this letter's deadline link is Dom's deadline reminder.
-    static func isOwnDeadline(_ notes: String?, id: DocumentID) -> Bool {
-        DomLink.deadlineNotes(notes ?? "", contain: id)
-    }
-
     private static func date(of day: Day) -> Date {
         Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
     }
@@ -301,14 +298,14 @@ public final class ToDoWriter: Sendable {
         )
     }
 
-    /// By its recorded ID, else the open reminder with this letter's deadline link.
+    /// By its recorded ID, else the open reminder with its link.
     private func findDeadlineReminder(_ item: DeadlineItem, in list: EKCalendar) async -> EKReminder? {
         await ToDoItem.find(
             existing: item.existing,
             byExternalID: { self.item(withExternalID: $0, in: list) as EKReminder? },
             candidates: { await self.reminders(in: list).filter { !$0.isCompleted } },
             notes: \.notes,
-            matching: { DomLink.deadlineNotes($0, contain: item.id) }
+            matching: { DomLink.notes($0, containLink: item.link) }
         )
     }
 
@@ -344,7 +341,7 @@ public final class ToDoWriter: Sendable {
         reminder.calendar = list
         reminder.title = item.title
         reminder.notes = item.notes
-        reminder.url = DomLink.url(for: item.id)
+        reminder.url = item.link
         Self.setDue(item.dueDay, on: reminder, now: now)
         try store.save(reminder, commit: true)
         return reminder.calendarItemExternalIdentifier.map(ExternalItem.init)

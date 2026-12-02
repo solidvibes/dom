@@ -285,10 +285,6 @@ struct DetailsStoreTests {
         details.facts = FactsSample.insurance()
         details.facts?.extra = [ExtraFact(label: "Parking space", value: "no. 14")]
         details.factsEdited = true
-        details.factsPending = .insurance
-        details.replaces = DocumentID(hex: String(repeating: "2a", count: 32))!
-        details.keepsBoth = [DocumentID(hex: String(repeating: "3b", count: 32))!]
-        details.readFactsAgain = Date(timeIntervalSince1970: 1_793_500_000)
         details.deadlineReminder = DeadlineReminder(deadline: Day(year: 2027, month: 11, day: 30)!, externalID: "made-up-deadline")
         return details
     }
@@ -302,21 +298,42 @@ struct DetailsStoreTests {
         let store = DetailsStore(folder: DomFolder(root: temp.url))
         try store.write(sample())
         let old = try #require(try store.read(id))
-        #expect(old.facts == nil && old.factsEdited == nil && old.factsPending == nil && old.replaces == nil)
-        #expect(old.keepsBoth == nil && old.readFactsAgain == nil && old.deadlineReminder == nil)
+        #expect(old.facts == nil && old.factsEdited == nil && old.deadlineReminder == nil)
 
         let details = withFacts()
         try store.write(details)
         #expect(try store.read(id) == details)
         let fields = try rawFields(store)
         #expect(fields["schema"] == .integer(1))
-        #expect(fields["factsPending"] == .string("insurance"))
-        #expect(fields["replaces"] == .string(String(repeating: "2a", count: 32)))
         #expect(fields["deadlineReminder"] == .object(["deadline": .string("2027-11-30"), "externalID": .string("made-up-deadline")]))
         guard case .object(let facts)? = fields["facts"] else { Issue.record("facts is not an object"); return }
         #expect(facts["kind"] == .string("insurance"))
         #expect(facts["thing"] == .string("VW Golf · K-AB 1234"))
         #expect(facts["extra"] == .array([.object(["label": .string("Parking space"), "value": .string("no. 14")])]))
+    }
+
+    @Test func cardFieldsRoundTripAndAClearedPickStaysCleared() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        var details = sample()
+        details.cardsRead = Date(timeIntervalSince1970: 1_793_500_000)
+        details.readCardsAgain = Date(timeIntervalSince1970: 1_793_600_000)
+        details.cardQuestion = CardQuestion(
+            kind: .car, title: "BMW 320d · B-CD 567", slot: "insurance", identity: ["plate": "B-CD 567"],
+            values: ["insurer": "Allianz"], picked: CardID(hex: "5f2c9e1a7b3d4e60")
+        )
+        try store.write(details)
+        #expect(try store.read(id) == details)
+        guard case .object(let question)? = try rawFields(store)["cardQuestion"] else { Issue.record("cardQuestion is not an object"); return }
+        #expect(question["kind"] == .string("car"))
+        #expect(question["picked"] == .string("5f2c9e1a7b3d4e60"))
+
+        details.cardQuestion?.picked = nil
+        try store.write(details)
+        #expect(try store.read(id)?.cardQuestion?.picked == nil)
+        details.cardQuestion = nil
+        try store.write(details)
+        #expect(try rawFields(store)["cardQuestion"] == nil)
     }
 
     @Test func factsWithAnUnknownKindAreKeptAsTheyWere() throws {
@@ -374,12 +391,28 @@ struct DetailsStoreTests {
         #expect(try store.read(id)?.deadlineReminder?.completed == true)
     }
 
-    @Test func conflictMergeOfFacts() throws {
-        var older = withFacts()
-        older.factsPending = nil
+    @Test func oldLetterKeysDomNoLongerReadsAreKept() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try store.write(sample())
+        var fields = try rawFields(store)
+        fields["replaces"] = .string(String(repeating: "2a", count: 32))
+        fields["keepsBoth"] = .array([.string(String(repeating: "3b", count: 32))])
+        fields["factsPending"] = .string("insurance")
+        fields["readFactsAgain"] = .string("2026-11-29T10:00:00Z")
+        try DetailsStore.encode(fields).write(to: store.folder.detailsURL(for: id))
+
+        var details = try #require(try store.read(id))
+        details.state = .filed
+        try store.write(details)
+        let written = try rawFields(store)
+        for key in ["replaces", "keepsBoth", "factsPending", "readFactsAgain"] { #expect(written[key] == fields[key]) }
+    }
+
+    @Test func conflictMergeOfFactsIsByNewestVersion() throws {
+        let older = withFacts()
         var newer = sample()
         newer.facts = FactsSample.insurance(end: Day(year: 2028, month: 12, day: 31))
-        newer.factsEdited = true
 
         let merged = DetailsStore.merge([
             (fields: try DetailsStore.fields(of: older), modified: Date(timeIntervalSince1970: 100)),
@@ -388,23 +421,6 @@ struct DetailsStoreTests {
         let result = try DetailsStore.decode(merged)
         #expect(result.facts == newer.facts)
         #expect(result.factsEdited == true)
-        #expect(result.replaces == older.replaces)
         #expect(result.deadlineReminder == older.deadlineReminder)
-    }
-
-    @Test func conflictMergeKeepsTheOwnersFactsOverANewerRead() throws {
-        var owners = sample()
-        owners.facts = FactsSample.insurance(end: Day(year: 2028, month: 12, day: 31))
-        owners.factsEdited = true
-        var read = sample()
-        read.facts = FactsSample.insurance()
-
-        let merged = DetailsStore.merge([
-            (fields: try DetailsStore.fields(of: owners), modified: Date(timeIntervalSince1970: 100)),
-            (fields: try DetailsStore.fields(of: read), modified: Date(timeIntervalSince1970: 200)),
-        ])
-        let result = try DetailsStore.decode(merged)
-        #expect(result.facts == owners.facts)
-        #expect(result.factsEdited == true)
     }
 }

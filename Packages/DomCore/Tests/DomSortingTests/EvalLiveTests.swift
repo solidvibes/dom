@@ -219,4 +219,30 @@ struct EvalLiveTests {
         }
         try tsv.write(toFile: out, atomically: true, encoding: .utf8)
     }
+
+    /// Five yearly insurance letters for one car, spelled five ways, through the card questions: one card, no question,
+    /// the newest insurer.
+    @Test func evalCards() async throws {
+        let model = try #require(ProcessInfo.processInfo.environment["DOM_TEST_MODEL"])
+        let h = try Harness()
+        try SorterCardTests.car(h, title: "VW Golf · K-JW 4821", plate: "K-JW 4821")
+        for letter in FixtureLetters.yearlyInsurance {
+            var details = try SorterCardTests.filedLetter(
+                h, text: letter.lines.joined(separator: "\n"), date: Day(year: letter.year, month: 11, day: 10)!,
+                addedAt: Harness.today.addingTimeInterval(-86_400)
+            )
+            details.readCardsAgain = Harness.today
+            try DetailsStore(folder: h.folder).write(details)
+        }
+        let sorter = Sorter(
+            settings: SorterSettings(folder: h.folder.root, model: model, answerTimeout: 300), documentReader: OllamaClient(),
+            toDoWriter: h.toDo, textReader: FakeTextReader(), readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
+        )
+        for _ in 1...3 { await sorter.sortInbox() }
+
+        #expect(try h.details().allSatisfy { $0.cardQuestion == nil && $0.readCardsAgain == nil })
+        let cards = CardStore(folder: h.folder).cards()
+        #expect(cards.count == 1)
+        #expect(cards.first?.slot("insurance")?.field("insurer")?.text?.contains("Allianz") == true)
+    }
 }

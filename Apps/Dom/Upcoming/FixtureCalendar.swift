@@ -58,11 +58,11 @@ final class FixtureCalendar: UpcomingSource, @unchecked Sendable {
                 repeatRule: repeats
             )
         }
-        func reminder(_ title: String, _ owner: UpcomingCalendar, _ offset: Int) -> (UpcomingCalendar, ReminderItem) {
+        func reminder(_ title: String, _ owner: UpcomingCalendar, _ offset: Int, notes: String? = nil) -> (UpcomingCalendar, ReminderItem) {
             (owner, ReminderItem(
                 id: "fixture-\(title)", title: title, dueDay: today.adding(days: offset),
                 listTitle: owner == domList ? Flavor.current.toDoLabel : owner.title,
-                isInDomList: owner.title == Flavor.current.toDoName
+                isInDomList: owner.title == Flavor.current.toDoName, notes: notes
             ))
         }
         entries = [
@@ -78,7 +78,8 @@ final class FixtureCalendar: UpcomingSource, @unchecked Sendable {
         ]
         allReminders = [
             reminder("Pay Tallow Creek Electric $84.20", domList, 0),
-            reminder("Car service", list, -2),
+            // Links to the fixture's VW Golf card, so Open card opens it at Insurance.
+            reminder("Car service", list, -2, notes: "VW Golf\ndom://card/2a620ac92bc11628/insurance"),
         ]
     }
 

@@ -101,3 +101,16 @@ extension Coordinated {
         }
     }
 }
+
+extension Coordinated {
+    /// A new file; fails when anything already has that name, so it never replaces.
+    static func create(_ url: URL, with data: Data) throws {
+        var result: Result<Void, Error> = .success(())
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordinationError) { url in
+            result = Result { try data.write(to: url, options: .withoutOverwriting) }
+        }
+        if let coordinationError { throw coordinationError }
+        try result.get()
+    }
+}

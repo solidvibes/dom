@@ -18,8 +18,6 @@ public struct ReadResult: Equatable, Sendable {
     public var labels: [String]
     /// To pay, paid, or `nil` for no payment.
     public var payment: PaymentMark?
-    /// What the letter keeps track of, so its facts are asked next; `nil` for none.
-    public var keepTrack: FactKind? = nil
     /// The id of the rule that set `suggestedFolder`, or `nil` when the model's pick stands.
     public var suggestedByRule: String? = nil
 }
@@ -35,10 +33,9 @@ public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
 public enum ModelAnswer {
     static let fieldNames = [
         "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "toDo", "suggestedFolder",
-        "newSubfolder", "payment", "labels", "keepTrack",
+        "newSubfolder", "payment", "labels",
     ]
     static let paymentValues = ["toPay", "paid", "none"]
-    static let keepTrackValues = FactKind.allCases.map(\.rawValue) + ["none"]
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
     static let maxAmount = 10_000_000.0
 
@@ -106,8 +103,7 @@ public enum ModelAnswer {
             toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : $0 },
             suggestedFolder: suggestedFolder,
             labels: try labels(fields["labels"], sender: sender, folder: suggestedFolder, folders: folders, inUse: inUse),
-            payment: try payment(fields["payment"]),
-            keepTrack: keepTrack(fields["keepTrack"])
+            payment: try payment(fields["payment"])
         )
         if amount?.corrected == true, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
             result.toDo = PaymentMark.toDo(sender: sender, amount: result.amount)
@@ -171,12 +167,6 @@ public enum ModelAnswer {
         case .string("none"): nil
         default: throw ModelAnswerError(problem: "payment must be toPay, paid or none")
         }
-    }
-
-    /// A kind from the list; anything else reads as none, never asked again.
-    private static func keepTrack(_ value: JSONValue?) -> FactKind? {
-        guard case .string(let raw) = value else { return nil }
-        return FactKind(rawValue: raw)
     }
 
     /// The model's value with the currency printed by it in the letter, else the model's, else the local one.

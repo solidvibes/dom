@@ -20,6 +20,9 @@ public struct ReaderHeartbeat: Codable, Equatable, Sendable {
     public var readerID: String?
     /// That reader's Mac name, only for display.
     public var readerName: String?
+    /// Written once by the reader that first fills cards: letters brought in from then on are read for cards once
+    /// filed; older ones only through Read folder again.
+    public var cardsSince: Date?
 
     public init(hostName: String, heartbeat: Date, lastReadAt: Date?) {
         self.hostName = hostName

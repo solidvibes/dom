@@ -1,8 +1,10 @@
 import XCTest
 
-/// The folder home on a copy of `Fixture/Dom` (made-up letters from `FixtureLetters`): the VW Golf's vehicle paper, two Kestrel
-/// policies (2025 and 2026, no answer yet) and a TÜV report across the topic folders of Car, a lease and a home insurance
-/// in Apartment. Every deadline is in 2035 or later, so the tests don't age. British English, so dates read "10 Nov 2025".
+/// The folder home on cards, on a copy of `Fixture/Dom` (made-up letters and cards from `FixtureLetters`): Car has the VW
+/// Golf (filled from its registration, two Kestrel policies and a TÜV report, a car tax the owner typed), a sold Opel
+/// Corsa and a "New car: BMW 320d · B-CD 567?" from two letters; Apartment has Lindenstr. 12 from the lease and an
+/// insurance letter not yet read for cards; Work's payslip isn't either. Every deadline is in 2035 or later, so the
+/// tests don't age. British English, so dates read "30 Nov 2036".
 final class FolderHomeTests: XCTestCase {
     private var folder: URL!
     private var app: XCUIApplication!
@@ -21,197 +23,142 @@ final class FolderHomeTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    func testCarHomeGathersTheTopicFolders() {
+    func testCarHomeShowsTheCardsSections() {
         openFolder("Car")
-        XCTAssertTrue(element("VW Golf").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("K-AB 1234").exists)
-        XCTAssertTrue(tile("Vehicle, K-AB 1234").exists, "Vehicle, both insurances and the inspection, from three topic folders")
-        XCTAssertTrue(tile("Car insurance, Kestrel. Per year €612.00. Runs until 31 Dec 2035. Cancel by 30 Nov 2035.").exists)
-        XCTAssertTrue(tile("Car insurance, Kestrel. Per year €624.00. Runs until 31 Dec 2036. Cancel by 30 Nov 2036.").exists)
-        XCTAssertTrue(tile("Check due, TÜV").exists)
-        XCTAssertFalse(element("Car › Insurance").exists, "Topic subfolders get no line")
+        XCTAssertTrue(element("2 cars · 1 current").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("K-AB 1234 · 2019").exists)
+        XCTAssertTrue(row("Insurance, Kestrel · €624.00. Cancel by 30 Nov 2036.").exists)
+        XCTAssertTrue(row("Car details, VW Golf · K-AB 1234.").exists)
+        XCTAssertTrue(row("TÜV, 1 Mar 2036.").exists)
+        XCTAssertTrue(row("Car tax, €148.00.").exists)
+        XCTAssertTrue(row("Service").exists)
+        XCTAssertTrue(reveal(element("you typed this")).exists)
+        XCTAssertTrue(reveal(link("from Kestrel insurance policy, Nov 2026")).exists)
         screenshot("Car home")
     }
 
-    func testToCheckAndComingUp() {
+    func testToCheckComingUpAndEarlier() {
         openFolder("Car")
         let toCheck = reveal(group("to-check"))
-        XCTAssertTrue(element("To check, 1").exists)
-        XCTAssertTrue(element("Kestrel · Insurance policy, 12 Nov 2026").exists)
-        XCTAssertTrue(element("Replaces 10 Nov 2025?").exists)
-        XCTAssertTrue(toCheck.buttons["Replace"].exists)
-        XCTAssertTrue(toCheck.buttons["Keep both"].exists)
+        XCTAssertTrue(element("New car: BMW 320d · B-CD 567?").exists)
+        XCTAssertTrue(element("From 2 letters").exists)
+        XCTAssertTrue(toCheck.buttons["Add car"].exists)
+        XCTAssertTrue(toCheck.buttons["It's the VW Golf"].exists)
         let comingUp = reveal(group("coming-up"))
-        XCTAssertTrue(comingUp.buttons["Book TÜV, 1 Mar 2036"].exists)
-        XCTAssertTrue(comingUp.buttons["Last day to cancel Kestrel car insurance, 30 Nov 2035"].exists)
-        screenshot("Car to check and coming up")
+        XCTAssertTrue(comingUp.buttons["Book TÜV (VW Golf), 1 Mar 2036"].exists)
+        XCTAssertTrue(comingUp.buttons["Last day to cancel Kestrel insurance (VW Golf), 30 Nov 2036"].exists)
+        reveal(element("Earlier")).tap()
+        XCTAssertTrue(reveal(element("K-XY 99 · sold 2023")).waitForExistence(timeout: 5))
+        screenshot("Car to check, coming up and earlier")
     }
 
-    func testReplaceThenUndo() throws {
+    func testAddCarMakesTheCardFromBothLetters() throws {
         openFolder("Car")
-        reveal(group("to-check")).buttons["Replace"].tap()
-        XCTAssertTrue(element("Replaced").waitForExistence(timeout: 10))
-        let newer = try details(date: "2026-11-12")
-        XCTAssertEqual(newer["replaces"] as? String, try details(date: "2025-11-10")["id"] as? String)
-        XCTAssertNotNil(try details(date: "2025-11-10")["fileName"], "The old letter is never touched")
-        XCTAssertTrue(tile("replaces 2025").waitForExistence(timeout: 10))
-        XCTAssertFalse(element("Per year €612.00").exists, "The 2025 tile is gone")
+        reveal(group("to-check")).buttons["Add car"].tap()
         XCTAssertTrue(waitForGone(group("to-check")))
-        screenshot("Replaced")
-
-        app.buttons["Undo"].tap()
-        XCTAssertTrue(reveal(group("to-check")).waitForExistence(timeout: 10))
-        XCTAssertTrue(tile("Per year €612.00").exists)
-        XCTAssertNil(try details(date: "2026-11-12")["replaces"])
+        XCTAssertTrue(reveal(element("BMW 320d")).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("3 cars · 2 current").exists)
+        let card = try String(contentsOf: folder.appending(path: "Car/BMW 320d · B-CD 567.md"), encoding: .utf8)
+        XCTAssertTrue(card.contains("Plate: B-CD 567"))
+        XCTAssertTrue(card.contains("Insurer: HKV"), "The newer letter's values")
+        XCTAssertTrue(try allDetails().allSatisfy { $0["cardQuestion"] == nil })
+        screenshot("Added car")
     }
 
-    func testKeepBoth() throws {
+    func testItsTheGolfFillsItAndMakesNoCard() throws {
         openFolder("Car")
-        reveal(group("to-check")).buttons["Keep both"].tap()
-        XCTAssertTrue(element("Kept both").waitForExistence(timeout: 10))
-        let old = try details(date: "2025-11-10")["id"] as? String
-        XCTAssertEqual(try details(date: "2026-11-12")["keepsBoth"] as? [String], [try XCTUnwrap(old)])
+        reveal(group("to-check")).buttons["It's the VW Golf"].tap()
         XCTAssertTrue(waitForGone(group("to-check")))
-        XCTAssertTrue(tile("Per year €612.00").exists, "Both stay")
-        XCTAssertTrue(tile("Per year €624.00").exists)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Car/BMW 320d · B-CD 567.md").path(percentEncoded: false)))
+        XCTAssertTrue(try allDetails().allSatisfy { $0["cardQuestion"] == nil })
+        XCTAssertTrue(row("Insurance, Kestrel · €624.00").exists, "Both letters are older than the Kestrel policy: history only")
     }
 
-    func testApartmentHomeHasBothThings() {
-        openFolder("Apartment")
-        XCTAssertTrue(element("Lindenstr. 12").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("Seeweg 3").exists)
-        XCTAssertTrue(tile("Lease, Hausverwaltung Meier. Size (m²) 72. Rooms 3. Rent €1,450.00.").exists)
-        XCTAssertTrue(tile("Also: Parking space no. 14").exists)
-        XCTAssertTrue(tile("Home contents insurance, Heimschutz").exists)
-        XCTAssertFalse(element("Apartment › Rent").exists, "Both folders are topics")
-        screenshot("Apartment home")
-    }
-
-    func testASubfolderShowsOnlyItsOwnLetters() {
-        openFolder("Apartment")
-        let insurance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Insurance")).firstMatch
-        XCTAssertTrue(reveal(insurance).exists)
-        insurance.tap()
-        XCTAssertTrue(app.navigationBars["Insurance"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element("Seeweg 3").waitForExistence(timeout: 5))
-        XCTAssertTrue(tile("Home contents insurance, Heimschutz").exists)
-        XCTAssertFalse(element("Lindenstr. 12").exists)
-    }
-
-    func testAFolderWithoutFactsSaysSo() {
-        openFolder("Work")
-        let norvik = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Norvik GmbH")).firstMatch
-        XCTAssertTrue(norvik.waitForExistence(timeout: 5))
-        norvik.tap()
-        XCTAssertTrue(element("Nothing to keep track of yet").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("Insurance cards, contracts and check-ups you file here show up on this page.").exists)
-        XCTAssertEqual(tiles.count, 0)
-        screenshot("Nothing to keep track of")
-    }
-
-    func testATileOpensItsLetter() {
-        openFolder("Apartment")
-        tile("Lease, Hausverwaltung Meier").tap()
+    func testARowOpensTheCardAndAValueItsLetter() {
+        openFolder("Car")
+        row("Insurance, Kestrel").tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Policy number").waitForExistence(timeout: 5))
+        assertAtTop(field("Insurer", "Kestrel"))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", "Per year", "€624.00")).firstMatch.exists)
+        screenshot("Card page")
+        let source = link("from Kestrel insurance policy, Nov 2026")
+        XCTAssertTrue(reveal(source).exists)
+        source.tap()
         XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+        let filled = link("Filled VW Golf › Insurance")
+        XCTAssertTrue(reveal(filled).exists)
+        screenshot("Letter that filled the card")
+        filled.tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
+        assertAtTop(field("Insurer", "Kestrel"))
+        app.buttons["BackButton"].tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5), "Back returns to the letter")
+        app.buttons["BackButton"].tap()
+        XCTAssertTrue(app.navigationBars["VW Golf"].waitForExistence(timeout: 5))
     }
 
-    // MARK: The letter page
+    func testApartmentAsksToReadItsOlderLetters() throws {
+        openFolder("Apartment")
+        XCTAssertTrue(element("Apartment now keeps one card per home. Read folder again to fill the cards from 1 older letter.").waitForExistence(timeout: 10))
+        XCTAssertTrue(row("Lease, €1,450.00").exists)
+        screenshot("Apartment asks to read again")
 
-    func testTheNewerLetterAsksWhetherItReplacesTheOlder() throws {
-        openFolder("Car")
-        tile("Per year €624.00").tap()
-        XCTAssertTrue(element("Replaces your 2025 Kestrel car insurance?").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("Car will show this one. The old letter stays where it is.").exists)
-        screenshot("Replace question")
+        let underApartment = try allDetails().filter { ($0["folder"] as? String)?.hasPrefix("Apartment/") == true }
+        reveal(app.buttons["banner-read-folder-again"]).tap()
+        let alert = app.alerts["Read \(underApartment.count) letters again?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Read \(underApartment.count) Letters Again"].tap()
 
-        app.buttons["Replace"].tap()
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 10))
-        XCTAssertTrue(waitForGone(element("Replaces your 2025 Kestrel car insurance?")))
-        XCTAssertEqual(try details(date: "2026-11-12")["replaces"] as? String, try details(date: "2025-11-10")["id"] as? String)
-        XCTAssertTrue(reveal(link("Replaces Kestrel · Insurance policy, 10 Nov 2025")).exists)
-        screenshot("Facts with Replaces")
-
-        app.buttons["Undo"].tap()
-        XCTAssertTrue(reveal(element("Replaces your 2025 Kestrel car insurance?")).waitForExistence(timeout: 10))
-        XCTAssertNil(try details(date: "2026-11-12")["replaces"])
+        XCTAssertTrue(reveal(group("reading-again")).waitForExistence(timeout: 10))
+        let asked = try allDetails().filter { $0["readCardsAgain"] != nil }
+        XCTAssertEqual(Set(asked.compactMap { $0["id"] as? String }), Set(underApartment.compactMap { $0["id"] as? String }))
+        XCTAssertTrue(waitForGone(group("read-again-banner")), "Reading again shows its progress instead")
+        screenshot("Reading Apartment again")
     }
 
-    func testTheReplacedLetterSaysReplacedBy() throws {
-        openFolder("Car")
-        reveal(group("to-check")).buttons["Replace"].tap()
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 10))
-        let insurance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Insurance")).firstMatch
-        XCTAssertTrue(reveal(insurance).exists)
-        insurance.tap()
-        XCTAssertTrue(app.navigationBars["Insurance"].waitForExistence(timeout: 5))
-        let old = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "10 Nov 2025")).firstMatch
-        XCTAssertTrue(reveal(old).exists)
-        old.tap()
-        let replacedBy = link("Replaced by Kestrel · Insurance policy, 12 Nov 2026")
-        XCTAssertTrue(reveal(replacedBy).exists)
-        XCTAssertFalse(element("Replaces your").exists, "An answered letter asks nothing")
-        screenshot("Replaced by")
-        replacedBy.tap()
-        XCTAssertTrue(reveal(link("Replaces Kestrel · Insurance policy, 10 Nov 2025")).exists)
-    }
-
-    func testTheFactsSectionShowsEverySetField() {
-        openFolder("Car")
-        tile("Check due, TÜV").tap()
-        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 10))
-        XCTAssertTrue(reveal(element("Last done")).exists)
-        XCTAssertTrue(element("1 Mar 2026").exists)
-        XCTAssertTrue(reveal(element("Next due")).exists)
-        XCTAssertTrue(element("1 Mar 2036").exists)
-        XCTAssertFalse(element("Replaces your").exists)
-        screenshot("Facts section")
-    }
-
-    func testFixingAFactMovesTheTile() throws {
-        openFolder("Car")
-        tile("Check due, TÜV").tap()
-        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10))
-        app.buttons["Edit"].tap()
-        let what = app.textFields["What"]
-        XCTAssertTrue(reveal(what).exists)
-        screenshot("Editing facts")
-        what.tap()
-        what.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "MOT")
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10))
-
-        let saved = try details(date: "2026-03-01", sender: "TUV Sud")
-        XCTAssertEqual(saved["factsEdited"] as? Bool, true)
-        XCTAssertEqual(((saved["facts"] as? [String: Any])?["fields"] as? [String: Any])?["what"] as? String, "MOT")
+    func testASubfolderShowsTheCardsItsLettersFilled() {
+        openFolder("Apartment")
+        openSubfolder("Insurance")
+        XCTAssertFalse(element("Lindenstr. 12").waitForExistence(timeout: 3))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(tile("Check due, MOT").waitForExistence(timeout: 10))
-        XCTAssertTrue(reveal(group("coming-up")).buttons["Book MOT, 1 Mar 2036"].exists)
+        openSubfolder("Rent")
+        XCTAssertTrue(element("Lindenstr. 12").waitForExistence(timeout: 5))
+    }
+
+    func testAFolderWithoutCardsSaysSo() {
+        openFolder("Work")
+        openSubfolder("Norvik GmbH")
+        XCTAssertTrue(element("Nothing on cards yet").waitForExistence(timeout: 5), "Its payslip waits for a full Read again, which reads it for cards too")
+        XCTAssertTrue(element("fills a card for each employer from the letters you file here.").exists)
+        XCTAssertFalse(group("read-again-banner").exists)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "card-summary").count, 0)
+        screenshot("Nothing on cards yet")
     }
 
     // MARK: Helpers
 
-    private var tiles: XCUIElementQuery {
-        app.descendants(matching: .any).matching(identifier: "fact-tile")
+    private func field(_ label: String, _ value: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, value)).firstMatch
     }
 
-    func testReadFolderAgainAsksEveryLetterUnderTheFolder() throws {
-        let underCar = try allDetails().filter { ($0["folder"] as? String).map { $0 == "Car" || $0.hasPrefix("Car/") } ?? false }
-        XCTAssertFalse(underCar.isEmpty)
-        openFolder("Car")
-        reveal(app.buttons["read-folder-again"]).tap()
-        let alert = app.alerts["Read \(underCar.count) letters again?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Read \(underCar.count) Letters Again"].tap()
-
-        XCTAssertTrue(reveal(group("reading-again")).waitForExistence(timeout: 10))
-        let asked = try allDetails().filter { $0["readFactsAgain"] != nil }
-        XCTAssertEqual(Set(asked.compactMap { $0["id"] as? String }), Set(underCar.compactMap { $0["id"] as? String }))
-        XCTAssertFalse(reveal(app.buttons["read-folder-again"]).isEnabled, "Off while the folder is read again")
-        screenshot("Reading Car again")
+    /// The card opened at this line's section: it sits just under the navigation bar.
+    private func assertAtTop(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), file: file, line: line)
+        let bar = app.navigationBars.firstMatch.frame.maxY
+        let atTop = expectation(for: NSPredicate { _, _ in element.isHittable && element.frame.minY < bar + 120 }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [atTop], timeout: 5), .completed, "\(element.frame.minY) vs bar \(bar)", file: file, line: line)
     }
 
-    private func tile(_ label: String) -> XCUIElement {
-        reveal(tiles.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch)
+    private func row(_ label: String) -> XCUIElement {
+        reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch)
+    }
+
+    private func openSubfolder(_ name: String) {
+        let subfolder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(reveal(subfolder).exists)
+        subfolder.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
     }
 
     private func link(_ label: String) -> XCUIElement {
@@ -258,16 +205,6 @@ final class FolderHomeTests: XCTestCase {
         return try FileManager.default.contentsOfDirectory(at: data, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "tidy.json" }
             .compactMap { try JSONSerialization.jsonObject(with: Data(contentsOf: $0)) as? [String: Any] }
-    }
-
-    /// The details file of the letter with facts from this sender and with this document date.
-    private func details(date: String, sender: String = "Kestrel") throws -> [String: Any] {
-        let data = folder.appending(path: ".dom", directoryHint: .isDirectory)
-        for file in try FileManager.default.contentsOfDirectory(at: data, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
-            guard let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] else { continue }
-            if object["documentDate"] as? String == date, object["sender"] as? String == sender, object["facts"] != nil { return object }
-        }
-        throw XCTSkip("No letter dated \(date)")
     }
 
     private func screenshot(_ name: String) {

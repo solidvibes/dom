@@ -83,15 +83,15 @@ struct ToDoWriterTests {
         let deadline = FakeItem(externalID: "x2", notes: "a.pdf\n\(DomLink.deadlineURL(for: Self.id).absoluteString)")
         let otherDeadline = FakeItem(externalID: "x3", notes: DomLink.deadlineURL(for: Self.other).absoluteString)
         var item = DeadlineItem(
-            id: Self.id, title: "Book TÜV: 1 Mar 2036", dueDay: Day(year: 2036, month: 2, day: 2)!, fileName: "a.pdf",
-            existing: ExternalItem(externalID: "x3")
+            link: DomLink.deadlineURL(for: Self.id), title: "Book TÜV: 1 Mar 2036", dueDay: Day(year: 2036, month: 2, day: 2)!,
+            label: "a.pdf", existing: ExternalItem(externalID: "x3")
         )
         #expect(item.notes == "a.pdf\ndom://deadline/\(Self.id.hex)")
 
         func find(_ items: [FakeItem]) async -> FakeItem? {
             await ToDoItem.find(
                 existing: item.existing, byExternalID: { id in items.first { $0.externalID == id } }, candidates: { items },
-                notes: \.notes, matching: { DomLink.deadlineNotes($0, contain: item.id) }
+                notes: \.notes, matching: { DomLink.notes($0, containLink: item.link) }
             )
         }
 
@@ -99,6 +99,22 @@ struct ToDoWriterTests {
         item.existing = nil
         #expect(await find([toDo, otherDeadline, deadline]) == deadline)
         #expect(await find([toDo, otherDeadline]) == nil)
+    }
+
+    @Test func aCardDeadlineIsFoundByItsWholeLink() async {
+        let card = CardID(hex: "5f2c9e1a7b3d4e60")!
+        let bank = FakeItem(externalID: "x1", notes: "VW Golf\n\(DomLink.cardURL(for: card, slot: "bank").absoluteString)")
+        let instance = FakeItem(externalID: "x2", notes: "VW Golf\n\(DomLink.cardURL(for: card, slot: "bank·de89").absoluteString)")
+        let item = DeadlineItem(
+            link: DomLink.cardURL(for: card, slot: "bank"), title: "Book TÜV", dueDay: Day(year: 2036, month: 2, day: 2)!,
+            label: "VW Golf", existing: nil
+        )
+        let found = await ToDoItem.find(
+            existing: nil, byExternalID: { _ in nil as FakeItem? }, candidates: { [instance, bank] },
+            notes: \.notes, matching: { DomLink.notes($0, containLink: item.link) }
+        )
+        #expect(found == bank)
+        #expect(item.notes == "VW Golf\ndom://card/5f2c9e1a7b3d4e60/bank")
     }
 
     @Test func deadlineAlarmIsNineOnTheDueDay() throws {
