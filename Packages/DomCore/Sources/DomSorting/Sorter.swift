@@ -36,6 +36,7 @@ public actor Sorter {
     private var store: DetailsStore
     private var cardStore: CardStore
     private var paused = false
+    private var pauseReason = PauseReason.paused
 
     private var idCache = IDCache()
     private var attempts: [DocumentID: Int] = [:]
@@ -80,7 +81,7 @@ public actor Sorter {
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         reader: ReaderIdentity? = nil,
         oldSorterRunning: @escaping @Sendable () async -> Bool = { false },
-        paused: Bool = false
+        paused: PauseReason? = nil
     ) {
         self.settings = settings
         self.documentReader = documentReader
@@ -91,7 +92,8 @@ public actor Sorter {
         self.sleep = sleep
         self.reader = reader
         self.oldSorterRunning = oldSorterRunning
-        self.paused = paused
+        self.paused = paused != nil
+        self.pauseReason = paused ?? .paused
         heartbeat = SorterHeartbeat(hostName: reader?.name ?? SorterHeartbeat.currentHostName, reader: reader)
         folder = DomFolder(root: settings.folder)
         store = DetailsStore(folder: folder)
@@ -113,12 +115,15 @@ public actor Sorter {
         passTask = Task { await runPasses() }
     }
 
-    /// The file being read is finished; nothing else starts until `resume()`.
-    public func pause() {
+    /// The file being read is finished; nothing else starts until `resume()`. Writes the state once, and only when
+    /// this Mac is already the named reader: a pause never claims the role.
+    public func pause(_ reason: PauseReason) {
         paused = true
+        pauseReason = reason
         followUp?.cancel()
         followUp = nil
         publish(.paused)
+        beatWhilePaused()
     }
 
     public func resume() {
@@ -137,7 +142,10 @@ public actor Sorter {
     /// Looks at every file in Inbox once. Only `runPasses` (and tests) call it, so passes never overlap.
     func sortInbox() async {
         applyNextSettings()
-        guard !paused else { return publish(.paused) }
+        guard !paused else {
+            beatWhilePaused()
+            return publish(.paused)
+        }
         if let refusal = await readerRefusal() { return publish(refusal) }
         status.access = toDoWriter.access
         duplicates = []
@@ -185,7 +193,8 @@ public actor Sorter {
             await deadlineReminders()
             unreadable = passUnreadable
             syncing = passSyncing
-            beat()
+            if passPosition == 0, passBlock == nil { await checkModelWhenIdle() }
+            beat(state: (passBlock ?? .allSorted).readerState(pauseReason: pauseReason))
         }
 
         status.needsLook = needsLookItems()
@@ -347,14 +356,44 @@ public actor Sorter {
         }
     }
 
+    /// With nothing to read, "idle" in the file means the model answered: one local call, no letter is sent.
+    private func checkModelWhenIdle() async {
+        do {
+            _ = try await requireModel()
+        } catch let blocked as SorterBlocked {
+            passBlock = blocked.activity
+        } catch {
+            return
+        }
+    }
+
+    /// Pausing, stopping, or launching paused: one write, only when this Mac is already the named reader, never as
+    /// the first heartbeat. No sign of life while paused.
+    private func beatWhilePaused() {
+        let state = SorterActivity.paused.readerState(pauseReason: pauseReason)
+        guard let reader, heartbeat.state != state,
+              ReaderRole.verdict(ReaderHeartbeat.read(in: folder), me: reader, oldSorterRunning: false, now: now()) == .thisMac
+        else { return }
+        beat(state: state)
+    }
+
     /// Writes only when something changed, or as the 10-minute sign of life. Never over another Mac that took the role
-    /// meanwhile; this one stops at its next pass.
-    private func beat(read: Bool = false) {
+    /// meanwhile; this one stops at its next pass. `state` is the pass's final state at its end; in between, the
+    /// letter being read, else what was written last.
+    private func beat(read: Bool = false, state: ReaderState? = nil) {
         if let reader, let named = ReaderHeartbeat.read(in: folder)?.readerID, named != reader.id { return }
+        let current: ReaderState?
+        if reading != nil {
+            current = .reading(current: passPosition, total: max(passTotal, passPosition))
+        } else if !paused, heartbeat.state == .paused || heartbeat.state == .off {
+            current = nil
+        } else {
+            current = heartbeat.state
+        }
         do {
             try heartbeat.beat(
                 in: folder, now: now(), read: read, queue: queue.filter(isWaiting), reading: reading, unreadable: unreadable,
-                syncing: syncing, model: settings.model
+                syncing: syncing, model: settings.model, state: state ?? current
             )
         } catch {
             log.error("Heartbeat not written: \(Self.kind(error), privacy: .public)")

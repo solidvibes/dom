@@ -39,6 +39,14 @@ final class ReaderModel {
     private(set) var isPaused = false
     /// Who reads this folder, as last seen; refreshed while reading is off here.
     private(set) var verdict: ReaderVerdict = .noneNamed
+    /// This Mac's own state while it is the named reader, for the Inbox line; `nil` when another Mac reads.
+    var liveState: ReaderState? {
+        if isReadingOn { return activity.readerState(pauseReason: .paused) }
+        return verdict == .thisMac ? .off : nil
+    }
+
+    var isNamedReader: Bool { liveState != nil }
+
     /// This Mac stopped reading because another one took the role: its name.
     private(set) var lostTo: String?
     private(set) var installedModels: [String] = []
@@ -155,7 +163,7 @@ final class ReaderModel {
         let paused = isPaused
         guard let sorter else { return }
         Task {
-            if paused { await sorter.pause() } else { await sorter.resume() }
+            if paused { await sorter.pause(.paused) } else { await sorter.resume() }
         }
     }
 
@@ -310,7 +318,7 @@ final class ReaderModel {
             toDoWriter: toDoWriter,
             reader: identity,
             oldSorterRunning: { await MainActor.run { Self.oldSorterRunning } },
-            paused: !isReadingOn || isPaused
+            paused: !isReadingOn ? .off : isPaused ? .paused : nil
         )
         self.sorter = sorter
         let updates = sorter.statusUpdates
@@ -380,7 +388,7 @@ final class ReaderModel {
         preferences.save(readingOn: on)
         guard let sorter else { return }
         Task {
-            if on && !isPaused { await sorter.resume() } else if !on { await sorter.pause() }
+            if on && !isPaused { await sorter.resume() } else if !on { await sorter.pause(.off) }
         }
         if !on { refreshVerdict() }
     }

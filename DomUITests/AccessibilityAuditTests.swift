@@ -35,7 +35,13 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     func testDocumentNeedsALook() throws {
-        card("Scan 2026-10-30").tap()
+        let scan = card("Scan 2026-10-30")
+        var tries = 0
+        while !scan.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        scan.tap()
         XCTAssertTrue(element("Check the details and fix them with Edit.").waitForExistence(timeout: 5))
         try audit()
     }

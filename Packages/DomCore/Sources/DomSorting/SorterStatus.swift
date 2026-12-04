@@ -30,6 +30,29 @@ public enum SorterActivity: Equatable, Sendable {
     case cannotOpenFolder
 }
 
+/// Why reading stopped: Pause Reading, or Stop Reading on This Mac. Both publish `SorterActivity.paused`.
+public enum PauseReason: Equatable, Sendable {
+    case paused
+    case off
+}
+
+extension SorterActivity {
+    /// What the reader writes into `sorter.json`. `nil` when this Mac isn't the reader (it writes nothing).
+    public func readerState(pauseReason: PauseReason) -> ReaderState? {
+        switch self {
+        case .allSorted: .idle
+        case .reading(let current, let total): .reading(current: current, total: total)
+        case .waitingForOllama: .cannotReachModel
+        case .chooseModel: .chooseModel
+        case .modelNotInstalled: .modelNotInstalled
+        case .cloudModel: .onlineModel
+        case .paused: pauseReason == .off ? .off : .paused
+        case .cannotOpenFolder: .cannotOpenFolder
+        case .otherReader, .oldSorterReading: nil
+        }
+    }
+}
+
 public enum NeedsLookCause: Equatable, Sendable {
     case details(NeedsLookReason)
     /// The same document is already somewhere in the Dom folder. Kept in memory only.

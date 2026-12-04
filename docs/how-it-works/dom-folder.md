@@ -69,6 +69,7 @@ Documents/Dom/
   - Details: `addressee` (who the letter is addressed to, from the model) and `suggestedByRule` (the id of the rule that set `suggestedFolder`; removed when no rule did). Schema stays 1.
   - `sorter.json` gains `model`: the AI model Dom Sorter reads with (missing from an older Dom Sorter).
 - `sorter.json` gains `readerID` (a random ID each Dom install on a Mac makes once) and `readerName` (that Mac's name, for display): the one install that reads this folder. Dom Sorter writes neither. Older apps ignore them.
+- `sorter.json` gains `state`: what the reader is doing, as `{"kind": "reading", "current": 2, "total": 5}` or `{"kind": "idle"}`; kinds: `idle`, `reading`, `cannotReachModel`, `chooseModel`, `modelNotInstalled`, `onlineModel`, `paused`, `off`. Enum values and counts only. A kind an app doesn't know, or a broken value, reads as no state and every other key stays, so the file is never taken for a missing heartbeat. Older apps ignore it.
   - `tidy.json` gains `ruleGuesses` (only when there is one): `{"<id>":{"folder":"Bank & Tax/Tax","rules":"<fingerprint>","list":"<topics hash>","addressee":"…" or null,"to":"Example Ventures/Tax" or null}}`, written only by Dom Sorter. `to: null` only when a question was asked and no rule moves the letter, so it isn't asked again. Older apps ignore it.
 
 - Cards (decision `2026-12-01-folder-things.md`; filled by the reader, shown by the apps, `folder-home.md`):
