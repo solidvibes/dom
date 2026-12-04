@@ -40,6 +40,17 @@ public struct TextReader: Sendable {
         return try await read(document, pages: pages)
     }
 
+    /// The page count and whether any of the first pages has too little text of its own and needs recognition.
+    /// PDFKit only: nothing is rendered.
+    public func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {
+        guard let document = PDFDocument(url: url) else { throw TextReadingError.unreadable }
+        guard !document.isLocked else { throw TextReadingError.locked }
+        let needsOCR = (0..<min(document.pageCount, Self.maxPages)).contains { index in
+            (document.page(at: index)?.string ?? "").filter { !$0.isWhitespace }.count < Self.minCharactersPerPage
+        }
+        return (document.pageCount, needsOCR)
+    }
+
     private func read(_ document: PDFDocument, pages limit: Int) async throws -> ReadText {
         guard !document.isLocked else { throw TextReadingError.locked }
         var pages: [String] = []

@@ -187,6 +187,9 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     /// The account number that decides where the letter goes: its link to a card section, the guess while the
     /// owner is asked, or that he said none of the sections.
     public var accountNumber: AccountNumber?
+    /// The `asked` time of the filing request the reader carried out (or couldn't), so it is acted on once.
+    /// Written by the reader only.
+    public var fileRequestDone: Date?
 
     public init(
         id: DocumentID,
@@ -276,6 +279,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         readCardsAgain = optional(.readCardsAgain)
         cardQuestion = optional(.cardQuestion)
         accountNumber = optional(.accountNumber)
+        fileRequestDone = optional(.fileRequestDone)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -290,7 +294,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              documentDate, amount, dueDate, toDo, suggestedFolder, reminder, calendarEvent, paperCopy, linkedEvents,
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
-             deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber
+             deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
+             fileRequestDone
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))

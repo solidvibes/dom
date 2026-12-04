@@ -62,6 +62,13 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **To rule offer**: after filing a letter somewhere other than the suggestion, when it is addressed to someone other than you (a name with a legal form such as UG, GmbH or AG, or not one of the names your letters usually carry) and the folder fits that name, the message asks "Always put letters to Example Ventures in Example Ventures?". **Always** adds a To rule for the top folder at the top of your list; **Just this once** declines it. Fits means a To rule named like the addressee (without its legal form) fits the top folder's name, or one named like the top folder fits the addressee. The most common addressee of your filed letters, or a name that fits your Me card, is you: a company still gets the offer when it is the most common one. Always changes a To rule of exactly that name instead of adding one. Otherwise the From message as today; never both.
 - **Settings › Sorting rules** says: "Letters with a number Dom knows go where the number says; your rules sort the rest."
 
+### File from the iPhone
+**Status:** Planned (decision of 2026-12-04, "iPhone reads first"). Not built yet.
+- **A first guess on the letter, without the Mac.** From the saved text the app finds where a letter probably goes: a known number the letter labels decides ("→ Apartment › Insurance"); else a rule whose name is at the top of the letter only suggests ("→ Bank & Tax · your rule"). A new number decides nothing here; the Mac asks about it once it reads the letter.
+- **File.** A letter with a guess shows a File button in Being read. The tap writes a filing request and the card says "Filing in Apartment › Insurance once your Mac names it". Undo (8 seconds) takes the request back. No button for a new topic or employer, and none when nothing is found.
+- **The Mac does the filing.** When it reads the letter it names it once in Inbox, then files it into the tapped folder, never replacing anything, once. If it can't (the letter or folder changed meanwhile), the letter stays Ready to file in Inbox with the tapped folder as its suggestion.
+- The iPhone never renames or moves a letter itself. A rule at the top of a letter stays a suggestion until you tap File.
+
 ## Do / Don't
 - Never move a file without your tap. Never replace a file.
 - Never touch your own documents that Dom didn't bring in.

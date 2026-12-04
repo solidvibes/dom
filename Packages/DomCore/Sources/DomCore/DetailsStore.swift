@@ -86,6 +86,24 @@ public struct DetailsStore: Sendable {
         try Coordinated.replace(folder.textURL(for: id), with: Data(text.utf8))
     }
 
+    /// Writes the text only when neither the text file nor its iCloud placeholder is there, so a text another
+    /// device wrote is never replaced. Returns whether it wrote.
+    @discardableResult
+    public func addText(_ text: String, for id: DocumentID) throws -> Bool {
+        let url = folder.textURL(for: id)
+        let fileManager = FileManager.default
+        guard !fileManager.fileExists(atPath: url.path(percentEncoded: false)),
+              !fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false))
+        else { return false }
+        try fileManager.createDirectory(at: folder.textFolder, withIntermediateDirectories: true)
+        do {
+            try Coordinated.create(url, with: Data(text.utf8))
+        } catch CocoaError.fileWriteFileExists {
+            return false
+        }
+        return true
+    }
+
     /// Field by field: where versions differ, the one modified last wins; a field only one version has is kept.
     public static func merge(_ versions: [(fields: Fields, modified: Date)]) -> Fields {
         versions.sorted { $0.modified < $1.modified }

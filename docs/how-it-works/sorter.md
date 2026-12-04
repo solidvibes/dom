@@ -151,6 +151,12 @@ Dom Sorter asks for Reminders and Calendar access when it opens, and macOS asks 
 - At most 1,500 characters of notes per prompt: top folders first, then places in list order; notes past that are left out. A note never changes the allowed answers, and Dom never writes one.
 - Note text is owner data like the letter's text: never logged, never in `sorter.json`.
 
+### The first step and a filing request
+**Status:** Planned (decision of 2026-12-04, "iPhone reads first"). Not built yet.
+- **Saved text first.** The reader uses `.dom/text/<id>.txt` when it is there and not empty (a placeholder still coming from iCloud: wait for the next pass); otherwise it reads the PDF and saves the text, only when none is there. It reads the same text the iPhone did, so it doesn't read the PDF again.
+- **The first step runs here too.** A known number the letter labels is linked at once, as the iPhone saw it. A rule at the top of the letter is ignored here: rules still match the model's sender and addressee, and nothing already in Inbox moves.
+- **A filing request** (`.dom/file-to/<id>.json`, written by the iPhone) is carried out after the letter is read, its to-dos made and its one rename in Inbox. The reader checks the letter is still ready in Inbox and the folder is still there (a new topic or employer is never made), points the suggestion at the tapped folder, files it through the same `Filer` as the apps (never replacing, " (2)" on a clash), and records it in the details (`fileRequestDone`) so it happens once. Other numbers on that letter are ignored, so no question or Tidy up card second-guesses the tap. A cancelled request, or one for a letter no longer in Inbox, moves nothing. Read again never acts on a request.
+
 ### Do / Don't
 - Never sends a document anywhere. The only connection is to Ollama on the same Mac.
 - Never deletes, never overwrites. Only renames inside Inbox; reading a letter again never renames or moves it.

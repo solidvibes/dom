@@ -18,6 +18,12 @@ The backlog of old mail needs to go fast; nothing should end up in Photos. Plan:
 - **Drag and drop** onto the Mac window copies files into Inbox, also from inside folders; unchanged.
 - The sorter on the MacBook reads whatever lands in Inbox, as soon as the MacBook is open.
 
+### Read on the iPhone
+**Status:** Planned (decision of 2026-12-04, "iPhone reads first"). Not built yet.
+- Right after a scan or an import, and at every app open, the iPhone reads the whole PDF's text (the PDF's own text, else Apple's text recognition, first 30 pages), one letter at a time, while the app is open; a letter started just before the app goes away gets time to finish. Photos are left to the Mac. A letter shared through Share → Dom is read at the next app open, not inside the extension.
+- It saves the text in `.dom/text/<id>.txt`, and only when no text is there yet (or on its way from iCloud). The iPhone writes nothing else about the letter.
+- Only letters the Mac hasn't started on are read (no details yet, not the one the Mac is reading now).
+
 ## Do / Don't
 - Never save to Photos.
 - Write only into Inbox, and never replace a file there: a taken name gets " (2)". All writes go through `InboxWriter` in DomCore.
