@@ -170,6 +170,10 @@ public enum KnownCompanies {
         KnownCompany("TÜV Rheinland", ["tuv rheinland"], sends: ["tuv"]),
         KnownCompany("DEKRA", ["dekra"], sends: ["tuv"]),
         KnownCompany("GTÜ", ["gtu"], sends: ["tuv"]),
+        KnownCompany("Immigration Office", ["auslanderbehorde", "auslanderamt"], sends: []),
+        KnownCompany("Citizens' Office", ["burgeramt", "burgerburo", "burgerbuero"], sends: []),
+        KnownCompany("Vehicle Registration Office", ["kfz zulassungsstelle", "zulassungsstelle", "zulassungsbehorde"], sends: []),
+        KnownCompany("City Treasury", ["stadtkasse", "kasse der stadt"], sends: []),
     ]
 
     private static let others = [

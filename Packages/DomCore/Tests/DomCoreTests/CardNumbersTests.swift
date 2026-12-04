@@ -198,14 +198,15 @@ struct CardNumbersTests {
         let numberKeys = Set(AccountNumberKind.allCases.flatMap(\.fields))
         for section in CardSections.all {
             let count = section.fields.filter { numberKeys.contains($0.key) }.count
-            #expect(count <= 1, "\(section.key)")
-            #expect((section.numberField != nil) == (count == 1))
+            #expect(count <= (section.key == "tax" ? 2 : 1), "\(section.key)")
+            #expect((section.numberField != nil) == (count >= 1))
         }
         #expect(CardSections.section("homeContents")?.numberField == "policyNumber")
         #expect(CardSections.section("phone")?.numberField == "customerNumber")
         #expect(CardSections.section("financing")?.numberField == "contractNumber")
         #expect(CardSections.section("broadcasting")?.numberField == "contributionNumber")
         #expect(CardSections.section("health")?.numberField == "memberNumber")
-        #expect(CardSections.section("tax")?.numberField == nil)
+        #expect(CardSections.section("tax")?.numberField == "taxNumber")
+        #expect(CardSections.section("pension")?.numberField == "insuranceNumber")
     }
 }

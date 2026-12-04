@@ -30,7 +30,7 @@ struct NumberPlacementTests {
     }
 
     @Test func everySectionWithANumberFieldIsInTheTableOrHasNone() {
-        let none: Set = ["broadcasting", "workPension"]
+        let none: Set = ["broadcasting", "workPension", "tax", "pension"]
         for section in CardSections.all where section.numberField != nil {
             #expect((NumberPlacement.topic(forSection: section.key) == nil) == none.contains(section.key), "\(section.key)")
         }

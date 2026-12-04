@@ -156,10 +156,9 @@ public struct CardSection: Equatable, Sendable {
 
     public var isRepeatable: Bool { instanceField != nil }
 
-    /// The one field that holds the contract's number (policy, customer, member, contract or contribution number).
+    /// The one field that holds the contract's number (policy, customer, member, contract, contribution, tax or pension insurance number); the first by kind order when several.
     public var numberField: String? {
-        let numbers = Set(AccountNumberKind.allCases.flatMap(\.fields))
-        return fields.first { numbers.contains($0.key) }?.key
+        AccountNumberKind.allCases.flatMap(\.fields).first { field($0) != nil }
     }
 
     public func field(_ key: String) -> FactField? {

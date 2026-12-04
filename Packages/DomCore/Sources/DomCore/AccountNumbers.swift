@@ -2,15 +2,19 @@ import Foundation
 
 /// What an account number is a number of. The order is the priority: the most specific kind first.
 public enum AccountNumberKind: String, Codable, CaseIterable, Sendable {
-    case policy, member, contract, contribution, customer
+    case pension, policy, member, contract, contribution, taxNumber, taxID, reference, customer
 
     /// The section number fields this kind may fill, the preferred one first.
     public var fields: [String] {
         switch self {
+        case .pension: ["insuranceNumber"]
         case .policy: ["policyNumber"]
         case .member: ["memberNumber"]
         case .contract: ["contractNumber", "customerNumber"]
         case .contribution: ["contributionNumber"]
+        case .taxNumber: ["taxNumber"]
+        case .taxID: ["taxID"]
+        case .reference: ["referenceNumber"]
         case .customer: ["customerNumber"]
         }
     }
@@ -24,20 +28,31 @@ public enum AccountNumberKind: String, Codable, CaseIterable, Sendable {
     /// "New policy 40-112-993".
     public var noun: String {
         switch self {
+        case .pension: "pension insurance"
         case .policy: "policy"
         case .member: "member"
         case .contract: "contract"
         case .contribution: "contribution"
+        case .taxNumber: "tax"
+        case .taxID: "tax ID"
+        case .reference: "reference"
         case .customer: "customer"
         }
     }
 
     /// "policy", "customer number": how a number of this kind is named in a sentence.
-    public var label: String { self == .policy ? "policy" : "\(noun) number" }
+    public var label: String {
+        switch self {
+        case .policy: "policy"
+        case .taxID: "tax ID"
+        default: "\(noun) number"
+        }
+    }
 
     /// What labels a number of this kind: German and English, as patterns.
     fileprivate var keywords: [String] {
         switch self {
+        case .pension: ["Rentenversicherungsnummer", "RV-?\\s?Nummer", "Sozialversicherungsnummer", "Versicherungsnummer"]
         case .policy:
             [
                 "Versicherungsschein-?\\s?Nr\\.?", "Versicherungsscheinnummer", "Vers\\.?-?\\s?Nr\\.?", "Versicherungsnummer",
@@ -46,7 +61,24 @@ public enum AccountNumberKind: String, Codable, CaseIterable, Sendable {
         case .member: ["Mitgliedsnummer", "Versichertennummer", "Krankenversichertennummer", "Member\\s+number"]
         case .contract: ["Vertragsnummer", "Vertrags-?\\s?Nr\\.?", "Contract\\s+number"]
         case .contribution: ["Beitragsnummer"]
+        case .taxNumber: ["Steuernummer", "Steuer-?\\s?Nr\\.?", "St\\.?-?\\s?Nr\\.?", "Tax\\s+number"]
+        case .taxID:
+            [
+                "Steuer-?\\s?ID", "Steuerliche\\s+Identifikationsnummer", "Steuer-?Identifikationsnummer", "Identifikationsnummer",
+                "Id-?\\s?Nr\\.?", "Tax\\s+ID",
+            ]
+        case .reference: ["Aktenzeichen", "Akten-?\\s?Zeichen", "Az\\b\\.?", "Geschaftszeichen", "Geschaeftszeichen", "Gesch\\.?-?\\s?Z\\.?"]
         case .customer: ["Kundennummer", "Kunden-?\\s?Nr\\.?", "Kd\\.?-?\\s?Nr\\.?", "Vertragskonto", "Customer\\s+number"]
+        }
+    }
+
+    /// The only shape a number of this kind may have, when it has one the generic reading can't follow.
+    fileprivate var shape: String? {
+        switch self {
+        case .pension: "\\d{2}\\s?\\d{6}\\s?[A-Z]\\s?\\d{3}"
+        case .taxNumber: "\\d{2,3}[/ ]\\d{3}[/ ]\\d{4,5}|\\d{13}"
+        case .taxID: "\\d{2}\\s?\\d{3}\\s?\\d{3}\\s?\\d{3}"
+        default: nil
         }
     }
 
@@ -76,6 +108,11 @@ public enum AccountNumbers {
     private static let keywords = AccountNumberKind.allCases.map { kind in
         (kind: kind, expression: expression("(?<![A-Za-z])(?:\(kind.keywords.joined(separator: "|")))"))
     }
+    private static let shapes: [AccountNumberKind: NSRegularExpression] = Dictionary(
+        uniqueKeysWithValues: AccountNumberKind.allCases.compactMap { kind in
+            kind.shape.map { (kind, expression("^(?:\($0))(?![A-Za-z0-9])")) }
+        }
+    )
     private static let nrPrefix = expression("^(?:Nr|No)\\.?")
     private static let dateShapes = [expression("^\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}$"), expression("^\\d{4}-\\d{2}-\\d{2}$")]
 
@@ -103,7 +140,10 @@ public enum AccountNumbers {
                     guard let range = Range(match.range, in: line) else { continue }
                     var rest = line[range.upperBound...]
                     if rest.allSatisfy({ $0.isWhitespace || $0 == ":" || $0 == "." }), index + 1 < lines.count { rest = lines[index + 1] }
-                    guard let shown = token(after: rest), isValid(shown: shown) else { continue }
+                    // "Versicherungsnummer" labels a pension number too: one shaped like it is not a policy number.
+                    if kind == .policy, let pension = shapes[.pension], shaped(after: rest, pension) != nil { continue }
+                    let read = shapes[kind].map { shaped(after: rest, $0) } ?? token(after: rest)
+                    guard let shown = read, isValid(shown: shown) else { continue }
                     found.append((index, Found(shown: shown, normalised: normalised(shown), kind: kind)))
                 }
             }
@@ -113,6 +153,17 @@ public enum AccountNumbers {
             .sorted { ($0.element.found.kind.priority, $0.element.position, $0.offset) < ($1.element.found.kind.priority, $1.element.position, $1.offset) }
             .map(\.element.found)
             .filter { seen.insert($0.normalised).inserted }
+    }
+
+    /// The number right after a keyword when it has exactly the kind's shape; `nil` when it does not.
+    private static func shaped(after rest: Substring, _ shape: NSRegularExpression) -> String? {
+        var text = rest.drop { $0.isWhitespace || $0 == ":" || $0 == "." }
+        if let prefix = nrPrefix.firstMatch(in: String(text), range: NSRange(text.startIndex..., in: text)), let range = Range(prefix.range, in: text) {
+            text = text[range.upperBound...].drop { $0.isWhitespace || $0 == ":" || $0 == "." }
+        }
+        let string = String(text)
+        guard let match = shape.firstMatch(in: string, range: NSRange(string.startIndex..., in: string)), let range = Range(match.range, in: string) else { return nil }
+        return String(string[range])
     }
 
     /// The token right after a keyword: after `:`, `.`, `Nr.` and spaces. At most 6 groups of letters and digits
