@@ -21,7 +21,7 @@ Find any document in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase 5).
 - **New subfolder** in a folder at topic level (`Car`, `Work/Norvik GmbH`) adds the new folder to that area's topics; in Work it makes an employer.
 - **Folder home** (`folder-home.md`): on the iPhone a folder opens with its home on top (its cards, To check, Coming up, Earlier, Read folder again), then subfolders and letters. A folder with letters but no cards shows a small "Nothing on cards yet" card. Card files (`.md` with `dom-card` at the top) aren't letters: they never show in the letter lists and aren't searched.
 - To put away: letter cards with their folder and date.
-- **Tidy up** (under the top folders, hidden when there is nothing to tidy): one card per old folder and topic Dom Sorter guessed, "Move 4 letters from Car › Kestrel to Car › Insurance", with "They get the label “Kestrel”. Car › Kestrel stays." and, when the topic folder isn't made yet, "Car › Insurance is made when you move." The old folder's own screen shows its cards at the top. **Move 4 letters** moves them (a spinner in the button meanwhile), then "Moved 4 letters to Car › Insurance" with Undo for 8 seconds. Letters that stayed (a file with the same name is already there, or the move failed) are named on the card: "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance." Nothing moves without your tap, and there is no "not this one" yet: a card you don't want stays. A topic removed in Settings is never offered as an old folder.
+- **Tidy up** (under the top folders, hidden when there is nothing to tidy): one card per old folder and topic Dom Sorter guessed, "Move 4 letters from Car › Kestrel to Car › Insurance", with "They get the label “Kestrel”. Car › Kestrel stays." and, when the topic folder isn't made yet, "Car › Insurance is made when you move." The old folder's own screen shows its cards at the top. **Move 4 letters** moves them (a spinner in the button meanwhile), then "Moved 4 letters to Car › Insurance" with Undo for 8 seconds. Letters that stayed (a file with the same name is already there, or the move failed) are named on the card: "Moved 3 of 4 letters. 1 stayed in Car › Kestrel because a file with the same name is already in Car › Insurance." Nothing moves without your tap, and an old-folder card has no "not this one" yet: a card you don't want stays. A topic removed in Settings is never offered as an old folder.
 
 ### Tidy up for To rules
 
@@ -30,6 +30,16 @@ Find any document in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase 5).
 - Tidy up also shows filed letters a To rule would put elsewhere: "Move 2 letters from Bank & Tax › Tax to Example Ventures › Tax" with "They're addressed to Example Ventures. Bank & Tax › Tax stays." ("It's …" for one letter). No label is added. Move, Undo and "stayed" work as for the other cards; the folder the letters leave shows the card too. From rules make no cards, and a card shows only while its To rule is still the first rule that fits the letter (a From rule above it that fits wins), its top folder is there and the letter isn't already in that folder.
 - At the tap, Dom checks each letter again (still filed there, file there, rule still first, guess unchanged) and moves only those, never replacing a file.
 - A letter with a rule card gets no other card, and a letter sitting where any rule puts it is never offered a move out of an old folder.
+
+### Tidy up for numbers
+
+**Status:** Built (decision of 2026-12-04, "numbers decide", Phase 4).
+
+- Tidy up shows filed letters whose account number belongs to a card section placed elsewhere, first in the list: "Move 3 letters to Apartment › Insurance" with "They belong to your home contents insurance on Flat Lindenstraße. They're in Bank & Tax › Insurance now." ("It belongs …" and "It's …" for one letter; no "on …" for the Me card). One card per folder the letters are in, target and section. No label is added. **Move 3 letters** works as for the other cards (Undo, "stayed"); the folder the letters leave shows the card too.
+- **Not now** hides the card on this device until its letters or target change; other devices still show it.
+- A number counts as the reader counts it: labelled on the letter, or the letter's company is that section's insurer or provider. A bank statement that lists a policy number gets no card; neither does a letter whose number you said None of these to.
+- At the tap, Dom checks each letter again (still filed there, file there, guess unchanged, the cards still know the same numbers, the section still puts it in that folder) and moves only those, never replacing a file.
+- A letter with a number link gets no rule or old-folder card: a number outranks rules.
 
 ## Do / Don't
 - No deleting folders from Dom.

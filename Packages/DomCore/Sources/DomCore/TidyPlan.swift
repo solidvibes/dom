@@ -6,10 +6,14 @@ public enum TidyReason: Hashable, Sendable {
     case oldFolder(label: String?)
     /// The owner's To rule (named) puts them elsewhere; they get no label.
     case toRule(name: String)
+    /// Their account number belongs to a section on a card (`section` its heading as written, `thing` the card's
+    /// short title, none for the Me card); they get no label.
+    case number(card: CardID, slot: String, section: String, thing: String?)
 }
 
 /// "Move 4 letters from Car › Kestrel to Car › Insurance": filed letters in one old folder that Dom Sorter guessed
-/// belong in one topic of the same area, or filed letters a To rule puts in another folder.
+/// belong in one topic of the same area, filed letters a To rule puts in another folder, or filed letters whose
+/// account number puts them in another folder.
 public struct TidySuggestion: Identifiable, Hashable, Sendable {
     public let from: FolderPath
     /// The folder they go to, spelled as on disk where it exists.
@@ -19,7 +23,7 @@ public struct TidySuggestion: Identifiable, Hashable, Sendable {
     public let isNew: Bool
     public let reason: TidyReason
 
-    /// The old folder's name as the label the letters get; `nil` for a rule card or a name that can't be a label.
+    /// The old folder's name as the label the letters get; `nil` for a rule or number card or a name that can't be a label.
     public var label: String? {
         if case .oldFolder(let label) = reason { label } else { nil }
     }
@@ -28,18 +32,33 @@ public struct TidySuggestion: Identifiable, Hashable, Sendable {
         switch reason {
         case .oldFolder: "\(from.path)\n\(to.path)"
         case .toRule: "\(from.path)\n\(to.path)\nrule"
+        case .number(let card, let slot, _, _): "\(from.path)\n\(to.path)\nnumber\n\(card.hex)\n\(slot)"
         }
+    }
+
+    /// Changes when its letters or target change, so a card hidden with Not now comes back then.
+    public var notNowKey: String {
+        "\(id)\n\(TidyGuesses.listHash(ids.map(\.hex)))"
+    }
+
+    var isNumber: Bool {
+        if case .number = reason { true } else { false }
     }
 }
 
 /// Groups Dom Sorter's guesses (`.dom/tidy.json`) into tidy-up suggestions. Reads only; moves nothing.
 public enum TidyPlan {
-    /// One suggestion per (from, to, reason), most letters first. Only Dom's filed letters whose file sits in the
-    /// folder their details name. A rule guess gives a rule card while its To rule is still the first that fits and
+    /// One suggestion per (from, to, reason), number cards first, then most letters first. Only Dom's filed letters
+    /// whose file sits in the folder their details name; each letter is on one card. A number guess gives a number
+    /// card while it still holds (`numberTarget`). Otherwise a rule guess gives a rule card while its To rule is still the first that fits and
     /// its folder doesn't hold the letter. Otherwise an old-folder guess naming a topic on the current list gives an
     /// old-folder card, unless a rule (From or To) already puts the letter where it is.
-    public static func suggestions(library: Library, topics: TopicList, rules: SortingRules, guesses: TidyGuesses) -> [TidySuggestion] {
+    public static func suggestions(
+        library: Library, topics: TopicList, rules: SortingRules, cards: [Card], guesses: TidyGuesses
+    ) -> [TidySuggestion] {
         let folders = library.folderPaths
+        let placement = FolderPlacement(folderPaths: folders, topics: topics)
+        let numbers = CardNumbers(cards: cards, letters: []).fingerprint
         var groups: [String: (card: TidySuggestion, ids: [DocumentID])] = [:]
         var order: [String] = []
         for item in library.items {
@@ -47,7 +66,14 @@ public enum TidyPlan {
                   let from = FolderPath(path: details.folder)
             else { continue }
             let suggestion: TidySuggestion
-            if let (to, rule) = ruleTarget(for: details, guess: guesses[rule: details.id], rules: rules, topics: topics, folders: folders) {
+            if let (to, card, slot) = numberTarget(
+                for: details, guess: guesses[number: details.id], cards: cards, placement: placement, numbers: numbers
+            ) {
+                suggestion = TidySuggestion(
+                    from: from, to: to, ids: [], isNew: !folders.contains(to.path),
+                    reason: .number(card: card.id, slot: slot, section: card.slot(slot)?.heading ?? slot, thing: NumberPlacement.thing(of: card))
+                )
+            } else if let (to, rule) = ruleTarget(for: details, guess: guesses[rule: details.id], rules: rules, topics: topics, folders: folders) {
                 suggestion = TidySuggestion(from: from, to: to, ids: [], isNew: !folders.contains(to.path), reason: .toRule(name: rule.name))
             } else {
                 guard let guess = guesses[details.id], guess.folder == details.folder,
@@ -67,7 +93,27 @@ public enum TidyPlan {
         }
         return order.compactMap { groups[$0] }
             .map { TidySuggestion(from: $0.card.from, to: $0.card.to, ids: $0.ids, isNew: $0.card.isNew, reason: $0.card.reason) }
-            .sorted { ($1.ids.count, $0.from.path, $0.to.path, $0.id) < ($0.ids.count, $1.from.path, $1.to.path, $1.id) }
+            .sorted {
+                ($0.isNumber ? 0 : 1, $1.ids.count, $0.from.path, $0.to.path, $0.id)
+                    < ($1.isNumber ? 0 : 1, $0.ids.count, $1.from.path, $1.to.path, $1.id)
+            }
+    }
+
+    /// Where a number guess moves a filed letter, with the card and section, while everything still holds: the guess
+    /// is for the letter's folder and for what the cards know now (`numbers`, `CardNumbers.fingerprint`); the letter
+    /// didn't say None of these and isn't linked to another section; the card and section exist; the guessed folder
+    /// is still where they put it; and that folder doesn't hold the letter.
+    public static func numberTarget(
+        for details: DocumentDetails, guess: NumberGuess?, cards: [Card], placement: FolderPlacement, numbers: String
+    ) -> (to: FolderPath, card: Card, slot: String)? {
+        guard let guess, guess.folder == details.folder, guess.numbers == numbers, details.accountNumber?.ignored != true,
+              details.accountNumber?.card.map({ $0 == guess.card && details.accountNumber?.slot == guess.slot }) ?? true,
+              let from = FolderPath(path: details.folder),
+              let card = cards.first(where: { $0.id == guess.card }), card.slot(guess.slot) != nil,
+              let to = NumberPlacement.folder(card: card, slot: guess.slot, placement: placement),
+              to.path.caseInsensitiveCompare(guess.to) == .orderedSame, !to.contains(from)
+        else { return nil }
+        return (to, card, guess.slot)
     }
 
     /// Where a rule guess moves a filed letter, spelled as on disk, with its rule: the guess is for the letter's

@@ -21,11 +21,14 @@ public struct LibrarySnapshot: Sendable {
         index.update(library)
         let topics = TopicStore(folder: library.folder).read()
         let rules = RuleStore(folder: library.folder).read()
-        let tidy = TidyPlan.suggestions(library: library, topics: topics, rules: rules, guesses: TidyGuesses.read(in: library.folder))
+        let cards = CardStore(folder: library.folder).cards()
+        let tidy = TidyPlan.suggestions(
+            library: library, topics: topics, rules: rules, cards: cards, guesses: TidyGuesses.read(in: library.folder)
+        )
         let ideas = RuleIdeas.find(items: library.items, rules: rules, declined: Set(RuleIdeaChoices.read(in: library.folder).declined))
         return LibrarySnapshot(
             library: library, heartbeat: ReaderHeartbeat.read(in: library.folder), index: index, topics: topics, rules: rules,
-            ruleIdeas: ideas, tidySuggestions: tidy, cards: CardStore(folder: library.folder).cards()
+            ruleIdeas: ideas, tidySuggestions: tidy, cards: cards
         )
     }
 }

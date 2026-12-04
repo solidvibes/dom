@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Account numbers on letters now decide where they go: Dom asks once per new number and remembers it on the card.
+- Filing a letter for your company offers a To rule.
 - On the iPhone Duo's big screen the tabs and + stand in a column on the right edge, like Mail, and Search is ready to type as soon as you open it.
 - On the Mac, Dom is in the Share menu of Mail, Preview, Finder, Safari and other apps: a shared PDF or photo lands in Inbox, the original stays where it was.
 - Dom spots senders whose letters always land in the same folder and offers to make them a rule, on a card in Inbox and under Suggested in Settings; No thanks means it never asks again.

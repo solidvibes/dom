@@ -405,4 +405,87 @@ struct TidierTests {
         #expect(result.nameTaken == 1)
         #expect(try String(contentsOf: t.f.url("Muster Atelier/Tax", "A.pdf"), encoding: .utf8) == "The owner's own made-up copy")
     }
+
+    // MARK: Numbers
+
+    @Test func aNumberCardMovesItsLettersWithoutALabelAndUndoPutsThemBack() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        let a = try t.numberLetter("A.pdf", card: flat)
+        let b = try t.numberLetter("B.pdf", card: flat)
+        let before = try listing(t.f)
+
+        let (suggestion, result) = try move(t)
+        #expect(suggestion.reason == .number(card: flat.id, slot: "homeContents", section: "Home contents insurance", thing: "Flat Lindenstraße"))
+        #expect(result.to.path == "Apartment/Insurance")
+        #expect(Set(result.filings.map(\.filing.id)) == [a.id, b.id])
+        #expect(try t.f.names(in: "Apartment/Insurance") == ["A.pdf", "B.pdf"])
+        #expect(try t.f.folder.folderPaths().contains("Bank & Tax/Insurance"), "The folder they left stays")
+        #expect(try t.f.store.read(a.id)?.labels == nil, "A number card writes no label")
+        #expect(try t.f.store.read(a.id)?.accountNumber == a.accountNumber)
+
+        #expect(Tidier(folder: t.f.folder).undo(result) == 0)
+        #expect(try t.f.names(in: "Bank & Tax/Insurance") == ["A.pdf", "B.pdf"])
+        #expect(try t.f.store.read(b.id)?.folder == "Bank & Tax/Insurance")
+        #expect(try listing(t.f).isSuperset(of: before), "Nothing is deleted")
+    }
+
+    @Test func aNumberGuessChangedAtTheTapMovesNothing() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        let a = try t.numberLetter("A.pdf", card: flat)
+        let suggestion = try #require(try t.suggestions().first)
+        t.guesses[number: a.id]?.to = "Apartment"
+        try t.writeGuesses()
+
+        let result = try Tidier(folder: t.f.folder).move(suggestion, items: try t.f.library().items)
+        #expect(result.filings.isEmpty)
+        #expect(result.skipped == 1)
+        #expect(try t.f.names(in: "Bank & Tax/Insurance") == ["A.pdf"])
+    }
+
+    @Test func cardNumbersChangedAtTheTapMoveNothing() throws {
+        let t = try TidyFixture()
+        var flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat)
+        let suggestion = try #require(try t.suggestions().first)
+        flat.file.setValue("40-999-000", atLine: try #require(flat.slot("homeContents")?.field("policyNumber")).line)
+        try CardStore(folder: t.f.folder).write(flat)
+
+        let result = try Tidier(folder: t.f.folder).move(suggestion, items: try t.f.library().items)
+        #expect(result.filings.isEmpty)
+        #expect(result.skipped == 1)
+    }
+
+    @Test func aLetterThatSaidNoneOfTheseOrWasRefiledAtTheTapStays() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        let a = try t.numberLetter("A.pdf", card: flat)
+        let b = try t.numberLetter("B.pdf", card: flat)
+        let suggestion = try #require(try t.suggestions().first)
+        var details = try #require(try t.f.store.read(a.id))
+        details.accountNumber = AccountNumber(shown: "40-112-993", field: "policyNumber", ignored: true)
+        try t.f.store.write(details)
+        details = try #require(try t.f.store.read(b.id))
+        details.state = .ready
+        try t.f.store.write(details)
+
+        let result = try Tidier(folder: t.f.folder).move(suggestion, items: try t.f.library().items)
+        #expect(result.filings.isEmpty)
+        #expect(result.skipped == 2)
+        #expect(try t.f.names(in: "Bank & Tax/Insurance") == ["A.pdf", "B.pdf"])
+    }
+
+    @Test func aNumberCardNeverReplacesAFile() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat)
+        try t.f.makeFolder("Apartment/Insurance")
+        try t.f.file("Apartment/Insurance", "A.pdf", "The owner's own made-up copy")
+        let (_, result) = try move(t)
+        #expect(result.filings.isEmpty)
+        #expect(result.nameTaken == 1)
+        #expect(try t.f.names(in: "Bank & Tax/Insurance") == ["A.pdf"])
+        #expect(try String(contentsOf: t.f.url("Apartment/Insurance", "A.pdf"), encoding: .utf8) == "The owner's own made-up copy")
+    }
 }

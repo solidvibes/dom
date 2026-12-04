@@ -56,6 +56,8 @@ public actor Sorter {
     private var lastTidy: Date?
     /// Letters that got no guess; tried again after a restart.
     private var tidyFailed: Set<DocumentID> = []
+    /// The links tidy upkeep found in filed letters' texts, until the cards' numbers change.
+    private var tidyNumbers: [DocumentID: TidyUpkeep.NumberCheck] = [:]
     private var unrenderable: Set<DocumentID> = []
     /// Inbox files whose details couldn't be read in the last whole pass, for the apps; collected in `passUnreadable`.
     private var unreadable: [String] = []
@@ -196,9 +198,10 @@ public actor Sorter {
 
     // MARK: Tidy guesses
 
-    /// After the pass, only when nothing waits and Ollama answers: guesses where To rules put filed letters and topics for
-    /// letters in old folders, the model asked about at most 20 letters per 10 minutes. Moves nothing. Stops between
-    /// letters as soon as a new scan is asked for or the sorter is paused.
+    /// After the pass, only when nothing waits and Ollama answers: guesses where account numbers and To rules put filed
+    /// letters and topics for letters in old folders (numbers without the model), the model asked about at most 20
+    /// letters per 10 minutes. Moves nothing. Stops between letters as soon as a new scan is asked for or the sorter is
+    /// paused.
     private func tidyIfIdle() async {
         guard !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
               !known.values.contains(where: waitsForCards),
@@ -209,19 +212,22 @@ public actor Sorter {
         let previous = lastTidy
         lastTidy = now
         var failed = tidyFailed
+        var checked = tidyNumbers
         let upkeep = TidyUpkeep(folder: folder, store: store, reader: documentReader)
         do {
             let outcome = try await upkeep.run(
-                model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed,
+                model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed, checked: &checked,
                 shouldStop: { await self.tidyShouldStop() }
             )
             tidyFailed = failed
+            tidyNumbers = checked
             if outcome.waitingForModel { lastTidy = previous }
-            if outcome.guessed + outcome.none + outcome.failed + outcome.pruned + outcome.ruled > 0 {
-                log.info("Tidy guesses: \(outcome.guessed, privacy: .public) made, \(outcome.none, privacy: .public) none, \(outcome.ruled, privacy: .public) by rules, \(outcome.failed, privacy: .public) failed, \(outcome.pruned, privacy: .public) dropped")
+            if outcome.guessed + outcome.none + outcome.failed + outcome.pruned + outcome.ruled + outcome.numbered > 0 {
+                log.info("Tidy guesses: \(outcome.guessed, privacy: .public) made, \(outcome.none, privacy: .public) none, \(outcome.ruled, privacy: .public) by rules, \(outcome.numbered, privacy: .public) by numbers, \(outcome.failed, privacy: .public) failed, \(outcome.pruned, privacy: .public) dropped")
             }
         } catch {
             tidyFailed = failed
+            tidyNumbers = checked
             log.error("Tidy guesses stopped: \(Self.kind(error), privacy: .public)")
         }
     }
@@ -272,6 +278,7 @@ public actor Sorter {
             lastUpkeep = nil
             lastTidy = nil
             tidyFailed = []
+            tidyNumbers = [:]
             appliedRules = nil
             unrenderable = []
             unreadable = []

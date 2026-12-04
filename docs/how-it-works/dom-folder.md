@@ -83,12 +83,16 @@ Documents/Dom/
   - `sorter.json` gains `cardsSince`: written once by the reader that first fills cards and kept when another Mac takes the reader role; letters brought in from then on are read for cards once filed.
   - The companion's `reminders` per section: `{"<deadline field>":{"deadline":"2027-11-30","externalID":"…","completed":true}}` (`completed` only when ticked done); written by the reader only.
 
-### Planned: numbers decide where a letter goes
-**Status:** Planned (decision of 2026-12-04, "numbers decide"). All keys are optional and schema 1 stays; older apps and Dom Sorter builds ignore them and `DetailsStore` keeps them.
+### Numbers decide where a letter goes
+**Status:** Built (decision of 2026-12-04, "numbers decide", Phases 1a to 4). All keys are optional and schema 1 stays; older apps and Dom Sorter builds ignore them and `DetailsStore` keeps them.
 - Details gain `accountNumber`: `{"shown":"40-112-993","field":"policyNumber","card":"<16 hex>","slot":"homeContents","guess":{"card":"…","slot":"…"},"ignored":true}`. One key for every state: `card` and `slot` are the link (known or answered), `guess` exists only while the owner is asked, `ignored` (written only when true) is "None of these" or filed elsewhere. A letter in Inbox with no `card` and no `ignored` has an open question. It is the only place a number is stored besides the cards; a part that doesn't read counts as not set and stays in the file.
 - Memory is the cards' number lines (policy, customer, member, contract or contribution number), their history and "Letter says". There is no number file. An answer writes the number line through `CardStore` and `CardFiller` with the letter as source, never as a value you typed.
-- `tidy.json` gains `numberGuesses` (Tidy up): `{"<id>":{"folder":"Bank & Tax/Insurance","to":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","numbers":"<fingerprint>"}}`, written only by Dom Sorter, holding no number.
+- `tidy.json` gains `numberGuesses` (Tidy up, only when there is one): `{"<id>":{"folder":"Bank & Tax/Insurance","to":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","numbers":"<fingerprint>"}}`, written only by Dom Sorter, holding no number. `numbers` is a hash of what the cards know; a guess made with other numbers is not offered. Dropped when the letter leaves that folder or no longer moves. A letter with a number link has no `guesses` or `ruleGuesses` entry.
+- The number move (apps only, on your tap, through `Tidier` → `Filer`): at the tap each letter is checked again (still filed there, file there, guess unchanged, the cards' numbers the same, the card and section still put it in that folder, not None of these); no label is written, nothing is replaced, nothing deleted. Undo as for the other cards. Not now is kept on that device only (`UserDefaults`, card IDs).
 - Card files gain `dom-kind: company` for a company folder's card (no identity field).
+
+### Planned: folder notes
+**Status:** Planned (decision of 2026-12-04, "numbers decide", Phase 5).
 - `topics.json` gains `notes`: `{"<folder key>":{"text":"…","updated":"<ISO>"}}`; a Work topic's key is `Work/*/<topic>`. Conflict versions and copies merge per key by the newest `updated` (an empty text is a removal). Dom's own renames move notes along.
 
 ## Do / Don't

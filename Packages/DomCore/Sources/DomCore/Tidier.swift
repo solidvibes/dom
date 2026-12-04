@@ -2,7 +2,7 @@ import Foundation
 
 public enum TidierError: Error, Equatable {
     /// The old folder is no longer old (now a topic), or the topic is gone from its list: nothing was moved.
-    /// (A rule card is checked letter by letter instead.)
+    /// (A rule or number card is checked letter by letter instead.)
     case suggestionChanged
 }
 
@@ -49,10 +49,12 @@ public struct TidyResult: Equatable, Sendable {
     }
 }
 
-/// Moves the letters of a tidy-up suggestion into their topic folder (or a To rule's folder), on the owner's tap
-/// only, through `Filer`. Everything is checked again at the moment of the move; a rule card's letters only while
-/// their rule is still the first that fits and the guess is unchanged, and they get no label. Never replaces a file: a letter whose name is taken in
-/// the topic folder stays. Never deletes anything; the old folder stays, even when empty.
+/// Moves the letters of a tidy-up suggestion into their topic folder (or a To rule's or a number's folder), on the
+/// owner's tap only, through `Filer`. Everything is checked again at the moment of the move; a rule card's letters
+/// only while their rule is still the first that fits and the guess is unchanged; a number card's letters only while
+/// their guess is unchanged, the cards know the same numbers and the card still puts them in that folder. Rule and
+/// number cards add no label. Never replaces a file: a letter whose name is taken in the topic folder stays. Never
+/// deletes anything; the old folder stays, even when empty.
 public struct Tidier {
     public let folder: DomFolder
     private let store: DetailsStore
@@ -91,6 +93,18 @@ public struct Tidier {
                 guard let target = TidyPlan.ruleTarget(for: details, guess: guesses[rule: details.id], rules: rules, topics: topics, folders: folders)
                 else { return false }
                 return target.to.path.caseInsensitiveCompare(to.path) == .orderedSame
+            }
+        case .number(let card, let slot, _, _):
+            let cards = CardStore(folder: folder).cards()
+            let placement = FolderPlacement(folderPaths: folders, topics: topics)
+            let numbers = CardNumbers(cards: cards, letters: []).fingerprint
+            to = suggestion.to.matched(in: folders)
+            label = nil
+            stillGoes = { details in
+                guard let target = TidyPlan.numberTarget(
+                    for: details, guess: guesses[number: details.id], cards: cards, placement: placement, numbers: numbers
+                ) else { return false }
+                return target.card.id == card && target.slot == slot && target.to.path.caseInsensitiveCompare(to.path) == .orderedSame
             }
         }
 

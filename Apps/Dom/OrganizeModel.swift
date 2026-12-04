@@ -2,14 +2,30 @@ import DomCore
 import Foundation
 import Observation
 
-/// The owner's rules, topics and folders. Each change returns `nil` when it worked, otherwise what to tell the owner.
+/// The owner's rules, topics and folders, and the tidy-up cards hidden on this device. Each change returns `nil` when
+/// it worked, otherwise what to tell the owner.
 @MainActor
 @Observable
 final class OrganizeModel {
+    static let notNowTidyKey = "tidyNotNow"
+
     unowned let app: AppModel
+    /// Number cards this device hid with Not now (`TidySuggestion.notNowKey`); one comes back when its letters or
+    /// target change.
+    private(set) var notNowTidy: Set<String>
 
     init(app: AppModel) {
         self.app = app
+        notNowTidy = Set(app.defaults.stringArray(forKey: Self.notNowTidyKey) ?? [])
+    }
+
+    // MARK: Tidy up
+
+    /// Not now: hides the card on this device. Keys of cards no longer offered are let go.
+    func hideTidyForNow(_ suggestion: TidySuggestion) {
+        let offered = Set(app.plannedTidy.map(\.notNowKey))
+        notNowTidy = notNowTidy.intersection(offered).union([suggestion.notNowKey])
+        app.defaults.set(Array(notNowTidy).sorted(), forKey: Self.notNowTidyKey)
     }
 
     // MARK: Rules

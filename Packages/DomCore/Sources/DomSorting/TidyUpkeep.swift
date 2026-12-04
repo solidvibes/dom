@@ -1,9 +1,11 @@
 import DomCore
 import Foundation
 
-/// Keeps the guesses the apps offer as a tidy-up in `.dom/tidy.json`. First, for each filed letter a To rule puts
-/// elsewhere, where it goes (`ruleGuesses`); a letter read before Dom knew addressees gets one small addressee question,
-/// only when a To rule's name is in its saved text. Then a topic folder for each filed letter that sits in an old
+/// Keeps the guesses the apps offer as a tidy-up in `.dom/tidy.json`. First, without the model, for each filed letter
+/// whose account number links it to a card's section placed elsewhere, where that puts it (`numberGuesses`); such a
+/// letter (linked at all) gets no rule or topic guess. Then, for each filed letter a To rule puts elsewhere, where it
+/// goes (`ruleGuesses`); a letter read before Dom knew addressees gets one small addressee question, only when a To
+/// rule's name is in its saved text. Then a topic folder for each filed letter that sits in an old
 /// folder (`Car/Kestrel`). Moves nothing: no document is moved, renamed or tagged, no details file is written; the
 /// only file written is `tidy.json`. The model is asked about at most `limit` letters per run (the sorter runs it at
 /// most every 10 minutes). Nothing is logged here; the caller logs counts.
@@ -21,10 +23,19 @@ struct TidyUpkeep {
         var pruned = 0
         /// Rule guesses written or changed.
         var ruled = 0
+        /// Number guesses written or changed.
+        var numbered = 0
         /// Left early: a new scan was waiting, or the sorter was paused, or a call timed out.
         var stopped = false
         /// There was work but Ollama or its model didn't answer; nothing was asked.
         var waitingForModel = false
+    }
+
+    /// The link a filed letter's text gave, kept in memory with what the cards knew then, so its text is matched
+    /// again only when the cards' numbers change or the reader starts again.
+    struct NumberCheck: Equatable, Sendable {
+        let numbers: String
+        let link: NumberSlot?
     }
 
     private struct Candidate {
@@ -56,11 +67,12 @@ struct TidyUpkeep {
     /// - Parameters:
     ///   - model: the model to ask, or `nil` when Ollama doesn't answer; called only when there is something to ask.
     ///   - failed: letters that got no answer earlier; skipped, and added to when a letter gets none.
+    ///   - checked: the links found in letters' texts so far (in memory only).
     ///   - shouldStop: asked before each letter the model is asked about; `true` ends the run, so a new scan never
     ///     waits behind the guesses.
     func run(
         model: @Sendable () async -> String?, timeout: TimeInterval, failed: inout Set<DocumentID>,
-        shouldStop: @Sendable () async -> Bool
+        checked: inout [DocumentID: NumberCheck], shouldStop: @Sendable () async -> Bool
     ) async throws -> Outcome {
         let details = try store.all()
         let topics = TopicStore(folder: folder).read()
@@ -72,10 +84,18 @@ struct TidyUpkeep {
         let filed = Dictionary(details.filter { $0.state == .filed }.map { ($0.id, $0.folder) }, uniquingKeysWith: { first, _ in first })
         run.guesses.prune { id, guess in filed[id] == guess.folder }
         run.guesses.pruneRules { id, guess in filed[id] == guess.folder }
+        run.guesses.pruneNumbers { id, guess in filed[id] == guess.folder }
         run.outcome.pruned = before.guesses.count - run.guesses.guesses.count + before.ruleGuesses.count - run.guesses.ruleGuesses.count
+            + before.numberGuesses.count - run.guesses.numberGuesses.count
+
+        let numbered = numberStep(details, topics: topics, folders: folders, run: &run, checked: &checked)
+        let topicsBefore = run.guesses.guesses.count + run.guesses.ruleGuesses.count
+        run.guesses.prune { id, _ in !numbered.contains(id) }
+        run.guesses.pruneRules { id, _ in !numbered.contains(id) }
+        run.outcome.pruned += topicsBefore - run.guesses.guesses.count - run.guesses.ruleGuesses.count
 
         let letters = details
-            .filter { $0.state == .filed && !failed.contains($0.id) }
+            .filter { $0.state == .filed && !failed.contains($0.id) && !numbered.contains($0.id) }
             .sorted { ($0.folder, $0.addedAt) < ($1.folder, $1.addedAt) }
         await ruleStep(
             letters, rules: rules, topics: topics, folders: folders, run: &run, failed: &failed,
@@ -103,6 +123,51 @@ struct TidyUpkeep {
         }
         if run.guesses != before { try run.guesses.write(in: folder) }
         return run.outcome
+    }
+
+    // MARK: Numbers
+
+    /// For each filed letter that didn't say None of these: its link (the details', else what its saved text gives,
+    /// counted as the reader counts), and where that section puts it. A guess when that folder doesn't hold the
+    /// letter. Returns the letters with a link.
+    private func numberStep(
+        _ details: [DocumentDetails], topics: TopicList, folders: [String], run: inout Run, checked: inout [DocumentID: NumberCheck]
+    ) -> Set<DocumentID> {
+        let cards = CardStore(folder: folder).cards()
+        let numbers = CardNumbers(cards: cards, letters: details)
+        let fingerprint = numbers.fingerprint
+        let placement = FolderPlacement(folderPaths: folders, topics: topics)
+        var linked = Set<DocumentID>()
+        for letter in details where letter.state == .filed && letter.folder != DomFolder.inboxName {
+            var guess: NumberGuess?
+            if letter.accountNumber?.ignored != true,
+               let link = link(of: letter, numbers: numbers, fingerprint: fingerprint, checked: &checked),
+               let card = cards.first(where: { $0.id == link.card }), card.slot(link.slot) != nil {
+                linked.insert(letter.id)
+                if let to = NumberPlacement.folder(card: card, slot: link.slot, placement: placement),
+                   let from = FolderPath(path: letter.folder), !to.contains(from) {
+                    guess = NumberGuess(folder: letter.folder, to: to.path, card: card.id, slot: link.slot, numbers: fingerprint)
+                }
+            }
+            guard run.guesses[number: letter.id] != guess else { continue }
+            if guess == nil { run.outcome.pruned += 1 } else { run.outcome.numbered += 1 }
+            run.guesses[number: letter.id] = guess
+        }
+        return linked
+    }
+
+    private func link(
+        of letter: DocumentDetails, numbers: CardNumbers, fingerprint: String, checked: inout [DocumentID: NumberCheck]
+    ) -> (card: CardID, slot: String)? {
+        if let card = letter.accountNumber?.card, let slot = letter.accountNumber?.slot { return (card, slot) }
+        if let check = checked[letter.id], check.numbers == fingerprint { return check.link.map { ($0.card, $0.slot) } }
+        var link: NumberSlot?
+        if let text = text(letter.id),
+           case .known(_, let slot) = numbers.reading(text: text, companies: NumberReader.companies(sender: letter.sender, full: letter.senderFull)) {
+            link = slot
+        }
+        checked[letter.id] = NumberCheck(numbers: fingerprint, link: link)
+        return link.map { ($0.card, $0.slot) }
     }
 
     // MARK: To rules

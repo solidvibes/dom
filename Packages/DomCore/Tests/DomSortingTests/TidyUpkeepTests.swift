@@ -118,12 +118,18 @@ struct TidyUpkeepTests {
     func run(
         failed: inout Set<DocumentID>, model: String? = "mistral", shouldStop: @escaping @Sendable () async -> Bool = { false }
     ) async throws -> TidyUpkeep.Outcome {
-        try await upkeep().run(model: { model }, timeout: 5, failed: &failed, shouldStop: shouldStop)
+        var checked: [DocumentID: TidyUpkeep.NumberCheck] = [:]
+        return try await upkeep().run(model: { model }, timeout: 5, failed: &failed, checked: &checked, shouldStop: shouldStop)
     }
 
     func run() async throws -> TidyUpkeep.Outcome {
         var failed = Set<DocumentID>()
         return try await run(failed: &failed)
+    }
+
+    func run(checked: inout [DocumentID: TidyUpkeep.NumberCheck]) async throws -> TidyUpkeep.Outcome {
+        var failed = Set<DocumentID>()
+        return try await upkeep().run(model: { "mistral" }, timeout: 5, failed: &failed, checked: &checked, shouldStop: { false })
     }
 
     // MARK: Guesses
@@ -616,6 +622,120 @@ struct TidyUpkeepTests {
         guesser.reachable = true
         await sorter.sortInbox()
         #expect(guesser.calls.count == 1, "The timer didn't run while nothing could be asked")
+    }
+
+    // MARK: Numbers
+
+    /// The made-up flat with its home contents insurance from a made-up insurer.
+    @discardableResult
+    func flat(number: String = "40-112-993") throws -> Card {
+        let cards = CardStore(folder: h.folder)
+        var card = try cards.create(kind: .home, title: "Flat Lindenstraße", inTopFolder: "Apartment")
+        card.file.setValue("Heimschutz", atLine: try #require(card.slot("homeContents")?.field("insurer")).line)
+        card.file.setValue(number, atLine: try #require(card.slot("homeContents")?.field("policyNumber")).line)
+        return try cards.write(card)
+    }
+
+    /// A filed letter from the made-up insurer (or `sender`) with the given text.
+    @discardableResult
+    func numbered(
+        _ number: Int, in folderName: String, text: String? = FixtureLetters.Numbered.homeContents.text, sender: String = "Heimschutz",
+        accountNumber: AccountNumber? = nil, state: DocumentState = .filed
+    ) throws -> DocumentID {
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: folderName), withIntermediateDirectories: true)
+        let id = try letter(number, in: folderName, state: state, text: text)
+        var details = try #require(try store.read(id))
+        details.sender = sender
+        details.accountNumber = accountNumber
+        try store.write(details)
+        return id
+    }
+
+    var fingerprint: String {
+        CardNumbers(cards: CardStore(folder: h.folder).cards(), letters: []).fingerprint
+    }
+
+    @Test func aFiledLetterWithAKnownNumberElsewhereGetsANumberGuessWithoutTheModel() async throws {
+        let flat = try flat()
+        let id = try numbered(1, in: "Bank & Tax/Insurance")
+        let outcome = try await run()
+
+        #expect(outcome.numbered == 1)
+        #expect(guesser.calls.isEmpty, "Numbers need no model")
+        let guess = try #require(TidyGuesses.read(in: h.folder)[number: id])
+        #expect(guess == NumberGuess(folder: "Bank & Tax/Insurance", to: "Apartment/Insurance", card: flat.id, slot: "homeContents", numbers: fingerprint))
+        let file = try String(contentsOf: h.folder.tidyURL, encoding: .utf8)
+        #expect(file.contains("\"numberGuesses\""))
+        #expect(!file.contains("40112993") && !file.contains("40-112-993"), "No number is stored in tidy.json")
+    }
+
+    @Test func theDetailsLinkIsUsedWithoutTheText() async throws {
+        let flat = try flat()
+        let id = try numbered(
+            1, in: "Bank & Tax/Insurance", text: nil,
+            accountNumber: AccountNumber(shown: "40-112-993", field: "policyNumber", card: flat.id, slot: "homeContents")
+        )
+        _ = try await run()
+        #expect(TidyGuesses.read(in: h.folder)[number: id]?.to == "Apartment/Insurance")
+    }
+
+    @Test func noneOfTheseABankStatementInboxAndLettersInPlaceGetNoNumberGuess() async throws {
+        try flat()
+        try numbered(1, in: "Bank & Tax/Insurance", accountNumber: AccountNumber(shown: "40-112-993", field: "policyNumber", ignored: true))
+        try numbered(2, in: "Bank & Tax", text: FixtureLetters.Numbered.statement.text, sender: "Sparkasse Example")
+        try numbered(3, in: DomFolder.inboxName, state: .ready)
+        try numbered(4, in: "Apartment/Insurance")
+        let outcome = try await run()
+        #expect(outcome.numbered == 0)
+        #expect(TidyGuesses.read(in: h.folder).numberGuesses.isEmpty)
+    }
+
+    @Test func aNumberGuessIsDroppedWhenTheLetterNoLongerMoves() async throws {
+        try flat()
+        let id = try numbered(1, in: "Bank & Tax/Insurance")
+        _ = try await run()
+        #expect(TidyGuesses.read(in: h.folder)[number: id] != nil)
+        var details = try #require(try store.read(id))
+        details.accountNumber = AccountNumber(shown: "40-112-993", field: "policyNumber", ignored: true)
+        try store.write(details)
+        let outcome = try await run()
+        #expect(outcome.pruned == 1)
+        #expect(TidyGuesses.read(in: h.folder)[number: id] == nil)
+    }
+
+    @Test func aLetterWithANumberGetsNoTopicOrRuleGuess() async throws {
+        let flat = try flat()
+        try RuleStore(folder: h.folder).add(SortingRule(kind: .to, name: "Muster Atelier", folder: FolderPath(path: "Other")!))
+        let id = try numbered(1, in: "Car/Kestrel", text: FixtureLetters.Numbered.homeContents.text + "\nMuster Atelier")
+        var old = TidyGuesses()
+        old[id] = TidyGuess(folder: "Car/Kestrel", topic: "Insurance", list: TidyGuesses.listHash(TopicList.starter.topics["Car"]!))
+        try old.write(in: h.folder)
+
+        let outcome = try await run()
+        #expect(guesser.calls.isEmpty)
+        let guesses = TidyGuesses.read(in: h.folder)
+        #expect(guesses[number: id]?.card == flat.id)
+        #expect(guesses[id] == nil, "The old topic guess is dropped")
+        #expect(guesses[rule: id] == nil)
+        #expect(outcome.pruned == 1)
+    }
+
+    @Test func theTextIsMatchedAgainOnlyWhenTheCardsNumbersChange() async throws {
+        var flat = try flat()
+        let id = try numbered(1, in: "Bank & Tax/Insurance")
+        var checked: [DocumentID: TidyUpkeep.NumberCheck] = [:]
+        _ = try await run(checked: &checked)
+        #expect(checked[id]?.link?.card == flat.id)
+        try FileManager.default.removeItem(at: h.folder.textURL(for: id))
+
+        _ = try await run(checked: &checked)
+        #expect(TidyGuesses.read(in: h.folder)[number: id] != nil, "Checked already: the text isn't read again")
+
+        flat.file.setValue("40-999-000", atLine: try #require(flat.slot("homeContents")?.field("policyNumber")).line)
+        try CardStore(folder: h.folder).write(flat)
+        _ = try await run(checked: &checked)
+        #expect(TidyGuesses.read(in: h.folder)[number: id] == nil)
+        #expect(checked[id]?.link == nil)
     }
 }
 

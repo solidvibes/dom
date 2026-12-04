@@ -38,8 +38,12 @@ public enum NumberPlacement {
     /// `[section name, thing, company]`, each cleaned by `LabelRules`, duplicates dropped. The section name is the
     /// card's heading as written; the thing is the card's title up to the first ` · `, none for the Me card.
     public static func labels(card: Card, slot: String, company: String?, folders: [String]) -> [String] {
-        let isMe = card.kind == .person && card.title.caseInsensitiveCompare(CardKind.meTitle) == .orderedSame
-        let names = [card.slot(slot)?.heading, isMe ? nil : card.shortTitle, company]
+        let names = [card.slot(slot)?.heading, thing(of: card), company]
         return LabelRules.cleaned(names.compactMap(\.self), folders: folders)
+    }
+
+    /// The card's title up to the first ` · `; none for the Me card.
+    public static func thing(of card: Card) -> String? {
+        card.kind == .person && card.title.caseInsensitiveCompare(CardKind.meTitle) == .orderedSame ? nil : card.shortTitle
     }
 }
