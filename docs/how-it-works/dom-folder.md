@@ -91,9 +91,9 @@ Documents/Dom/
 - The number move (apps only, on your tap, through `Tidier` → `Filer`): at the tap each letter is checked again (still filed there, file there, guess unchanged, the cards' numbers the same, the card and section still put it in that folder, not None of these); no label is written, nothing is replaced, nothing deleted. Undo as for the other cards. Not now is kept on that device only (`UserDefaults`, card IDs).
 - Card files gain `dom-kind: company` for a company folder's card (no identity field).
 
-### Planned: folder notes
-**Status:** Planned (decision of 2026-12-04, "numbers decide", Phase 5).
-- `topics.json` gains `notes`: `{"<folder key>":{"text":"…","updated":"<ISO>"}}`; a Work topic's key is `Work/*/<topic>`. Conflict versions and copies merge per key by the newest `updated` (an empty text is a removal). Dom's own renames move notes along.
+### Folder notes
+**Status:** Built (decision of 2026-12-04, "numbers decide", Phase 5).
+- `topics.json` gains `notes`: `{"<folder key>":{"text":"…","updated":"<ISO>"}}`. Keys: a top folder (`Car`), a topic (`Car/Insurance`), an employer folder (`Work/Norvik GmbH`), and for a work topic one key shared by every employer (`Work/*/Payroll`). Text is one line of at most 150 characters; an empty text is a removal that stays, so an older copy can't bring the note back. Conflict versions and `topics 2.json` copies merge per key by the newest `updated` (an empty text wins when newest). Dom's own renames (Settings, `FolderEditor.renameTopic`, renaming a top folder) move the notes along; an employer folder renamed in Finder loses its note (it stays in the file, unused). Older apps ignore `notes` and keep it. Only your typing writes a note; Dom Sorter never does.
 
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash becomes " (2)".

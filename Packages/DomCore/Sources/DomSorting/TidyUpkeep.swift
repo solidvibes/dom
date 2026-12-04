@@ -40,6 +40,7 @@ struct TidyUpkeep {
 
     private struct Candidate {
         let details: DocumentDetails
+        let parent: FolderPath
         let topics: [String]
         let list: String
     }
@@ -106,7 +107,7 @@ struct TidyUpkeep {
             for candidate in work {
                 guard run.asked < Self.limit, let model = await modelName(&run, model) else { break }
                 guard await startAsking(&run, shouldStop: shouldStop) else { break }
-                let request = TopicGuessRequest(topics: candidate.topics)
+                let request = TopicGuessRequest(topics: candidate.topics, parent: candidate.parent, in: topics)
                 let answer = await ask(
                     system: request.systemPrompt, user: request.userMessage(
                         sender: candidate.details.sender, type: candidate.details.type, subject: candidate.details.subject,
@@ -236,7 +237,7 @@ struct TidyUpkeep {
                     guard await startAsking(&run, shouldStop: shouldStop) else { return }
                 }
                 guard case .some(.some(let model)) = run.model else { continue }
-                let request = TopicGuessRequest(topics: choices)
+                let request = TopicGuessRequest(topics: choices, parent: parent, in: topics)
                 let answer = await ask(
                     system: request.systemPrompt,
                     user: request.userMessage(sender: details.sender, type: details.type, subject: details.subject, text: text(details.id)),
@@ -267,12 +268,12 @@ struct TidyUpkeep {
         letters.compactMap { details -> Candidate? in
             guard !failed.contains(details.id), guesses[rule: details.id]?.to == nil,
                   let path = FolderPath(path: details.folder), topics.isOldFolder(path, folders: folders),
-                  let choices = topics.topics(in: topics.isEmployerArea(path.top) ? path.prefix(2) : path.prefix(1)),
-                  !choices.isEmpty
+                  case let parent = topics.isEmployerArea(path.top) ? path.prefix(2) : path.prefix(1),
+                  let choices = topics.topics(in: parent), !choices.isEmpty
             else { return nil }
             let list = TidyGuesses.listHash(choices)
             if let guess = guesses[details.id], guess.folder == details.folder, guess.list == list { return nil }
-            return Candidate(details: details, topics: choices, list: list)
+            return Candidate(details: details, parent: parent, topics: choices, list: list)
         }
     }
 

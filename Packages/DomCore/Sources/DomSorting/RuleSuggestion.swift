@@ -53,10 +53,9 @@ enum RuleSuggestion {
     /// One small question with the letter's sender, type, subject and the start of its text; one retry for an answer
     /// that doesn't check out. `nil` for none, a bad answer, a timeout or Ollama gone: never fails the read.
     static func askTopic(
-        _ topics: [String], sender: String?, type: String?, subject: String?, text: String?,
+        _ request: TopicGuessRequest, sender: String?, type: String?, subject: String?, text: String?,
         reader: DocumentReading, model: String, timeout: TimeInterval
     ) async -> String? {
-        let request = TopicGuessRequest(topics: topics)
         var messages: [ChatMessage] = [
             .system(request.systemPrompt),
             .user(request.userMessage(sender: sender, type: type, subject: subject, text: text)),

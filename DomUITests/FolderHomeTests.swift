@@ -136,7 +136,70 @@ final class FolderHomeTests: XCTestCase {
         screenshot("Nothing on cards yet")
     }
 
+    func testAddEditAndRemoveAFolderNote() throws {
+        openFolder("Car")
+        let edit = reveal(group("folder-note-edit"))
+        XCTAssertEqual(edit.label, "Add a note")
+        edit.tap()
+        let field = app.textFields["folder-note-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["folder-note-save"].isEnabled)
+        field.tap()
+        field.typeText("All about the cars.")
+        screenshot("Add a note")
+        app.buttons["folder-note-save"].tap()
+
+        let text = reveal(group("folder-note-text"))
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        XCTAssertEqual(text.label, "All about the cars.")
+        XCTAssertEqual(try note("Car"), "All about the cars.")
+        XCTAssertEqual(reveal(group("folder-note-edit")).label, "Edit")
+
+        reveal(group("folder-note-edit")).tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(" Also parking.")
+        app.buttons["folder-note-save"].tap()
+        XCTAssertTrue(waitForGone(group("folder-note-field")))
+        XCTAssertEqual(try note("Car"), "All about the cars. Also parking.")
+
+        reveal(group("folder-note-edit")).tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+        app.buttons["folder-note-save"].tap()
+        XCTAssertTrue(waitForGone(group("folder-note-text")))
+        XCTAssertEqual(try note("Car"), "")
+        XCTAssertEqual(reveal(group("folder-note-edit")).label, "Add a note")
+    }
+
+    func testCancelLeavesTheNoteAsItWas() throws {
+        openFolder("Car")
+        reveal(group("folder-note-edit")).tap()
+        let field = app.textFields["folder-note-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Not kept")
+        app.buttons["folder-note-cancel"].tap()
+        XCTAssertTrue(waitForGone(group("folder-note-field")))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: ".dom/topics.json").path(percentEncoded: false)))
+        XCTAssertEqual(reveal(group("folder-note-edit")).label, "Add a note")
+    }
+
+    func testASubfolderMadeInFilesHasNoNoteRow() {
+        openFolder("Car")
+        openSubfolder("Kestrel")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "folder-note").count, 0)
+    }
+
     // MARK: Helpers
+
+    private func note(_ key: String) throws -> String? {
+        let data = try Data(contentsOf: folder.appending(path: ".dom/topics.json"))
+        let fields = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let notes = fields["notes"] as? [String: [String: Any]]
+        return notes?[key]?["text"] as? String
+    }
 
     private func field(_ label: String, _ value: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, value)).firstMatch

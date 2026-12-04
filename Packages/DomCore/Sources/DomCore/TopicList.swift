@@ -16,16 +16,21 @@ public struct TopicList: Equatable, Sendable {
     /// Area → when its topics were removed and listed again.
     public var tombstones: [String: TopicTombstones]
     public var workTombstones: TopicTombstones
+    /// The owner's notes, "What's in here", by folder key (see `noteKey(for:)`). An empty text is a removal that
+    /// stays, so a merge with an older copy can't bring the note back.
+    public var notes: [String: FolderNote]
 
     public init(
         topics: [String: [String]], employerArea: String, workTopics: [String],
-        tombstones: [String: TopicTombstones] = [:], workTombstones: TopicTombstones = TopicTombstones()
+        tombstones: [String: TopicTombstones] = [:], workTombstones: TopicTombstones = TopicTombstones(),
+        notes: [String: FolderNote] = [:]
     ) {
         self.topics = topics
         self.employerArea = employerArea
         self.workTopics = workTopics
         self.tombstones = tombstones
         self.workTombstones = workTombstones
+        self.notes = notes
     }
 
     public static let starter = TopicList(
@@ -152,12 +157,18 @@ public struct TopicList: Equatable, Sendable {
     /// old name back. Returns whether anything changed.
     mutating func renameTopic(_ oldName: String, to newName: String, in area: String, at date: Date) -> Bool {
         let added = addTopic(newName, to: area, at: date)
-        return removeTopic(oldName, from: area, at: date) || added
+        let moved = moveNote(from: noteKey(topic: oldName, in: area), to: noteKey(topic: newName, in: area), at: date)
+        return removeTopic(oldName, from: area, at: date) || added || moved
     }
 
     /// Moves an area's topics to its new name (and the employer area with it). Returns whether anything changed.
-    mutating func renameArea(_ oldName: String, to newName: String) -> Bool {
+    mutating func renameArea(_ oldName: String, to newName: String, at date: Date) -> Bool {
         var changed = false
+        for key in notes.keys.sorted() {
+            let parts = key.components(separatedBy: FolderPath.separator)
+            guard parts[0].caseInsensitiveCompare(oldName) == .orderedSame, parts[0] != newName else { continue }
+            changed = moveNote(from: key, to: ([newName] + parts.dropFirst()).joined(separator: FolderPath.separator), at: date) || changed
+        }
         if let key = areaKey(oldName), key != newName {
             let moved = topics.removeValue(forKey: key) ?? []
             topics[newName] = Self.union(topics[newName] ?? [], moved)
@@ -186,6 +197,71 @@ public struct TopicList: Equatable, Sendable {
             tombstones[tombstonesKey(area) ?? area, default: TopicTombstones()].formUnion(more)
         }
         workTombstones.formUnion(other.workTombstones)
+        for (key, note) in other.notes where note.updated > (noteKey(matching: key).flatMap { notes[$0] }?.updated ?? .distantPast) {
+            if let existing = noteKey(matching: key) { notes[existing] = nil }
+            notes[key] = note
+        }
+    }
+
+    // MARK: Notes
+
+    public static let maxNoteLength = 150
+
+    /// One line of at most 150 characters: whitespace and newlines become single spaces, trimmed.
+    public static func cleanNote(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return String(line.prefix(maxNoteLength)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The key a folder's note is kept under: a top folder (`Car`), a topic (`Car/Insurance`), an employer folder
+    /// (`Work/Norvik GmbH`), and for a work topic one key shared by every employer (`Work/*/Payroll`). `nil` for any
+    /// other subfolder: it isn't a place the AI picks.
+    public func noteKey(for path: FolderPath) -> String? {
+        switch path.depth {
+        case 1, 2: path.path
+        case 3 where isEmployerArea(path.top): noteKey(topic: path.name, in: path.top)
+        default: nil
+        }
+    }
+
+    public func noteKey(topic: String, in area: String) -> String {
+        isEmployerArea(area) ? "\(area)/*/\(topic)" : "\(area)/\(topic)"
+    }
+
+    /// Whether the folder shows a "What's in here" note: it has a key and isn't an old folder.
+    public func canHaveNote(_ path: FolderPath, folders: [String]) -> Bool {
+        noteKey(for: path) != nil && !isOldFolder(path, folders: folders)
+    }
+
+    /// The note's text, `nil` when there is none.
+    public func note(forKey key: String) -> String? {
+        noteKey(matching: key).flatMap { notes[$0] }.flatMap { $0.text.isEmpty ? nil : $0.text }
+    }
+
+    public func note(for path: FolderPath) -> String? {
+        noteKey(for: path).flatMap(note(forKey:))
+    }
+
+    /// Sets the cleaned note (empty removes it), dated `date`. Returns whether anything changed.
+    mutating func setNote(_ text: String, forKey key: String, at date: Date) -> Bool {
+        let cleaned = Self.cleanNote(text)
+        let existing = noteKey(matching: key)
+        guard cleaned != (existing.flatMap { notes[$0]?.text } ?? "") else { return false }
+        notes[existing ?? key] = FolderNote(text: cleaned, updated: date)
+        return true
+    }
+
+    private mutating func moveNote(from: String, to: String, at date: Date) -> Bool {
+        guard from.caseInsensitiveCompare(to) != .orderedSame, let source = noteKey(matching: from),
+              let text = notes[source]?.text, !text.isEmpty
+        else { return false }
+        notes[source] = FolderNote(text: "", updated: date)
+        notes[noteKey(matching: to) ?? to] = FolderNote(text: text, updated: date)
+        return true
+    }
+
+    private func noteKey(matching key: String) -> String? {
+        notes.keys.first { $0.caseInsensitiveCompare(key) == .orderedSame }
     }
 
     private func areaKey(_ name: String) -> String? {
@@ -204,6 +280,17 @@ public struct TopicList: Equatable, Sendable {
         more.reduce(into: list) { list, topic in
             if !list.contains(where: { $0.caseInsensitiveCompare(topic) == .orderedSame }) { list.append(topic) }
         }
+    }
+}
+
+/// A folder's note and when it was last changed; the newest per key wins in a merge.
+public struct FolderNote: Equatable, Sendable {
+    public var text: String
+    public var updated: Date
+
+    public init(text: String, updated: Date) {
+        self.text = text
+        self.updated = updated
     }
 }
 
@@ -279,7 +366,7 @@ public struct TopicTombstones: Equatable, Sendable {
 
 extension TopicList {
     static let knownKeys: Set<String> = [
-        "schema", "topics", "employerArea", "workTopics", "removed", "removedWorkTopics", "restored", "restoredWorkTopics",
+        "schema", "topics", "employerArea", "workTopics", "removed", "removedWorkTopics", "restored", "restoredWorkTopics", "notes",
     ]
 
     /// `nil` when the fields aren't a schema-1 list (broken, or a newer schema). A removal written as a plain list of
@@ -301,7 +388,8 @@ extension TopicList {
             tombstones: tombstones,
             workTombstones: TopicTombstones(
                 removed: fields["removedWorkTopics"].map(Self.dates) ?? [:], restored: fields["restoredWorkTopics"].map(Self.dates) ?? [:]
-            )
+            ),
+            notes: fields["notes"].map(Self.notes) ?? [:]
         )
     }
 
@@ -319,6 +407,11 @@ extension TopicList {
         if !restored.isEmpty { fields["restored"] = .object(restored.mapValues { Self.json($0.restored) }) }
         if !workTombstones.removed.isEmpty { fields["removedWorkTopics"] = Self.json(workTombstones.removed) }
         if !workTombstones.restored.isEmpty { fields["restoredWorkTopics"] = Self.json(workTombstones.restored) }
+        if !notes.isEmpty {
+            fields["notes"] = .object(notes.mapValues { note in
+                .object(["text": .string(note.text), "updated": .string(note.updated.formatted(Self.dateStyle))])
+            })
+        }
         return fields
     }
 
@@ -331,6 +424,19 @@ extension TopicList {
     private static func strings(_ value: JSONValue) -> [String] {
         guard case .array(let items) = value else { return [] }
         return items.compactMap { if case .string(let name) = $0 { name } else { nil } }
+    }
+
+    /// Key → note; an entry that isn't an object with a text is left out, a date that doesn't read is the oldest time.
+    private static func notes(_ value: JSONValue) -> [String: FolderNote] {
+        guard case .object(let entries) = value else { return [:] }
+        return entries.compactMapValues { entry in
+            guard case .object(let fields) = entry, case .string(let text)? = fields["text"] else { return nil }
+            var updated = Date.distantPast
+            if case .string(let stamp)? = fields["updated"] {
+                updated = (try? Date(stamp, strategy: dateStyle)) ?? (try? Date(stamp, strategy: .iso8601)) ?? .distantPast
+            }
+            return FolderNote(text: text, updated: updated)
+        }
     }
 
     /// Name → date; a plain list of names, or a date that doesn't read, is the oldest time.
@@ -360,7 +466,7 @@ public enum TopicStoreError: Error, Equatable {
 }
 
 /// Reads and writes `.dom/topics.json`: written whole and atomically, keeping keys Dom doesn't know. iCloud conflict
-/// versions and `topics 2.json` siblings are merged: topics by union, and per name the newest removal and restore.
+/// versions and `topics 2.json` siblings are merged: topics by union, and per name the newest removal and restore, and per folder the newest note.
 public struct TopicStore: Sendable {
     public let folder: DomFolder
     let conflicts: ConflictVersions
@@ -415,6 +521,14 @@ public struct TopicStore: Sendable {
         try save(loaded)
     }
 
+    /// Sets a folder's note, cleaned to one line of 150 characters; empty removes it. `key` comes from
+    /// `TopicList.noteKey`. Writes only when the note changes.
+    public func setNote(_ text: String, forKey key: String) throws {
+        var loaded = load()
+        guard loaded.list.setNote(text, forKey: key, at: now()) else { return }
+        try save(loaded)
+    }
+
     /// Throws when a write now would fail: only iCloud's placeholder here, a newer version still coming, or a newer schema.
     public func checkWritable() throws {
         if let blocked = load().blocked { throw blocked }
@@ -423,7 +537,7 @@ public struct TopicStore: Sendable {
     /// A top folder was renamed: its topics move to the new name.
     public func renameArea(_ oldName: String, to newName: String) throws {
         var loaded = load()
-        guard loaded.list.renameArea(oldName, to: newName) else { return }
+        guard loaded.list.renameArea(oldName, to: newName, at: now()) else { return }
         try save(loaded)
     }
 

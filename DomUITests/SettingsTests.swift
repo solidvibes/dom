@@ -143,6 +143,48 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(removed?["Car"].map { Array($0.keys) }, ["Insurance"])
     }
 
+    func testAddEditAndRemoveATopicNote() throws {
+        openTopics("Car")
+        let insurance = app.staticTexts["Insurance"]
+        XCTAssertTrue(insurance.waitForExistence(timeout: 5))
+        insurance.press(forDuration: 1)
+        app.buttons["Edit note…"].tap()
+        let field = app.textFields["folder-note-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("All car insurance, also breakdown cover.")
+        app.buttons["folder-note-save"].tap()
+        XCTAssertTrue(app.staticTexts["topic-note-Insurance"].waitForExistence(timeout: 5))
+        XCTAssertEqual(try note("Car/Insurance"), "All car insurance, also breakdown cover.")
+        screenshot("A topic note")
+
+        insurance.press(forDuration: 1)
+        app.buttons["Edit note…"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60))
+        app.buttons["folder-note-save"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["topic-note-Insurance"])
+        wait(for: [gone], timeout: 5)
+        XCTAssertEqual(try note("Car/Insurance"), "")
+    }
+
+    func testAddAndEditAFolderNoteAtTheTop() throws {
+        openTopics("Car")
+        let row = app.buttons["area-note"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(row.value as? String, "No note")
+        row.tap()
+        let field = app.textFields["folder-note-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Everything about my cars.")
+        app.buttons["folder-note-save"].tap()
+        let saved = expectation(for: NSPredicate(format: "value == %@", "Everything about my cars."), evaluatedWith: row)
+        wait(for: [saved], timeout: 5)
+        XCTAssertEqual(try note("Car"), "Everything about my cars.")
+    }
+
     func testRemoveAMadeTopicKeepsItsFolder() throws {
         openTopics("Car")
         let repairs = app.staticTexts["Repairs & Service"]
@@ -179,6 +221,11 @@ final class SettingsTests: XCTestCase {
     private func topicsFile() throws -> [String: Any] {
         let data = try Data(contentsOf: folder.appending(path: ".dom/topics.json"))
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func note(_ key: String) throws -> String? {
+        let notes = try topicsFile()["notes"] as? [String: [String: Any]]
+        return notes?[key]?["text"] as? String
     }
 
     private func names(in path: String) throws -> [String] {

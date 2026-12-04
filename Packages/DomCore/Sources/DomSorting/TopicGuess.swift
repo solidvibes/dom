@@ -8,17 +8,32 @@ public struct TopicGuessRequest: Sendable {
     public static let none = "none"
 
     public let topics: [String]
+    /// The owner's note on the folder the topics are in.
+    public let parentNote: String?
+    /// The owner's notes by topic that fit the budget, in topic order.
+    public let notes: [String: String]
 
-    public init(topics: [String]) {
+    public init(topics: [String], parentNote: String? = nil, notes: [String: String] = [:]) {
         self.topics = topics
+        self.parentNote = parentNote
+        self.notes = ReadingRequest.budgeted(topics) { notes[$0] }
+    }
+
+    /// The topics inside `parent` with the owner's notes on them and on `parent`.
+    public init(topics: [String], parent: FolderPath, in list: TopicList) {
+        var notes: [String: String] = [:]
+        for topic in topics {
+            if let note = list.note(forKey: list.noteKey(topic: topic, in: parent.top)) { notes[topic] = note }
+        }
+        self.init(topics: topics, parentNote: list.note(for: parent), notes: notes)
     }
 
     public var systemPrompt: String {
         """
         Pick the topic folder for this letter from the list, or none. Answer only with JSON in the given shape.
-
-        Topics:
-        \(topics.map { "- \($0)" }.joined(separator: "\n"))
+        \(parentNote.map { "\nThe owner describes the folder these topics are in as: \($0)\n" } ?? "")
+        Topics\(notes.isEmpty ? "" : " (the text after a dash is the owner's own description)"):
+        \(topics.map { "- \($0)\(notes[$0].map { " — \($0)" } ?? "")" }.joined(separator: "\n"))
 
         A topic is what the letter is about, never who sent it. Answer none when no topic fits.
 

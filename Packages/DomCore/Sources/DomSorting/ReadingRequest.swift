@@ -6,6 +6,8 @@ public struct ReadingRequest: Sendable {
     public static let maxCharacters = 12_000
     public static let maxPlaces = 100
     public static let maxLabels = 40
+    /// The most characters of the owner's folder notes in one prompt.
+    public static let maxNoteCharacters = 1_500
     /// The last part of the choice for a new topic in an area (`Car/+ new topic`).
     public static let newTopic = "+ new topic"
     /// The last part of the choice for a new employer (`Work/+ new employer`).
@@ -18,6 +20,8 @@ public struct ReadingRequest: Sendable {
     public let folders: [String]
     /// The area whose folders are employers (`Work`).
     public let employerArea: String
+    /// The owner's notes by place that fit the budget: top folders first, then places in list order.
+    public let notes: [String: String]
     /// Labels already in use, most used first: a label keeps the spelling it has.
     public let labels: [String]
     public let today: Day
@@ -29,9 +33,25 @@ public struct ReadingRequest: Sendable {
         let kept = Set(tops + places.filter { $0.contains("/") }.prefix(max(0, Self.maxPlaces - tops.count)))
         self.places = places.filter(kept.contains)
         self.folders = folders
+        notes = Self.budgeted(self.places.filter { !$0.contains("/") } + self.places.filter { $0.contains("/") }) { place in
+            FolderPath(path: place).flatMap(topics.note(for:))
+        }
         employerArea = topics.employerArea
         self.labels = Array(labels.prefix(Self.maxLabels))
         self.today = today
+    }
+
+    /// The notes of `places`, in that order, until `maxNoteCharacters` would be passed; the rest are left out.
+    static func budgeted(_ places: [String], note: (String) -> String?) -> [String: String] {
+        var kept: [String: String] = [:]
+        var used = 0
+        for place in places {
+            guard let text = note(place) else { continue }
+            used += text.count
+            guard used <= maxNoteCharacters else { break }
+            kept[place] = text
+        }
+        return kept
     }
 
     /// The new-topic or new-employer choice of a top folder: `Work/+ new employer`, `Car/+ new topic` when Car
@@ -59,12 +79,14 @@ public struct ReadingRequest: Sendable {
         let folderLines = places.filter { !$0.contains("/") }
             .flatMap { top in
                 group(top).map { name in
-                    if let hint = hints[name] { return "- \(name): \(hint)" }
+                    let note = notes[name].map { " — \($0)" } ?? ""
+                    if let hint = hints[name] { return "- \(name): \(hint)\(note)" }
                     let isEmployer = name.hasPrefix(employerPrefix) && !name.dropFirst(employerPrefix.count).contains("/")
-                    return isEmployer ? "- \(name): an employer; pick one of its topics below" : "- \(name)"
+                    return isEmployer ? "- \(name): an employer; pick one of its topics below\(note)" : "- \(name)\(note)"
                 } + [newChoice(top)].compactMap { $0.map { "- \($0)" } }
             }
             .joined(separator: "\n")
+        let noteLine = notes.isEmpty ? "" : "\nThe text after a dash on a folder line is the owner's own description of what belongs there.\n"
         return """
         You read one letter or document for Dom, the owner's personal home organiser. \
         Today is \(today). Answer only with JSON in the given shape.
@@ -83,7 +105,7 @@ public struct ReadingRequest: Sendable {
         - dueDate: the date by which the owner must act, as YYYY-MM-DD, or null.
         - toDo: what the owner has to do, in English, starting with a verb (for example "Pay Lichtwerke €84.20"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds.
         - suggestedFolder: the best folder from this list (a "/" means a folder inside another):
-        \(folderLines)
+        \(folderLines)\(noteLine)
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
         - payment: toPay only when the letter asks the owner to pay money now (an unpaid invoice, a fine, a back payment). paid when it says an amount was already paid or received (a payment confirmation, a receipt, a payout or refund sent to the owner), also an invoice already paid by card, in cash or by direct debit. If the text says paid, never toPay. none for everything else: payslips (the salary is not a payment mark), offers, notices, terms changes, and amounts collected by a direct debit.
 

@@ -50,4 +50,35 @@ struct TopicGuessTests {
         #expect(message == "Sender: unknown\nType: Premium\nSubject: unknown")
         #expect(request.userMessage(sender: "A", type: nil, subject: nil, text: nil).contains("<document>") == false)
     }
+
+    @Test func notesOnTheTopicsAndTheirFolderGoInThePrompt() throws {
+        var list = TopicList.starter
+        let day = Date(timeIntervalSince1970: 1_793_481_243)
+        list.notes["Car"] = FolderNote(text: "Everything about my cars.", updated: day)
+        list.notes["Car/Insurance"] = FolderNote(text: "All car insurance.", updated: day)
+        let request = TopicGuessRequest(topics: ["Insurance", "Fines"], parent: FolderPath(path: "Car")!, in: list)
+        #expect(request.systemPrompt.contains("The owner describes the folder these topics are in as: Everything about my cars."))
+        #expect(request.systemPrompt.contains("- Insurance — All car insurance.\n- Fines\n"))
+        #expect(request.systemPrompt.contains("the text after a dash is the owner's own description"))
+        #expect(try request.validate(#"{"topic": "insurance"}"#) == "Insurance")
+    }
+
+    @Test func aWorkTopicTakesTheSharedNoteAndNoNotesLeavesThePromptAsBefore() {
+        var list = TopicList.starter
+        list.notes["Work/*/Payroll"] = FolderNote(text: "Payslips.", updated: .now)
+        let request = TopicGuessRequest(topics: ["Payroll", "Contract"], parent: FolderPath(path: "Work/Norvik GmbH")!, in: list)
+        #expect(request.systemPrompt.contains("- Payroll — Payslips.\n- Contract\n"))
+        #expect(!request.systemPrompt.contains("describes the folder"))
+        #expect(!self.request.systemPrompt.contains(" — "))
+        #expect(!self.request.systemPrompt.contains("describes the folder"))
+    }
+
+    @Test func topicNotesStayInsideTheBudget() {
+        let long = String(repeating: "x", count: 150)
+        let topics = (1...12).map { "Topic \($0)" }
+        let request = TopicGuessRequest(topics: topics, notes: Dictionary(uniqueKeysWithValues: topics.map { ($0, long) }))
+        #expect(request.notes.count == 10)
+        #expect(request.notes["Topic 10"] != nil)
+        #expect(request.notes["Topic 11"] == nil)
+    }
 }

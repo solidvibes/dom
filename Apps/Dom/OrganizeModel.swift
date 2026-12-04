@@ -143,6 +143,24 @@ final class OrganizeModel {
         return message
     }
 
+    /// Saves a folder's "What's in here" note, cleaned to one line; empty removes it. `key` comes from `TopicList.noteKey`.
+    func saveNote(_ text: String, forKey key: String) async -> String? {
+        guard let folder = app.folder else { return nil }
+        let message: String?
+        do {
+            try TopicStore(folder: folder).setNote(text, forKey: key)
+            message = nil
+        } catch {
+            message = switch error as? TopicStoreError {
+            case .waitingForICloud: "iCloud is still bringing your folders from another device. Try again in a minute."
+            case .newerSchema: "A newer version of \(Flavor.current.appName) saved your folders. Update it on this device to change notes."
+            case nil: "Check that iCloud Drive is on, then try again."
+            }
+        }
+        await app.refresh()
+        return message
+    }
+
     private static func message(for error: TopicStoreError?) -> String {
         switch error {
         case .waitingForICloud: "iCloud is still bringing your topics from another device. Try again in a minute."

@@ -94,4 +94,52 @@ struct ReadingRequestTests {
         let message = request.userMessage(text: String(repeating: "a", count: 20_000))
         #expect(message.filter { $0 == "a" }.count == ReadingRequest.maxCharacters)
     }
+
+    private func noted(_ notes: [String: String], folders: [String], at day: Date = Date(timeIntervalSince1970: 1_793_481_243)) -> ReadingRequest {
+        var list = TopicList.starter
+        for (key, text) in notes { list.notes[key] = FolderNote(text: text, updated: day) }
+        return ReadingRequest(topics: list, folders: folders, today: today)
+    }
+
+    @Test func notesEndTheirPlaceLines() {
+        let request = noted(
+            ["Car": "All about my cars.", "Car/Insurance": "All car insurance, also breakdown cover.", "Work/*/Payroll": "Payslips.", "Work/Norvik GmbH": "My job."],
+            folders: ["Car", "Work", "Work/Norvik GmbH"]
+        )
+        let prompt = request.systemPrompt
+        #expect(prompt.contains("- Car: the car: insurance"))
+        #expect(prompt.contains(" — All about my cars.\n"))
+        #expect(prompt.contains("- Car/Insurance — All car insurance, also breakdown cover.\n"))
+        #expect(prompt.contains("- Work/Norvik GmbH: an employer; pick one of its topics below — My job.\n"))
+        #expect(prompt.contains("- Work/Norvik GmbH/Payroll — Payslips.\n"))
+        #expect(prompt.contains("- Car/Repairs & Service\n"))
+        #expect(prompt.contains("The text after a dash on a folder line is the owner's own description"))
+    }
+
+    @Test func withoutNotesThePromptIsAsBefore() {
+        #expect(request.notes.isEmpty)
+        #expect(!request.systemPrompt.contains(" — "))
+        #expect(!request.systemPrompt.contains("after a dash"))
+    }
+
+    @Test func notesPastTheBudgetAreLeftOutTopFoldersFirstThenListOrder() {
+        let long = String(repeating: "x", count: 150)
+        var notes = ["Health": long, "Bank & Tax": long]
+        for topic in ["Insurance", "Repairs & Service", "Tax & Fees", "Purchase & Leasing", "Fines"] { notes["Car/\(topic)"] = long }
+        for topic in ["Rent", "Energy", "Internet & Phone", "Insurance", "Building"] { notes["Apartment/\(topic)"] = long }
+        notes["Car"] = long
+        notes["Apartment"] = long
+        let request = noted(notes, folders: ["Apartment", "Bank & Tax", "Car", "Health"])
+        let total = request.notes.values.reduce(0) { $0 + $1.count }
+        #expect(total <= ReadingRequest.maxNoteCharacters)
+        #expect(request.notes.count == 10)
+        for top in ["Apartment", "Bank & Tax", "Car", "Health"] { #expect(request.notes[top] != nil, "\(top)") }
+        #expect(request.notes["Apartment/Rent"] != nil)
+        #expect(request.notes["Apartment/Energy"] != nil)
+        #expect(request.notes["Apartment/Internet & Phone"] != nil)
+        #expect(request.notes["Apartment/Insurance"] != nil)
+        #expect(request.notes["Apartment/Building"] != nil)
+        #expect(request.notes["Car/Insurance"] != nil)
+        #expect(request.notes["Car/Repairs & Service"] == nil)
+    }
 }

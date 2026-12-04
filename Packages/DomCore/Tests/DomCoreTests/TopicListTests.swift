@@ -437,4 +437,179 @@ struct TopicListTests {
         #expect(list.topics(in: path("Work/Norvik GmbH")) == list.workTopics)
         #expect(list.topics(in: path("Car/Insurance")) == nil)
     }
+
+    // MARK: Notes
+
+    @Test func aNoteIsCleanedToOneLineOf150CharactersAndSavedUnderItsKey() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.setNote("  All car\n  insurance,\talso breakdown cover.  ", forKey: "Car/Insurance")
+        #expect(store.read().note(for: path("Car/Insurance")) == "All car insurance, also breakdown cover.")
+
+        try store.setNote(String(repeating: "a", count: 200), forKey: "Car")
+        #expect(store.read().note(for: path("Car"))?.count == TopicList.maxNoteLength)
+        #expect(TopicList.cleanNote("one\ntwo   three") == "one two three")
+    }
+
+    @Test func anEmptyNoteRemovesItAndAnUnchangedOneWritesNothing() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.setNote("", forKey: "Car")
+        #expect(!FileManager.default.fileExists(atPath: f.folder.topicsURL.path(percentEncoded: false)))
+
+        try store.setNote("Everything about the car.", forKey: "Car")
+        let bytes = try Data(contentsOf: f.folder.topicsURL)
+        try store.setNote("Everything about the car.", forKey: "car")
+        #expect(try Data(contentsOf: f.folder.topicsURL) == bytes)
+
+        try store.setNote("   ", forKey: "Car")
+        #expect(store.read().note(for: path("Car")) == nil)
+    }
+
+    @Test func keysCoverTopFoldersTopicsEmployersAndOneSharedKeyPerWorkTopic() {
+        let list = TopicList.starter
+        #expect(list.noteKey(for: path("Car")) == "Car")
+        #expect(list.noteKey(for: path("Car/Insurance")) == "Car/Insurance")
+        #expect(list.noteKey(for: path("Work/Norvik GmbH")) == "Work/Norvik GmbH")
+        #expect(list.noteKey(for: path("Work/Norvik GmbH/Payroll")) == "Work/*/Payroll")
+        #expect(list.noteKey(for: path("Work/Other GmbH/Payroll")) == "Work/*/Payroll")
+        #expect(list.noteKey(topic: "Payroll", in: "Work") == "Work/*/Payroll")
+        #expect(list.noteKey(for: path("Car/Insurance/Kestrel")) == nil)
+    }
+
+    @Test func aWorkTopicNoteIsSharedByEveryEmployer() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.setNote("Payslips and salary statements.", forKey: "Work/*/Payroll")
+        let list = store.read()
+        #expect(list.note(for: path("Work/Norvik GmbH/Payroll")) == "Payslips and salary statements.")
+        #expect(list.note(for: path("Work/Other GmbH/Payroll")) == "Payslips and salary statements.")
+        #expect(list.note(for: path("Work/Norvik GmbH")) == nil)
+    }
+
+    @Test func onlyFoldersThatArePlacesCanHaveANote() {
+        let folders = ["Car", "Car/Insurance", "Car/Kestrel", "Work", "Work/Norvik GmbH", "Work/Norvik GmbH/Payroll", "Work/Norvik GmbH/Misc"]
+        let list = TopicList.starter
+        for name in ["Car", "Car/Insurance", "Work", "Work/Norvik GmbH", "Work/Norvik GmbH/Payroll"] {
+            #expect(list.canHaveNote(path(name), folders: folders), "\(name)")
+        }
+        for name in ["Car/Kestrel", "Work/Norvik GmbH/Misc"] {
+            #expect(!list.canHaveNote(path(name), folders: folders), "\(name)")
+        }
+    }
+
+    @Test func theNewestNoteWinsPerKeyAndARemovalWinsWhenNewest() throws {
+        var mine = TopicList.starter
+        _ = mine.setNote("Old words.", forKey: "Car", at: current)
+        _ = mine.setNote("Mine.", forKey: "Health", at: current + 60)
+        _ = mine.setNote("Kept.", forKey: "Apartment", at: current)
+        var theirs = TopicList.starter
+        _ = theirs.setNote("New words.", forKey: "car", at: current + 30)
+        _ = theirs.setNote("Theirs.", forKey: "Health", at: current)
+        _ = theirs.setNote("Gone.", forKey: "Apartment", at: current)
+        _ = theirs.setNote("", forKey: "Apartment", at: current + 30)
+        _ = theirs.setNote("Only theirs.", forKey: "Bank & Tax", at: current)
+        mine.formUnion(theirs)
+        #expect(mine.note(forKey: "Car") == "New words.")
+        #expect(mine.note(forKey: "Health") == "Mine.")
+        #expect(mine.note(forKey: "Apartment") == nil)
+        #expect(mine.note(forKey: "Bank & Tax") == "Only theirs.")
+        #expect(mine.notes.keys.filter { $0.lowercased() == "car" }.count == 1)
+    }
+
+    @Test func conflictVersionsAndSiblingCopiesMergeNotesNewestPerKey() throws {
+        let f = try DomFixture()
+        let fake = ConflictVersionsTests.FakeVersions()
+        let store = TopicStore(folder: f.folder, conflicts: fake.seam(currentModified: current))
+        var mine = TopicList.starter
+        _ = mine.setNote("Mine.", forKey: "Car", at: current)
+        try write(mine, to: f.folder.topicsURL)
+        var theirs = TopicList.starter
+        _ = theirs.setNote("Theirs.", forKey: "Car", at: current + 60)
+        _ = theirs.setNote("Health words.", forKey: "Health", at: current)
+        let other = f.temp.url.appending(path: "elsewhere.json")
+        try write(theirs, to: other)
+        fake.versions = [.init(url: other, modified: current + 60, isLocal: true)]
+        #expect(store.read().note(forKey: "Car") == "Theirs.")
+        #expect(store.read().note(forKey: "Health") == "Health words.")
+
+        var sibling = TopicList.starter
+        _ = sibling.setNote("From a copy.", forKey: "Apartment", at: current)
+        try write(sibling, to: f.folder.dataFolder.appending(path: "topics 2.json"))
+        fake.versions = []
+        #expect(TopicStore(folder: f.folder).read().note(forKey: "Apartment") == "From a copy.")
+    }
+
+    @Test func renamingATopicOrAnAreaMovesItsNotes() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.setNote("Car words.", forKey: "Car")
+        try store.setNote("Insurance words.", forKey: "Car/Insurance")
+        try store.setNote("Payroll words.", forKey: "Work/*/Payroll")
+        try store.setNote("Employer words.", forKey: "Work/Norvik GmbH")
+
+        try store.renameTopic("Insurance", to: "Car insurance", in: "Car")
+        try store.renameTopic("Payroll", to: "Payslips", in: "Work")
+        var list = store.read()
+        #expect(list.note(forKey: "Car/Car insurance") == "Insurance words.")
+        #expect(list.note(forKey: "Car/Insurance") == nil)
+        #expect(list.note(forKey: "Work/*/Payslips") == "Payroll words.")
+        #expect(list.note(forKey: "Work/*/Payroll") == nil)
+
+        try store.renameArea("Car", to: "Vehicle")
+        try store.renameArea("Work", to: "Jobs")
+        list = store.read()
+        #expect(list.note(forKey: "Vehicle") == "Car words.")
+        #expect(list.note(forKey: "Vehicle/Car insurance") == "Insurance words.")
+        #expect(list.note(forKey: "Jobs/*/Payslips") == "Payroll words.")
+        #expect(list.note(forKey: "Jobs/Norvik GmbH") == "Employer words.")
+        #expect(list.note(forKey: "Car") == nil)
+        #expect(list.note(forKey: "Car/Car insurance") == nil)
+    }
+
+    @Test func aRenamedTopicsOldNoteDoesNotComeBackFromAnOlderCopy() throws {
+        var older = TopicList.starter
+        _ = older.setNote("Words.", forKey: "Car/Insurance", at: current)
+        var renamed = older
+        _ = renamed.renameTopic("Insurance", to: "Car insurance", in: "Car", at: current + 60)
+        renamed.formUnion(older)
+        #expect(renamed.note(forKey: "Car/Insurance") == nil)
+        #expect(renamed.note(forKey: "Car/Car insurance") == "Words.")
+    }
+
+    @Test func renamingBackBringsTheNoteBack() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.setNote("Words.", forKey: "Car/Insurance")
+        try store.renameTopic("Insurance", to: "Car insurance", in: "Car")
+        try store.renameTopic("Car insurance", to: "Insurance", in: "Car")
+        #expect(store.read().note(forKey: "Car/Insurance") == "Words.")
+        #expect(store.read().note(forKey: "Car/Car insurance") == nil)
+    }
+
+    @Test func notesRoundTripAndKeysDomDoesNotKnowAreKept() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        var fields = TopicList.starter.fields
+        fields["futureKey"] = .string("kept")
+        fields["notes"] = .object([
+            "Car": .object(["text": .string("Words."), "updated": .string("2026-12-04T10:00:00.000Z")]),
+            "Broken": .string("not an entry"),
+            "NoText": .object(["updated": .string("2026-12-04T10:00:00.000Z")]),
+        ])
+        try DetailsStore.encode(fields).write(to: f.folder.topicsURL)
+        #expect(store.read().note(forKey: "Car") == "Words.")
+        #expect(store.read().notes.count == 1)
+
+        try store.setNote("Health words.", forKey: "Health")
+        let written = try self.fields(f.folder.topicsURL)
+        #expect(written["futureKey"] == .string("kept"))
+        guard case .object(let notes)? = written["notes"], case .object(let car)? = notes["Car"] else {
+            Issue.record("no notes object")
+            return
+        }
+        #expect(car["text"] == .string("Words."))
+        #expect(notes["Health"] != nil)
+        #expect(TopicList.starter.fields["notes"] == nil)
+    }
 }

@@ -34,7 +34,7 @@ struct RuleUpkeep {
             suggestion = path
         case .askTopic(let parent, let list):
             let topic = await RuleSuggestion.askTopic(
-                list, sender: result.sender, type: result.type, subject: result.subject, text: text,
+                TopicGuessRequest(topics: list, parent: parent, in: topics), sender: result.sender, type: result.type, subject: result.subject, text: text,
                 reader: reader, model: model, timeout: timeout
             )
             suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)
@@ -80,7 +80,7 @@ struct RuleUpkeep {
                     }
                     let text = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8)
                     let topic = await RuleSuggestion.askTopic(
-                        list, sender: details.sender, type: details.type, subject: details.subject, text: text,
+                        TopicGuessRequest(topics: list, parent: parent, in: topics), sender: details.sender, type: details.type, subject: details.subject, text: text,
                         reader: reader, model: model, timeout: timeout
                     )
                     suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)

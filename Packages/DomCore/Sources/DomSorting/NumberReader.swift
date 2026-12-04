@@ -70,7 +70,8 @@ struct NumberReader {
         let inTop = allCards.filter { $0.topFolder == top }
         func fits(_ slot: CardSlot) -> Bool { slot.section?.numberField.map(kind.fields.contains) ?? false }
         guard inTop.contains(where: { $0.slots.contains(where: fits) }) else { return nil }
-        let request = CardPickRequest(topFolder: top, cards: inTop, kind: nil, today: today)
+        let note = FolderPath([top]).flatMap(TopicStore(folder: folder).read().note(for:))
+        let request = CardPickRequest(topFolder: top, topFolderNote: note, cards: inTop, kind: nil, today: today)
         let asked = await asker.ask(
             request.systemPrompt, request.userMessage(text: text), request.schema, model: model, retry: request.retryMessage
         ) { try CardAnswer.pick($0, request: request) }

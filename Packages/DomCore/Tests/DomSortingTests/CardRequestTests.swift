@@ -39,6 +39,14 @@ struct CardRequestTests {
         #expect(schema["required"] == .array([.string("card"), .string("section")]))
     }
 
+    @Test func theTopFoldersNoteIsInThePickQuestion() throws {
+        let golf = try cards.create(kind: .car, title: "VW Golf · M-AB 1234", inTopFolder: "Car")
+        let noted = CardPickRequest(topFolder: "Car", topFolderNote: "Everything about my cars.", cards: [golf], kind: .car, today: Self.today)
+        #expect(noted.systemPrompt.contains("The owner describes Car as: Everything about my cars. Pick the card"))
+        let plain = CardPickRequest(topFolder: "Car", cards: [golf], kind: .car, today: Self.today)
+        #expect(!plain.systemPrompt.contains("describes"))
+    }
+
     @Test func anEmptyFolderOffersItsStarterSectionsAndAnotherBankAccount() {
         let request = CardPickRequest(topFolder: "Bank & Tax", cards: [], kind: .person, today: Self.today)
         #expect(request.cardChoices == ["new", "none"])

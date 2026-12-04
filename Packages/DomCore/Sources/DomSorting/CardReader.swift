@@ -106,7 +106,8 @@ struct CardReader {
             pick = .card(linked.card.id)
             pickedCard = linked.card
         } else {
-            let pickRequest = CardPickRequest(topFolder: top, cards: folderCards, kind: kind, today: today)
+            let note = FolderPath([top]).flatMap(TopicStore(folder: folder).read().note(for:))
+            let pickRequest = CardPickRequest(topFolder: top, topFolderNote: note, cards: folderCards, kind: kind, today: today)
             let picked = await ask(pickRequest.systemPrompt, pickRequest.userMessage(text: letterText), pickRequest.schema, model: model,
                                    retry: pickRequest.retryMessage) { try CardAnswer.pick($0, request: pickRequest) }
             failed = picked.failedCalls
