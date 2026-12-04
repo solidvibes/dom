@@ -186,7 +186,7 @@ private struct DomButton: View {
 }
 
 /// A small capsule: ink words on the Chip fill, an optional symbol, or Dom blue's to-do dot.
-/// `oneLine` cuts long text in the middle, so the last folder of a path stays visible.
+/// `oneLine` cuts long text in the middle, so the last folder of a path stays visible; at accessibility text sizes it wraps instead.
 struct Chip: View {
     enum Style {
         case plain
@@ -199,6 +199,7 @@ struct Chip: View {
     @ScaledMetric(relativeTo: .subheadline) private var horizontal: CGFloat = 12
     @ScaledMetric(relativeTo: .subheadline) private var vertical: CGFloat = 6
     @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let text: String
     var systemImage: String?
     var style = Style.plain
@@ -217,7 +218,7 @@ struct Chip: View {
                     .accessibilityHidden(true)
             }
             Text(text)
-                .lineLimit(oneLine ? 1 : nil)
+                .lineLimit(oneLine && !dynamicTypeSize.isAccessibilitySize ? 1 : nil)
                 .truncationMode(.middle)
         }
         .font(.subheadline.weight(.medium))

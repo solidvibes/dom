@@ -69,6 +69,7 @@ struct InboxRow: View {
         } else if !sort.isNew, let found = model.firstSorts[item.id] {
             Button("File in \(sort.path.name)") { Task { await model.filing.fileWhenNamed(item, found) } }
                 .buttonStyle(SecondaryButtonStyle(onCard: true))
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHint("Your Mac files it there once it has named it.")
         }
         #endif
