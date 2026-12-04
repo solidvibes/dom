@@ -1,0 +1,36 @@
+{
+  "accountNumber": {
+    "field": "policyNumber",
+    "guess": {
+      "card": "bbbbbbbbbbbbbbb3",
+      "slot": "homeContents"
+    },
+    "shown": "55-310-228"
+  },
+  "addedAt": "2026-11-20T08:30:02Z",
+  "documentDate": "2026-11-20",
+  "done": {
+    "event": false,
+    "reminder": false,
+    "renamed": true,
+    "tagged": true
+  },
+  "fileName": "2026-11-20 · Kestrel · Insurance policy · Home contents.pdf",
+  "fileSize": 716,
+  "folder": "Inbox",
+  "id": "da301a6229b5465622dc51e4638a3ec0462289820d1c078dccb043b41b6ec780",
+  "labels": [
+    "Home contents insurance",
+    "Flat Lindenstraße",
+    "Kestrel"
+  ],
+  "originalFileName": "Scan 2026-11-20.pdf",
+  "pageCount": 1,
+  "readAt": "2026-11-20T08:31:10Z",
+  "schema": 1,
+  "sender": "Kestrel",
+  "state": "ready",
+  "subject": "Home contents",
+  "suggestedFolder": "Apartment/Insurance",
+  "type": "Insurance policy"
+}

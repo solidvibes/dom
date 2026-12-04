@@ -17,10 +17,11 @@ Rules, topics and the Mac sorter were invisible. Settings shows them and lets yo
 - **Upcoming**: "Calendars and lists", "3 shown", opens Show in Upcoming (`upcoming.md`).
 - Rules live in `.dom/rules.json` and topics in `.dom/topics.json` (`dom-folder.md`), so the iPhone, the Mac and Dom Sorter see the same.
 
-### Planned: To rule names and the To offer
-**Status:** Planned (decision of 2026-12-04, "numbers decide"; offer: `inbox-and-filing.md`).
+### To rule names and the To offer
+**Status:** Built (decision of 2026-12-04, "numbers decide"; offer: `inbox-and-filing.md`).
 - A To rule's name may carry a legal form (UG, UG (haftungsbeschränkt), GmbH, AG, e.K., GbR): "Example Ventures UG" fits letters addressed to "Example Ventures". From rules stay exact, so "Example AG" never fits "Example Bank". The change makes Dom Sorter look at ready Inbox letters once more.
 - The "Always put letters to … in …?" offer adds its rule at the top of the list, since who a letter is for outranks who sent it.
+- Under Sorting rules, a line says: "Letters with a number Dom knows go where the number says; your rules sort the rest."
 
 ## Do / Don't
 - Nothing in Settings deletes a folder or a letter.

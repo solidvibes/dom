@@ -21,6 +21,7 @@ struct FilingSection: View {
 
     var body: some View {
         Section {
+            knownNumber
             if isInInbox {
                 Button {
                     isPicking = true
@@ -104,6 +105,41 @@ struct FilingSection: View {
             }
         }
         #endif
+    }
+
+    /// "Policy 40-112-993" over "Home contents insurance · Flat Lindenstraße", opening the card at that section.
+    @ViewBuilder
+    private var knownNumber: some View {
+        if let number = details.accountNumber, let cardID = number.card, let slotID = number.slot,
+           let card = model.card(cardID), let slot = card.slot(slotID) {
+            let kind = number.field.flatMap(AccountNumberKind.init(field:)) ?? .customer
+            let title = "\(kind.label.prefix(1).uppercased())\(kind.label.dropFirst()) \(number.shown)"
+            Button {
+                model.navigation.show(.card(cardID, slot: slotID))
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).foregroundStyle(DomTheme.ink)
+                        Text("\(slot.heading) · \(card.shortTitle)")
+                            .font(.subheadline)
+                            .foregroundStyle(DomTheme.muted)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(DomTheme.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title), \(slot.heading), \(card.shortTitle)")
+            .accessibilityHint("Opens the card.")
+            .accessibilityIdentifier("known-number")
+        }
     }
 
     /// "File in Insurance", or "File in new topic “Parking”", "File in new employer “Acme GmbH”",

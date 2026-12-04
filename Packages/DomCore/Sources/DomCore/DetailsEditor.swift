@@ -317,6 +317,7 @@ public struct DetailsEditor {
             var before: NumberAnswerUndo.Fields?
             guard let after = try update(id, { before = .init($0); change(&$0) }) else { return }
             letters.append(NumberAnswerUndo.Letter(id: id, before: before!, after: .init(after)))
+            moveTag(of: after, from: before!.suggestedFolder, to: after.suggestedFolder)
         }
         switch choice {
         case .none:
@@ -366,9 +367,21 @@ public struct DetailsEditor {
             }
             letter.before.restore(&details)
             try store.write(details)
+            moveTag(of: details, from: letter.after.suggestedFolder, to: letter.before.suggestedFolder)
         }
         if let edit = undo.card, try !CardEditor(folder: folder).undo(edit, now: now) { all = false }
         return all
+    }
+
+    /// The Mac moves the suggestion's Finder tag with the suggestion, like a folder rename does; the iPhone can't.
+    private func moveTag(of details: DocumentDetails, from old: String?, to new: String?) {
+        #if os(macOS)
+        guard let old, old != new else { return }
+        let file = folder.inbox.appending(path: details.fileName, directoryHint: .notDirectory)
+        guard SuggestionTag.has(old, file) else { return }
+        try? SuggestionTag.remove(old, from: file)
+        if let new { try? SuggestionTag.add(new, to: file) }
+        #endif
     }
 
     public func setPaperCopy(_ paperCopy: PaperCopy, for id: DocumentID) throws {

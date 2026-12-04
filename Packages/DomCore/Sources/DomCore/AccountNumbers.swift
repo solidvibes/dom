@@ -32,6 +32,9 @@ public enum AccountNumberKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// "policy", "customer number": how a number of this kind is named in a sentence.
+    public var label: String { self == .policy ? "policy" : "\(noun) number" }
+
     /// What labels a number of this kind: German and English, as patterns.
     fileprivate var keywords: [String] {
         switch self {
