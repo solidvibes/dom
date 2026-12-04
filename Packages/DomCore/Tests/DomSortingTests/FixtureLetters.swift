@@ -173,7 +173,8 @@ struct FixtureLetters {
 
     /// Writes the cards the folder home UI tests read, from the fixture's letters: the VW Golf (Car details, both
     /// Kestrel policies, the TÜV report, a car tax the owner typed), a sold Opel Corsa under Earlier, a "New car: BMW
-    /// 320d · B-CD 567?" asked by two letters, and Lindenstr. 12 from the lease with a line the owner added. The
+    /// 320d · B-CD 567?" asked by two letters, and Lindenstr. 12 from the lease with a line the owner added and the
+    /// home contents number typed (`Numbered.homeContents`, the Inbox scan the iPhone files by number). The
     /// Heimschutz policy and the Norvik payslip stay unread for cards, so Apartment and Work ask for Read folder again.
     /// Run by hand after the letters: `DOM_MAKE_FIXTURE_CARDS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_CARDS"] == "1"))
@@ -241,6 +242,9 @@ struct FixtureLetters {
             "start": "2024-03-01", "noticePeriod": "3 months",
         ])
         home.file.addField("Parking space", value: "no. 14", toSectionAt: try #require(home.slot("lease")).file.line)
+        let contents = try #require(home.slot("homeContents"))
+        home.file.setValue("Heimschutz", atLine: try #require(contents.field("insurer")).line)
+        home.file.setValue("40-112-993", atLine: try #require(contents.field("policyNumber")).line)
         try cards.write(home)
         try read(lease)
     }

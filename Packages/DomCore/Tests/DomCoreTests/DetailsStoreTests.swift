@@ -273,6 +273,19 @@ struct DetailsStoreTests {
         #expect(try store.addText("later", for: id) == false)
     }
 
+    @Test func savedTextIsTheTextAPlaceholderOrNone() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        #expect(store.savedText(for: id) == .none)
+        try FileManager.default.createDirectory(at: store.folder.textFolder, withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: store.folder.textURL(for: id)))
+        #expect(store.savedText(for: id) == .downloading)
+        try store.writeText("", for: id)
+        #expect(store.savedText(for: id) == .text(""), "An empty text is a text: the letter isn't read again")
+        try store.writeText("Policy number 40-112-993", for: id)
+        #expect(store.savedText(for: id) == .text("Policy number 40-112-993"))
+    }
+
     @Test func fileRequestDoneRoundTripsAndMergesPerKey() throws {
         let temp = try TempFolder()
         let store = DetailsStore(folder: DomFolder(root: temp.url))

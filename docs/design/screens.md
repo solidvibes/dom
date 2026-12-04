@@ -55,6 +55,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Ba
   - Full: as above.
   - Empty: full screen "All sorted." with "Nothing new. Tap + to scan a letter or add PDFs and photos." (Mac: "Nothing new. Drop PDFs or photos here to add them.") No sentence, no sections. Before the first letter: "Ready for your first letter." with "Tap + to scan paper or browse Files, or share a PDF to Dom from any app." (Mac: "Drag PDFs or photos here, even a whole folder of them.").
   - Being read only: sentence "Nothing to file yet. 1 letter is being read."; card with placeholder page and "Reading on the Mac…" (or "Waiting for the Mac" with `moon.zzz`).
+  - Being read with a first guess: the folder chip under the status ("→ Apartment › Insurance", or "→ Bank & Tax · your rule"); on the iPhone, under the card's words, a secondary capsule **File in Insurance** (44 pt; none for a new folder); after the tap, a muted line "Filing in Apartment › Insurance once your Mac names it" in its place, the chip staying.
   - Needs a look: card with `exclamationmark.circle` and the reason ("Dom couldn't read this one").
   - Loading (first open): system progress in the middle, no skeleton.
   - Error: "Can't open your folder" / "Check that iCloud Drive is on, then pull down to try again." with **Choose Folder Again**.

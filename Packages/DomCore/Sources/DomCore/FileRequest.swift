@@ -81,7 +81,7 @@ public struct FileRequestStore: Sendable {
 
     private func existing(_ id: DocumentID) -> DetailsStore.Fields? {
         let url = folder.fileRequestURL(for: id)
-        guard let data = try? Coordinated.read(url) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)), let data = try? Coordinated.read(url) else { return nil }
         return try? JSONDecoder().decode(DetailsStore.Fields.self, from: data)
     }
 

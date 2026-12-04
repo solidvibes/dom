@@ -86,6 +86,26 @@ public struct DetailsStore: Sendable {
         try Coordinated.replace(folder.textURL(for: id), with: Data(text.utf8))
     }
 
+    /// A letter's saved text, as far as this device has it.
+    public enum SavedText: Equatable, Sendable {
+        case text(String)
+        /// Only iCloud's placeholder is here; the download has started.
+        case downloading
+        case none
+    }
+
+    /// The saved text of a letter; for an iCloud placeholder, starts the download.
+    public func savedText(for id: DocumentID) -> SavedText {
+        let url = folder.textURL(for: id)
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
+            return (try? Coordinated.read(url)).map { .text(String(decoding: $0, as: UTF8.self)) } ?? .none
+        }
+        guard fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false)) else { return .none }
+        try? fileManager.startDownloadingUbiquitousItem(at: url)
+        return .downloading
+    }
+
     /// Writes the text only when neither the text file nor its iCloud placeholder is there, so a text another
     /// device wrote is never replaced. Returns whether it wrote.
     @discardableResult

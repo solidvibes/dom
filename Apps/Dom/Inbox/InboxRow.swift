@@ -13,8 +13,9 @@ struct InboxRow: View {
     var detailsUnreadable = false
     /// Dom Sorter waits for iCloud to bring a newer version of this letter's details.
     var waitsForICloud = false
-    /// Before the Mac reads it: the folder one of the owner's rules suggests from its first page (iPhone only).
-    var ruleSuggestion: (path: FolderPath, isNew: Bool)?
+    /// Before the Mac reads it: where it goes judging by its text (a known number, or one of the owner's rules), and
+    /// whether the owner already asked for it to be filed there (`AppModel.firstSort(for:)`).
+    var firstSort: (path: FolderPath, isNew: Bool, byRule: Bool, requested: Bool)?
 
     var body: some View {
         switch item.status {
@@ -42,15 +43,35 @@ struct InboxRow: View {
         case .beingRead where detailsUnreadable:
             LetterCard(title: item.fileName, thumbnail: Thumbnail(), status: .needsLook("Dom couldn't read this letter's details"))
         case .beingRead, .filed, .ownFile:
-            if let suggestion = ruleSuggestion {
+            if let sort = firstSort {
+                let suggestion = (path: sort.path, isNew: sort.isNew)
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords)) {
-                    Chip.folder(suggestion.path.display, isNew: suggestion.isNew, byRule: true)
-                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: suggestion.path), byRule: true))
+                    Chip.folder(sort.path.display, isNew: sort.isNew, byRule: sort.byRule)
+                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: sort.path), byRule: sort.byRule))
+                } footer: {
+                    fileWhenNamed(sort)
                 }
             } else {
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords))
             }
         }
+    }
+
+    /// iPhone only: File, or once tapped, that the Mac files it after naming it. None for a folder filing would make.
+    @ViewBuilder
+    private func fileWhenNamed(_ sort: (path: FolderPath, isNew: Bool, byRule: Bool, requested: Bool)) -> some View {
+        #if os(iOS)
+        if sort.requested {
+            Text("Filing in \(sort.path.display) once your Mac names it")
+                .font(.subheadline)
+                .foregroundStyle(DomTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !sort.isNew, let found = model.firstSorts[item.id] {
+            Button("File in \(sort.path.name)") { Task { await model.filing.fileWhenNamed(item, found) } }
+                .buttonStyle(SecondaryButtonStyle(onCard: true))
+                .accessibilityHint("Your Mac files it there once it has named it.")
+        }
+        #endif
     }
 
     private var beingReadWords: String {

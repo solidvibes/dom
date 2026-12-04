@@ -40,6 +40,11 @@ public struct TextReader: Sendable {
         return try await read(document, pages: pages)
     }
 
+    /// A PDF in the Dom folder, read through file coordination because iCloud may be writing it.
+    public func read(coordinatedPDFAt url: URL) async throws -> ReadText {
+        try await read(pdfData: Coordinated.read(url), pages: Self.maxPages)
+    }
+
     /// The page count and whether any of the first pages has too little text of its own and needs recognition.
     /// PDFKit only: nothing is rendered.
     public func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {

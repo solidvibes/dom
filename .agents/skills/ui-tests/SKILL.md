@@ -15,4 +15,4 @@ description: Use when running or changing the UI tests — DomUITests, `xcodebui
   xcodebuild test -project Dom.xcodeproj -scheme DomTest -destination "id=$sim" -collect-test-diagnostics never
   xcrun simctl delete "$sim"
   ```
-- The fixture has no `sorter.json` and one letter being read, so every default launch shows "No Mac reads your letters yet." under the greeting. A test that needs a reader state passes `-DomReaderState <kind>` (Dom Test, debug only), which writes a fresh `sorter.json` into the fixture copy at launch; never commit one, it would go stale.
+- The fixture has no `sorter.json` and two letters being read (one a Heimschutz policy whose number is on the Lindenstr. 12 card, so the iPhone shows File in Insurance), so every default launch shows "No Mac reads your letters yet." under the greeting. A test that needs a reader state passes `-DomReaderState <kind>` (Dom Test, debug only), which writes a fresh `sorter.json` into the fixture copy at launch; never commit one, it would go stale.
