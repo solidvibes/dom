@@ -12,7 +12,7 @@ One sender sends different things: one insurer can hold two personal insurances 
 - **A new number asks once** on the letter, with Dom's best guess picked. The answer fills the card's number line; every later letter with that number is suggested there without a question. "None of these" means that number never asks again.
 - **The memory is the card:** its number lines. An old number stays in the card's history so older letters still match. No separate rule file.
 - **Labels:** what it is (the section), the thing (the card), the company's short name. From fixed lists, the same every year.
-- **Personal insurances** sit on the Me card, filed in Bank & Tax › Insurance.
+- **Personal insurances** sit on the Me card, filed in Bank & Tax › Insurance (health insurances stay on the person card in Health, as the card catalogue has them).
 - **A company you run** (for example "Example Ventures UG") gets a company card with its own sections; the To rule picks the folder, its numbers pick the subfolder.
 - **German companies built in:** a list of common insurers, health insurers, utilities and offices that cleans names in labels and hints what each sends. It never decides.
 - **Letters without a number:** the AI and your rules, as before.
