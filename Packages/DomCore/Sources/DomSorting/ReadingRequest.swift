@@ -77,7 +77,7 @@ public struct ReadingRequest: Sendable {
         - sender: short name of who sent it, as written on the letterhead (keep its language).
         - senderFull: the sender's full name as written, or null.
         - addressee: who the letter is addressed to, from the address block: a person or a company as written, or null.
-        - type: what it is, in English, 1 to 3 words (for example "Electricity bill", "Tax assessment", "Appointment").
+        - type: what it is, in English, 1 to 3 words (for example "Electricity bill", "Tax assessment", "Appointment"); never a folder's name.
         - subject: what it is about, in English, 1 to 6 words.
         - documentDate: the date on the document as YYYY-MM-DD, or null.
         - amount: the main amount to pay or receive, as a number with an ISO 4217 currency code (EUR, USD), or null.

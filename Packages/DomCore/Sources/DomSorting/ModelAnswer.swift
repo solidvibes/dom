@@ -48,9 +48,11 @@ public enum ModelAnswer {
     ///   - fallbackDate: used when the document has no date (the file's creation date).
     ///   - text: the letter's text; the currency printed by the amount wins over the model's.
     ///   - localCurrency: used when neither the text nor the model names a currency.
+    ///   - isRetry: the model was already asked again; a type that is a folder's name then takes the subject's place.
     public static func validate(
         _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
-        today: Day, fallbackDate: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD"
+        today: Day, fallbackDate: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD",
+        isRetry: Bool = false
     ) throws -> ReadResult {
         guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
             throw ModelAnswerError(problem: "the answer is not a JSON object")
@@ -84,7 +86,15 @@ public enum ModelAnswer {
         }
 
         guard let sender = try text("sender", cap: 40) else { throw ModelAnswerError(problem: "sender is empty") }
-        guard let type = try text("type", cap: 30) else { throw ModelAnswerError(problem: "type is empty") }
+        guard var type = try text("type", cap: 30) else { throw ModelAnswerError(problem: "type is empty") }
+        var subject = try text("subject", cap: 60)
+        if isFolderName(type, places: places) {
+            guard isRetry, let fallback = subject, !isFolderName(fallback, places: places) else {
+                throw ModelAnswerError(problem: "type must say what the document is (for example \"Tax assessment\"), not a folder's name")
+            }
+            type = String(fallback.prefix(30)).trimmingCharacters(in: .whitespaces)
+            subject = nil
+        }
         let senderFull = try text("senderFull", cap: 80)
         let addressee = try text("addressee", cap: 80)
         let suggestedFolder = folder(
@@ -105,7 +115,7 @@ public enum ModelAnswer {
             senderFull: senderFull,
             addressee: addressee,
             type: type,
-            subject: try text("subject", cap: 60),
+            subject: subject,
             documentDate: documentDate,
             amount: amount?.value,
             dueDate: dueDate,
@@ -154,6 +164,15 @@ public enum ModelAnswer {
         if lower.hasPrefix("no action") || lower.hasPrefix("nothing to do") { return true }
         guard lower.hasPrefix("none") else { return false }
         return !(lower.dropFirst(4).first?.isLetter ?? false)
+    }
+
+    /// "Bank & Tax", "car/insurance" or "Car › Insurance": a top folder or a place, ignoring case and accents.
+    private static func isFolderName(_ value: String, places: [String]) -> Bool {
+        let fold = { (text: String) in
+            text.replacingOccurrences(of: " › ", with: "/").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        let folded = fold(value)
+        return places.contains { fold($0) == folded }
     }
 
     /// "Pay Lichtwerke €84.20 by December 1st" → "Pay Lichtwerke €84.20": the due date is shown from `dueDate`,

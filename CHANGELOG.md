@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter is no longer named with a folder's name, like "Bank & Tax", as its type.
 - A letter that says "pay within 30 days" now gets a due date 30 days after the letter's date, and Dom shows no due date the letter doesn't state.
 - Every letter now has Move to… under Filing, so you can put it in any folder, or a new one, in one step.
 - A rule you delete in Settings stays deleted and no longer comes straight back as a suggestion.

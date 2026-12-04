@@ -29,12 +29,12 @@ struct ModelAnswerTests {
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
     }
 
-    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay by 15.11.2026.", localCurrency: String = "EUR") throws -> ReadResult {
+    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay by 15.11.2026.", localCurrency: String = "EUR", isRetry: Bool = false) throws -> ReadResult {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
             json, places: request.places, employerArea: request.employerArea, folders: folders, labels: labels,
-            today: today, fallbackDate: fileDay, text: text, localCurrency: localCurrency
+            today: today, fallbackDate: fileDay, text: text, localCurrency: localCurrency, isRetry: isRetry
         )
     }
 
@@ -70,6 +70,24 @@ struct ModelAnswerTests {
         #expect(throws: ModelAnswerError(problem: "sender is empty")) { try validate(answer(["sender": "\" \""])) }
         #expect(throws: ModelAnswerError(problem: "type is empty")) { try validate(answer(["type": "null"])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["sender": "42"])) }
+    }
+
+    /// A made-up tax office letter where the model gave a folder's name as the type.
+    @Test func typeThatIsAFolderNameIsAskedAgain() throws {
+        let tax = ["sender": "\"Finanzamt Musterstadt\"", "subject": "\"Tax assessment 2025\"", "suggestedFolder": "\"Bank & Tax\""]
+        for type in ["Bank & Tax", "bank & tax", "Car/Insurance", "Car › Insurance", "Apartment"] {
+            #expect(throws: ModelAnswerError(problem: "type must say what the document is (for example \"Tax assessment\"), not a folder's name")) {
+                try validate(answer(tax.merging(["type": "\"\(type)\""]) { $1 }))
+            }
+        }
+        let retried = try validate(answer(tax.merging(["type": "\"Bank & Tax\""]) { $1 }), isRetry: true)
+        #expect(retried.type == "Tax assessment 2025")
+        #expect(retried.subject == nil)
+        #expect(throws: ModelAnswerError.self) {
+            try validate(answer(tax.merging(["type": "\"Bank & Tax\"", "subject": "null"]) { $1 }), isRetry: true)
+        }
+        #expect(try validate(answer(tax.merging(["type": "\"Tax assessment\""]) { $1 })).type == "Tax assessment")
+        #expect(try validate(answer(["type": "\"Car insurance\""])).type == "Car insurance", "Only a whole folder name counts")
     }
 
     /// A made-up letter of 17 Nov 2026 asking for payment within a time, not by a date.
