@@ -23,6 +23,57 @@ struct AccountNumbersTests {
         }
     }
 
+    @Test func officeKeywordsReadTheirKind() {
+        let cases: [(String, String, String, AccountNumberKind)] = [
+            ("Steuernummer: 12/345/67890", "12/345/67890", "1234567890", .taxNumber),
+            ("St.-Nr. 123/456/78901", "123/456/78901", "12345678901", .taxNumber),
+            ("Steuer-Nr.: 2893081508152", "2893081508152", "2893081508152", .taxNumber),
+            ("Ihre Steuer-ID: 86 095 742 719", "86 095 742 719", "86095742719", .taxID),
+            ("Identifikationsnummer 86095742719", "86095742719", "86095742719", .taxID),
+            ("Steuerliche Identifikationsnummer: 12 345 678 901", "12 345 678 901", "12345678901", .taxID),
+            ("Aktenzeichen: 123/26-45", "123/26-45", "1232645", .reference),
+            ("Az.: AB-2026-12345", "AB-2026-12345", "ab202612345", .reference),
+            ("Geschäftszeichen 4711.12/2026", "4711.12/2026", "4711122026", .reference),
+            ("Rentenversicherungsnummer: 12 150385 M 123", "12 150385 M 123", "12150385m123", .pension),
+            ("Versicherungsnummer 12150385M123", "12150385M123", "12150385m123", .pension),
+        ]
+        for (text, shown, normalised, kind) in cases {
+            #expect(AccountNumbers.find(in: text) == [.init(shown: shown, normalised: normalised, kind: kind)], "\(text)")
+        }
+    }
+
+    @Test func aPlainVersicherungsnummerStaysAPolicyUnlessItIsAPensionNumber() {
+        #expect(AccountNumbers.find(in: "Versicherungsnummer: 40-112-993").map(\.kind) == [.policy])
+        #expect(AccountNumbers.find(in: "Versicherungsnummer: 12 150385 M 123").map(\.kind) == [.pension])
+    }
+
+    @Test func officeNumbersWithTheWrongShapeReadNothing() {
+        #expect(numbers("Steuernummer: 12/34/567") == [])
+        #expect(numbers("Steuernummer: 01.01.2026") == [])
+        #expect(numbers("Steuernummer: 030 1234567") == [])
+        #expect(numbers("Steuernummer: 12345678901234") == [])
+        #expect(numbers("Steuernummer: 10115 Berlin") == [])
+        #expect(numbers("Steuer-ID: 1234567890") == [])
+        #expect(numbers("Steuer-ID: 123456789012") == [])
+        #expect(numbers("Steuer-ID: DE89 3704 0044 0532 0130 00") == [])
+        #expect(numbers("Steuer-ID: +49 30 1234567") == [])
+        #expect(numbers("Rentenversicherungsnummer: 12 150385 123") == [])
+        #expect(numbers("Rentenversicherungsnummer: 40-112-993") == [])
+        #expect(numbers("Azure Konto 12345") == [])
+        #expect(numbers("Aktenzeichen: Antrag") == [])
+        #expect(numbers("Aktenzeichen: 01.01.2026") == [])
+    }
+
+    @Test func aTaxNumberIsFoundWhereTheNumberIsOnTheNextLine() {
+        #expect(numbers("Steuernummer\n12/345/67890\nFinanzamt") == ["12/345/67890"])
+    }
+
+    @Test func officeNumbersMatchAKnownNumberInAnyTypedSpacing() {
+        #expect(AccountNumbers.matches(["12345678901"], in: "Steuer-ID 12 345 678 901").count == 1)
+        #expect(AccountNumbers.matches(["1234567890"], in: "Steuernummer 12/345/67890") == ["1234567890"])
+        #expect(AccountNumbers.matches(["1234567890"], in: "Steuernummer 112/345/67890").isEmpty)
+    }
+
     @Test func keywordsIgnoreCaseAndAccents() {
         #expect(numbers("KUNDENNUMMER: 55 4411") == ["55 4411"])
         #expect(numbers("kundennummér: 554411") == ["554411"])

@@ -11,6 +11,20 @@ struct KnownCompaniesTests {
         #expect(KnownCompanies.match(sender: "AOK Nordost", full: nil)?.short == "AOK")
     }
 
+    @Test func officesBecomeTheirShortNames() {
+        let cases = [
+            ("Ausländerbehörde Köln", "Immigration Office"), ("Stadt Bonn Ausländeramt", "Immigration Office"),
+            ("Bürgeramt Mitte", "Citizens' Office"), ("Bürgerbüro Pankow", "Citizens' Office"),
+            ("Kfz-Zulassungsstelle Hamburg", "Vehicle Registration Office"), ("Zulassungsbehörde des Landkreises", "Vehicle Registration Office"),
+            ("Stadtkasse Düsseldorf", "City Treasury"), ("Kasse der Stadt Leipzig", "City Treasury"),
+        ]
+        for (sender, short) in cases {
+            #expect(KnownCompanies.match(sender: sender, full: nil)?.short == short, "\(sender)")
+        }
+        #expect(KnownCompanies.match(sender: "Stadtkassel Verlag", full: nil) == nil)
+        #expect(KnownCompanies.match(sender: "Bürger Bank", full: nil) == nil)
+    }
+
     @Test func namesMatchAsWholeWordsOnly() {
         #expect(KnownCompanies.match(sender: "VHVX Versicherung", full: nil) == nil)
         #expect(KnownCompanies.match(sender: "Kestrel Versicherung", full: nil) == nil)
