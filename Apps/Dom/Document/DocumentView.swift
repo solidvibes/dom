@@ -109,7 +109,7 @@ struct DocumentView: View {
             FilingSection(
                 item: item, details: details, edit: edit, chosenFolder: $chosenFolder, folder: folder, isFiling: isFiling,
                 file: { file(item, in: folder) },
-                move: { move(item) }
+                move: { move(item, to: $0) }
             )
         }
         #if os(macOS)
@@ -228,11 +228,13 @@ struct DocumentView: View {
         }
     }
 
-    private func move(_ item: LibraryItem) {
-        guard let suggestion = model.placement.moveSuggestion(for: item), !isFiling else { return }
+    /// An Inbox letter is filed there; picking the folder it is already in moves nothing.
+    private func move(_ item: LibraryItem, to path: FolderPath) {
+        if item.folder == DomFolder.inboxName { return file(item, in: model.placement.place(path)) }
+        guard !isFiling, model.placement.place(path).path.path.caseInsensitiveCompare(item.folder) != .orderedSame else { return }
         isFiling = true
         Task {
-            await model.filing.move(item, to: suggestion.path)
+            await model.filing.move(item, to: path)
             isFiling = false
         }
     }
