@@ -87,7 +87,6 @@ struct NumberQuestionCard: View {
         .buttonStyle(.plain)
         .disabled(isAnswering)
         .accessibilityLabel("\(option.heading), \(option.cardTitle)")
-        .accessibilityValue(isSelected ? "Selected" : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint("Saves your answer.")
     }

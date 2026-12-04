@@ -55,7 +55,7 @@ public struct NumberQuestion: Equatable, Sendable {
 
         let guess = number.guess.flatMap { guess in all.first { $0.card == guess.card && $0.slot == guess.slot } }
         selected = guess
-        let companies = [KnownCompanies.match(sender: details.sender, full: details.senderFull)?.short, details.sender].compactMap(\.self)
+        let companies = NumberPlacement.companies(sender: details.sender, full: details.senderFull)
         let sameCompany = CardNumbers(cards: cards, letters: []).sections(for: kind, companies: companies)
             .compactMap { slot in all.first { $0.card == slot.card && $0.slot == slot.slot } }
         var rows = [guess].compactMap(\.self)

@@ -172,10 +172,13 @@ public struct CardNumbers: Sendable {
         }
 
         if let slot = link(counted) {
-            // One customer number for every contract doesn't hide a new, more specific number on the same letter.
+            // One customer number for every contract doesn't hide a new, more specific number on the same letter,
+            // when that number can be asked about: the customer-number section takes it, or the company has a section
+            // of its kind. Otherwise the customer number's link stands.
             if slot.field == "customerNumber",
                let new = found.first(where: { $0.kind.isSpecific && !isKnown($0.normalised) && !isIgnored($0.normalised) }) {
-                return .new(asking(new, slot.fits(new.kind) ? slot : nil))
+                let asked = asking(new, slot.fits(new.kind) ? slot : nil)
+                if asked.guess != nil || !asked.sameCompany.isEmpty { return .new(asked) }
             }
             let mine = counted.filter { $0.slot == slot }
             let shown = found.first { number in mine.contains { $0.normalised == number.normalised } }?.shown ?? mine[0].shown

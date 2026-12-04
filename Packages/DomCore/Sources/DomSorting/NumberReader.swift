@@ -35,7 +35,7 @@ struct NumberReader {
     func read(_ result: ReadResult, text: String, letters: [DocumentDetails], inInbox: Bool, model: String, today: Day) async -> Read {
         let allCards = cards.cards()
         let numbers = CardNumbers(cards: allCards, letters: letters)
-        switch numbers.reading(text: text, companies: Self.companies(sender: result.sender, full: result.senderFull)) {
+        switch numbers.reading(text: text, companies: NumberPlacement.companies(sender: result.sender, full: result.senderFull)) {
         case .known(let shown, let slot):
             guard let card = allCards.first(where: { $0.id == slot.card }) else { break }
             var linked = place(result, card: card, slot: slot.slot)
@@ -103,9 +103,9 @@ struct NumberReader {
             if numbers.isIgnored(number.normalised) {
                 change = { $0.accountNumber?.guess = nil; $0.accountNumber?.ignored = true }
             } else if case .known(let shown, let slot) = numbers.reading(
-                text: text, companies: Self.companies(sender: details.sender, full: details.senderFull)
+                text: text, companies: NumberPlacement.companies(sender: details.sender, full: details.senderFull)
             ), let card = allCards.first(where: { $0.id == slot.card }) {
-                let placed = placed(card: card, slot: slot.slot, company: Self.company(sender: details.sender, full: details.senderFull))
+                let placed = placed(card: card, slot: slot.slot, company: NumberPlacement.company(sender: details.sender, full: details.senderFull))
                 change = {
                     $0.accountNumber = AccountNumber(shown: shown, field: slot.field, card: slot.card, slot: slot.slot)
                     if let folder = placed.folder { $0.suggestedFolder = folder }
@@ -151,7 +151,7 @@ struct NumberReader {
 
     /// The answer sent to the card's folder (payment rules applied again) with its fixed labels, no rule mark.
     private func place(_ result: ReadResult, card: Card, slot: String) -> ReadResult {
-        let placed = placed(card: card, slot: slot, company: Self.company(sender: result.sender, full: result.senderFull))
+        let placed = placed(card: card, slot: slot, company: NumberPlacement.company(sender: result.sender, full: result.senderFull))
         var result = result
         if let folder = placed.folder {
             result = ModelAnswer.refiled(result, to: folder, employerArea: TopicStore(folder: self.folder).read().employerArea)
@@ -159,15 +159,5 @@ struct NumberReader {
         result.suggestedByRule = nil
         result.labels = placed.labels
         return result
-    }
-
-    /// The letter's company for labels: the known company's short name, else the sender.
-    static func company(sender: String?, full: String?) -> String? {
-        KnownCompanies.match(sender: sender, full: full)?.short ?? sender
-    }
-
-    /// What a number is compared with: the known company's short name and the sender.
-    static func companies(sender: String?, full: String?) -> [String] {
-        [KnownCompanies.match(sender: sender, full: full)?.short, sender].compactMap(\.self)
     }
 }

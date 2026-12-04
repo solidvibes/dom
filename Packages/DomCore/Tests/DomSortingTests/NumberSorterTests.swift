@@ -163,6 +163,15 @@ struct NumberSorterTests {
         #expect(update(asking, cards: [flat]).applied(to: ready(noSection)).details.accountNumber == asking)
     }
 
+    @Test func readAgainWithTheSameLinkTakesTheNewSuggestionAndLabels() throws {
+        let flat = try flat(number: nil)
+        let answered = AccountNumber(shown: Self.customer, field: "customerNumber", card: flat.id, slot: "electricity")
+        let read = update(answered, cards: [flat]).applied(to: ready(answered)).details
+        #expect(read.accountNumber == answered)
+        #expect(read.suggestedFolder == "Apartment")
+        #expect(read.labels == ["Lichtwerke"])
+    }
+
     @Test func readAgainOfAnInboxLetterRunsTheNumberStep() async throws {
         let flat = try flat(number: Self.customer)
         try h.inboxFile("Scan.pdf", "Made-up letter")

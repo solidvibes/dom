@@ -16,7 +16,8 @@ public struct TopicGuessRequest: Sendable {
     public init(topics: [String], parentNote: String? = nil, notes: [String: String] = [:]) {
         self.topics = topics
         self.parentNote = parentNote
-        self.notes = ReadingRequest.budgeted(topics) { notes[$0] }
+        // The parent's note comes first within the budget.
+        self.notes = ReadingRequest.budgeted(topics, limit: ReadingRequest.maxNoteCharacters - (parentNote?.count ?? 0)) { notes[$0] }
     }
 
     /// The topics inside `parent` with the owner's notes on them and on `parent`.

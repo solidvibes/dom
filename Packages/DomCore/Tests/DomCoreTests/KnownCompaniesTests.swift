@@ -45,8 +45,8 @@ struct KnownCompaniesTests {
 
     @Test func theLabelCompanyIsTheShortNameElseTheSender() {
         var details = FactsSample.letter(1, folder: DomFolder.inboxName, date: nil, facts: nil, sender: "VHV Allgemeine Versicherung AG")
-        #expect(NumberPlacement.company(of: details) == "VHV")
+        #expect(NumberPlacement.company(sender: details.sender, full: details.senderFull) == "VHV")
         details.sender = "Kestrel Versicherung"
-        #expect(NumberPlacement.company(of: details) == "Kestrel Versicherung")
+        #expect(NumberPlacement.company(sender: details.sender, full: details.senderFull) == "Kestrel Versicherung")
     }
 }

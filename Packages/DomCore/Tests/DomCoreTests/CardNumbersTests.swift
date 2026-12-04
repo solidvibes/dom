@@ -171,6 +171,13 @@ struct CardNumbersTests {
         #expect(known.knownSlot != nil)
     }
 
+    @Test func aNewPolicyNoSectionCanTakeKeepsTheCustomerNumbersLink() throws {
+        let phone = Sample.fill(Sample.card(Sample.flat, .home, "Flat", top: "Apartment", sections: ["phone"]), "phone", ["provider": "Funkwerk", "customerNumber": "778-899"], letter: 1)
+        let text = "Funkwerk\nKundennummer: 778-899\nVersicherungsschein-Nr.: 55-123-456"
+        let slot = try #require(CardNumbers(cards: [phone], letters: []).reading(text: text, companies: ["Funkwerk"]).knownSlot)
+        #expect(slot.slot == "phone")
+    }
+
     @Test func aKnownSpecificNumberOnTheSameLetterIsKnownNotNew() throws {
         let phone = Sample.fill(Sample.card(Sample.flat, .home, "Flat", top: "Apartment", sections: ["phone"]), "phone", ["provider": "Funkwerk", "customerNumber": "778-899"], letter: 1)
         let loan = Sample.fill(Sample.card(Sample.golf, .car, "VW Golf", top: "Car", sections: ["financing"]), "financing", ["provider": "Example Bank", "contractNumber": "99-001-234"], letter: 2, year: 2025)

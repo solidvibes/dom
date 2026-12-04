@@ -42,7 +42,7 @@ struct ReadAgainWait: Sendable {
 
 /// The new answer applied to the current details of a letter read again. A payment mark the owner switched, and the
 /// to-do with it, stay as they are; so do a number the owner said none of and an answered number link whose card and
-/// section still exist (with the suggestion and labels it gave); a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
+/// section still exist (with the suggestion and labels it gave, unless the new read gives the same link); a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
 /// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
 struct ReadAgainUpdate {
     let result: ReadResult
@@ -96,6 +96,8 @@ struct ReadAgainUpdate {
             current.accountNumber = number
         } else if let card = number.card, let slot = number.slot, cards.first(where: { $0.id == card })?.slot(slot) != nil {
             current.accountNumber = number
+            // The new read found the same link: its suggestion and labels are the fresh ones.
+            guard result.accountNumber?.card != card || result.accountNumber?.slot != slot else { return }
             current.suggestedFolder = old.suggestedFolder
             current.suggestedByRule = old.suggestedByRule
             current.labels = old.labels

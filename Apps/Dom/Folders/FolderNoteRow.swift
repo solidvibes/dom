@@ -70,6 +70,7 @@ struct FolderNoteRow: View {
                 .foregroundStyle(note == nil ? DomTheme.muted : DomTheme.ink)
                 .frame(minHeight: 44, alignment: .leading)
                 .contentShape(.rect)
+                .accessibilityLabel(note == nil ? "Add a note" : "Edit note")
                 .accessibilityIdentifier("folder-note-edit")
         }
         .padding(padding)

@@ -153,7 +153,7 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 5))
         XCTAssertEqual(text.label, "All about the cars.")
         XCTAssertEqual(try note("Car"), "All about the cars.")
-        XCTAssertEqual(reveal(group("folder-note-edit")).label, "Edit")
+        XCTAssertEqual(reveal(group("folder-note-edit")).label, "Edit note")
 
         reveal(group("folder-note-edit")).tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))

@@ -165,7 +165,7 @@ struct TidyUpkeep {
         // A text not readable now (not downloaded yet) is tried again next run.
         guard let text = text(letter.id) else { return nil }
         var link: NumberSlot?
-        if case .known(_, let slot) = numbers.reading(text: text, companies: NumberReader.companies(sender: letter.sender, full: letter.senderFull)) {
+        if case .known(_, let slot) = numbers.reading(text: text, companies: NumberPlacement.companies(sender: letter.sender, full: letter.senderFull)) {
             link = slot
         }
         checked[letter.id] = NumberCheck(numbers: fingerprint, link: link)

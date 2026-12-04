@@ -30,9 +30,9 @@ final class NumberQuestionTests: XCTestCase {
         XCTAssertTrue(element("New policy 55-310-228").waitForExistence(timeout: 5))
         let first = app.buttons["number-option-0"]
         XCTAssertTrue(first.exists)
-        XCTAssertEqual(first.value as? String, "Selected")
+        XCTAssertTrue(first.isSelected)
         XCTAssertTrue(first.label.contains("Home contents insurance"))
-        XCTAssertNotEqual(app.buttons["number-option-1"].value as? String, "Selected")
+        XCTAssertFalse(app.buttons["number-option-1"].isSelected)
         screenshot("Number question")
     }
 

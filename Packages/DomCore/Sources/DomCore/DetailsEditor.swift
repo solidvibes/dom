@@ -337,7 +337,7 @@ public struct DetailsEditor {
             let suggested = NumberPlacement.folder(card: current, slot: slot, placement: placement)?.path
             for details in waiting {
                 let labels = NumberPlacement.labels(
-                    card: current, slot: slot, company: NumberPlacement.company(of: details), folders: placement.folderPaths
+                    card: current, slot: slot, company: NumberPlacement.company(sender: details.sender, full: details.senderFull), folders: placement.folderPaths
                 )
                 try apply(details.id) {
                     $0.accountNumber?.field = field

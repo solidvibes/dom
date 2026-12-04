@@ -70,7 +70,7 @@ struct CardReader {
     private func labels(for details: DocumentDetails, on card: Card, slot slotID: String) -> [String]? {
         guard let slot = card.slot(slotID) ?? card.slots.first(where: { $0.section?.key == slotID }) else { return nil }
         return NumberPlacement.labels(
-            card: card, slot: slot.id, company: NumberPlacement.company(of: details), folders: (try? folder.folderPaths()) ?? []
+            card: card, slot: slot.id, company: NumberPlacement.company(sender: details.sender, full: details.senderFull), folders: (try? folder.folderPaths()) ?? []
         )
     }
 

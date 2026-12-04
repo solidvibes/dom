@@ -41,14 +41,14 @@ public struct ReadingRequest: Sendable {
         self.today = today
     }
 
-    /// The notes of `places`, in that order, until `maxNoteCharacters` would be passed; the rest are left out.
-    static func budgeted(_ places: [String], note: (String) -> String?) -> [String: String] {
+    /// The notes of `places`, in that order, until `limit` would be passed; the rest are left out.
+    static func budgeted(_ places: [String], limit: Int = maxNoteCharacters, note: (String) -> String?) -> [String: String] {
         var kept: [String: String] = [:]
         var used = 0
         for place in places {
             guard let text = note(place) else { continue }
             used += text.count
-            guard used <= maxNoteCharacters else { break }
+            guard used <= limit else { break }
             kept[place] = text
         }
         return kept
