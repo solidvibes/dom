@@ -23,6 +23,12 @@
   "originalFileName" : "Scan 2026-10-28 at 18.02.11.pdf",
   "pageCount" : 2,
   "payment" : "toPay",
+  "paymentDetails" : {
+    "bic" : "COBADEFFXXX",
+    "iban" : "DE89370400440532013000",
+    "recipient" : "Lichtwerke Europe Sales GmbH",
+    "reference" : "RE-2026-10-4471"
+  },
   "readAt" : "2026-10-28T17:03:40Z",
   "schema" : 1,
   "sender" : "Lichtwerke",

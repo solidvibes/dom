@@ -105,6 +105,9 @@ struct DocumentView: View {
                 }
             }
             DetailsSection(details: details, edit: $edit)
+            if edit == nil {
+                PaymentSection(details: details)
+            }
             if edit != nil {
                 ToDoSection(edit: $edit)
             } else {
