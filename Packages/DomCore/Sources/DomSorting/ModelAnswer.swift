@@ -15,11 +15,14 @@ public struct ReadResult: Equatable, Sendable {
     public var toDo: String?
     /// A place from the list, or one new topic (or employer) inside a top folder; never a new-topic choice itself.
     public var suggestedFolder: String?
+    /// The company's label until the number step or the card step gives the fixed ones.
     public var labels: [String]
     /// To pay, paid, or `nil` for no payment.
     public var payment: PaymentMark?
     /// The id of the rule that set `suggestedFolder`, or `nil` when the model's pick stands.
     public var suggestedByRule: String? = nil
+    /// The number step's answer: the link, or the question to ask.
+    public var accountNumber: AccountNumber? = nil
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
@@ -33,7 +36,7 @@ public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
 public enum ModelAnswer {
     static let fieldNames = [
         "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "toDo", "suggestedFolder",
-        "newSubfolder", "payment", "labels",
+        "newSubfolder", "payment",
     ]
     static let paymentValues = ["toPay", "paid", "none"]
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
@@ -43,7 +46,7 @@ public enum ModelAnswer {
     ///   - places: the places the model was offered (`ReadingRequest.places`).
     ///   - employerArea: the area whose folders are employers (`Work`).
     ///   - folders: folder paths from disk, without Inbox.
-    ///   - labels: labels already in use; a label the model writes in another case takes their spelling.
+    ///   - labels: labels already in use; the company's label takes their spelling.
     ///   - fallbackDate: used when the document has no date (the file's creation date).
     ///   - text: the letter's text; the currency printed by the amount wins over the model's.
     ///   - localCurrency: used when neither the text nor the model names a currency.
@@ -102,7 +105,7 @@ public enum ModelAnswer {
             dueDate: try day("dueDate"),
             toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : $0 },
             suggestedFolder: suggestedFolder,
-            labels: try labels(fields["labels"], sender: sender, folder: suggestedFolder, folders: folders, inUse: inUse),
+            labels: LabelRules.cleaned([KnownCompanies.match(sender: sender, full: senderFull)?.short ?? sender], folders: folders, inUse: inUse),
             payment: try payment(fields["payment"])
         )
         if amount?.corrected == true, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
@@ -112,17 +115,11 @@ public enum ModelAnswer {
         return result
     }
 
-    /// The answer with another suggested folder (a rule's): labels that repeat a part of the new folder are dropped
-    /// (the sender stays first), and the payment rules are applied again for the new folder.
+    /// The answer with another suggested folder (a rule's or a number's); the labels stay, and the payment rules are
+    /// applied again for the new folder.
     public static func refiled(_ result: ReadResult, to folder: String, employerArea: String) -> ReadResult {
         var result = result
         result.suggestedFolder = folder
-        let parts = folder.components(separatedBy: "/")
-        result.labels = result.labels.enumerated()
-            .filter { index, label in
-                (index == 0 && label == result.sender) || !parts.contains { $0.caseInsensitiveCompare(label) == .orderedSame }
-            }
-            .map(\.element)
         applyPaymentRules(&result, employerArea: employerArea)
         return result
     }
@@ -240,30 +237,5 @@ public enum ModelAnswer {
         if name.caseInsensitiveCompare(sender) == .orderedSame { return true }
         guard name.count >= 4, sender.count >= 4 else { return false }
         return name.localizedCaseInsensitiveContains(sender) || sender.localizedCaseInsensitiveContains(name)
-    }
-
-    /// The sender first (when it passes the label rules, even as a part of the folder), then each label cleaned;
-    /// dropped when broken, equal to a part of the folder or a new-topic choice; no duplicates; at most 3.
-    private static func labels(
-        _ value: JSONValue?, sender: String, folder: String?, folders: [String], inUse: [String]
-    ) throws -> [String] {
-        let raw: [String]
-        switch value {
-        case .array(let items):
-            raw = try items.map { item in
-                guard case .string(let label) = item else { throw ModelAnswerError(problem: "labels must be a list of text") }
-                return clean(label)
-            }
-        case .null, nil:
-            raw = []
-        default:
-            throw ModelAnswerError(problem: "labels must be a list of text")
-        }
-        let parts = folder?.components(separatedBy: "/") ?? []
-        let kept = raw.filter { label in
-            guard let cleaned = LabelRules.clean(label, folders: folders) else { return false }
-            return !(parts + [ReadingRequest.newTopic, ReadingRequest.newEmployer]).contains { $0.caseInsensitiveCompare(cleaned) == .orderedSame }
-        }
-        return LabelRules.cleaned([sender] + kept, folders: folders, inUse: inUse)
     }
 }

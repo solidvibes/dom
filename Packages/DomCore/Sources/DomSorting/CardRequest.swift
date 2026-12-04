@@ -54,7 +54,9 @@ public struct CardPickRequest: Sendable {
 
     public var systemPrompt: String {
         let thing = kind.map { "one card per \($0.noun)" } ?? "a card for each thing"
-        let newLine = kind.map { "\"\(Self.new)\" when it is about another \($0.noun) than the cards listed (another \(Self.identityWords($0))). " } ?? ""
+        let newLine = kind.flatMap { kind in
+            Self.identityWords(kind).map { "\"\(Self.new)\" when it is about another \(kind.noun) than the cards listed (another \($0)). " }
+        } ?? ""
         return """
         You read one letter or document for Dom, the owner's personal home organiser. It is filed in \(topFolder), \
         where Dom keeps \(thing). Pick the card the letter is about and the section on that card it gives values for. \
@@ -74,7 +76,9 @@ public struct CardPickRequest: Sendable {
     }
 
     public func userMessage(text: String) -> String {
-        "<document>\n\(text.prefix(ReadingRequest.maxCharacters))\n</document>"
+        let letter = text.prefix(ReadingRequest.maxCharacters)
+        let hint = KnownCompanies.hint(in: String(letter)).map { "\n\n\($0)" } ?? ""
+        return "<document>\n\(letter)\n</document>\(hint)"
     }
 
     public func retryMessage(problem: String) -> String {
@@ -92,13 +96,14 @@ public struct CardPickRequest: Sendable {
         ])
     }
 
-    static func identityWords(_ kind: CardKind) -> String {
+    /// `nil` for a kind with no identity: it never asks about a new card.
+    static func identityWords(_ kind: CardKind) -> String? {
         switch kind {
         case .car: "plate or VIN"
         case .home: "address"
         case .person: "person's name"
         case .employer: "employer"
-        case .company: "company"
+        case .company: nil
         }
     }
 }

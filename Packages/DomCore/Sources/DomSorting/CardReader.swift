@@ -20,7 +20,7 @@ struct CardReader {
     }
 
     enum Result: Equatable, Sendable {
-        /// Card and section filled; `madeMe` when it was a person folder's first card.
+        /// Card and section filled; `madeMe` when it was a folder's first card, made on the spot.
         case filled(CardID, section: String, madeMe: Bool)
         case asked
         case nothing
@@ -58,6 +58,22 @@ struct CardReader {
         return .text(read.text)
     }
 
+    /// The card and section the letter's number links to, when both still exist (in any top folder).
+    func linkedSlot(of details: DocumentDetails) -> (card: Card, slot: CardSlot)? {
+        guard let number = details.accountNumber, let id = number.card, let slotID = number.slot,
+              let card = cards.cards().first(where: { $0.id == id }), let slot = card.slot(slotID)
+        else { return nil }
+        return (card, slot)
+    }
+
+    /// The fixed labels for a letter that filled `slot` of `card`.
+    private func labels(for details: DocumentDetails, on card: Card, slot slotID: String) -> [String]? {
+        guard let slot = card.slot(slotID) ?? card.slots.first(where: { $0.section?.key == slotID }) else { return nil }
+        return NumberPlacement.labels(
+            card: card, slot: slot.id, company: NumberPlacement.company(of: details), folders: (try? folder.folderPaths()) ?? []
+        )
+    }
+
     /// One filed letter. Ollama away ends with `ollamaAway` and writes nothing; every other end marks the letter
     /// `cardsRead` and clears the Read folder again request it started with. A card waiting for iCloud throws
     /// `CardStore.WaitingForICloud`, leaving the letter for a later pass.
@@ -71,7 +87,8 @@ struct CardReader {
         let folderCards = cards.cards(inTopFolder: top)
         let rules = RuleStore(folder: folder).read()
         let kind = CardStore.kind(ofTopFolder: top, cards: folderCards, rules: rules, addressee: details.addressee)
-        guard !folderCards.isEmpty || kind != nil else { return try end(details.id, asked: asked, .nothing, now: now) }
+        let linked = linkedSlot(of: details)
+        guard linked != nil || !folderCards.isEmpty || kind != nil else { return try end(details.id, asked: asked, .nothing, now: now) }
 
         let letterText: String
         switch await text(of: details) {
@@ -80,18 +97,32 @@ struct CardReader {
         case .unreadable: return try end(details.id, asked: asked, .noText, now: now)
         }
 
-        let pickRequest = CardPickRequest(topFolder: top, cards: folderCards, kind: kind, today: today)
-        let picked = await ask(pickRequest.systemPrompt, pickRequest.userMessage(text: letterText), pickRequest.schema, model: model,
-                               retry: pickRequest.retryMessage) { try CardAnswer.pick($0, request: pickRequest) }
-        var failed = picked.failedCalls
-        if picked.ollamaAway { return Ended(result: .nothing, ollamaAway: true, failedCalls: failed) }
-        guard let pick = picked.value, pick.card != .none, let heading = pick.section else {
-            return try end(details.id, asked: asked, .nothing, now: now, failedCalls: failed)
+        var failed: [any Error] = []
+        let heading: String
+        let pick: CardPick
+        var pickedCard: Card?
+        if let linked {
+            heading = linked.slot.heading
+            pick = .card(linked.card.id)
+            pickedCard = linked.card
+        } else {
+            let pickRequest = CardPickRequest(topFolder: top, cards: folderCards, kind: kind, today: today)
+            let picked = await ask(pickRequest.systemPrompt, pickRequest.userMessage(text: letterText), pickRequest.schema, model: model,
+                                   retry: pickRequest.retryMessage) { try CardAnswer.pick($0, request: pickRequest) }
+            failed = picked.failedCalls
+            if picked.ollamaAway { return Ended(result: .nothing, ollamaAway: true, failedCalls: failed) }
+            guard let answer = picked.value, answer.card != .none, let section = answer.section else {
+                return try end(details.id, asked: asked, .nothing, now: now, failedCalls: failed)
+            }
+            heading = section
+            pick = answer.card
+            if case .card(let id) = pick { pickedCard = folderCards.first { $0.id == id } }
         }
 
-        var pickedCard: Card?
-        if case .card(let id) = pick.card { pickedCard = folderCards.first { $0.id == id } }
-        let fieldsRequest = Self.fieldsRequest(heading: heading, card: pickedCard, cards: folderCards, kind: kind, today: today)
+        // A number link is the answer: its card is filled, with no identity to check.
+        let fillKind = linked == nil ? kind : nil
+        let fillCards = linked.map { [$0.card] } ?? folderCards
+        let fieldsRequest = Self.fieldsRequest(heading: heading, card: pickedCard, cards: fillCards, kind: fillKind, today: today)
         let found: CardAnswer.Fields
         if details.factsEdited == true, let facts = details.facts {
             found = CardAnswer.fields(from: facts, request: fieldsRequest)
@@ -108,10 +139,10 @@ struct CardReader {
 
         let letter = CardLetter(details: details)
         let reading = { (card: Card?) in
-            CardReading(letter: letter, slot: Self.slot(for: heading, on: card), values: found.values, identity: found.identity)
+            CardReading(letter: letter, slot: linked?.slot.id ?? Self.slot(for: heading, on: card), values: found.values, identity: found.identity)
         }
         let companyTitle = CardStore.companyRule(ofTopFolder: top, rules: rules, addressee: details.addressee)?.name
-        switch CardFiller.decide(pick: pick.card, reading: reading(pickedCard), kind: kind, cards: folderCards, companyTitle: companyTitle) {
+        switch CardFiller.decide(pick: pick, reading: reading(pickedCard), kind: fillKind, cards: fillCards, companyTitle: companyTitle) {
         case .fill(let id):
             let filled: Card?
             do {
@@ -122,11 +153,17 @@ struct CardReader {
                 return try end(details.id, asked: asked, .notWritable, now: now, failedCalls: failed)
             }
             guard filled != nil else { return Ended(result: .nothing, failedCalls: failed) }
-            return try end(details.id, asked: asked, .filled(id, section: Self.sectionKey(heading), madeMe: false), now: now, failedCalls: failed)
+            return try end(
+                details.id, asked: asked, .filled(id, section: Self.sectionKey(heading), madeMe: false), now: now, failedCalls: failed,
+                labels: filled.flatMap { labels(for: details, on: $0, slot: reading($0).slot) }
+            )
         case .makeFirst(let title):
             let first = try cards.create(kind: kind == .company ? .company : .person, title: title, inTopFolder: top)
-            try cards.write(CardFiller.fill(first, with: reading(first), now: now))
-            return try end(details.id, asked: asked, .filled(first.id, section: Self.sectionKey(heading), madeMe: true), now: now, failedCalls: failed)
+            let made = try cards.write(CardFiller.fill(first, with: reading(first), now: now))
+            return try end(
+                details.id, asked: asked, .filled(first.id, section: Self.sectionKey(heading), madeMe: true), now: now, failedCalls: failed,
+                labels: labels(for: details, on: made, slot: reading(made).slot)
+            )
         case .ask(var question):
             question.slot = Self.slot(for: heading, on: nil)
             return try end(details.id, asked: asked, .asked, now: now, failedCalls: failed, question: question)
@@ -183,16 +220,18 @@ struct CardReader {
         return CardSections.section(named: name)?.key ?? CardSections.section(named: base)?.key ?? "own"
     }
 
-    /// Marks the letter read for cards, read again just before the write: `cardsRead`, the question (or none), and
-    /// the Read folder again request this step picked up cleared (a newer one stays).
+    /// Marks the letter read for cards, read again just before the write: `cardsRead`, the question (or none), the
+    /// fixed labels of the card it filled (only when they change), and the Read folder again request this step
+    /// picked up cleared (a newer one stays).
     private func end(
         _ id: DocumentID, asked: Date?, _ result: Result, now: Date, failedCalls: [any Error] = [],
-        question: CardQuestion? = nil
+        question: CardQuestion? = nil, labels: [String]? = nil
     ) throws -> Ended {
         guard var current = try store.read(id) else { return Ended(result: result, failedCalls: failedCalls) }
         let before = current
         current.cardsRead = now
         current.cardQuestion = question
+        if let labels, (current.labels ?? []) != labels { current.labels = labels.isEmpty ? nil : labels }
         if current.readCardsAgain == asked { current.readCardsAgain = nil }
         guard current != before else { return Ended(result: result, failedCalls: failedCalls) }
         try store.write(current)
@@ -200,7 +239,7 @@ struct CardReader {
     }
 
     /// An answer that doesn't check out is asked once more; `nil` after a second failure or a timeout.
-    private func ask<Value: Sendable>(
+    func ask<Value: Sendable>(
         _ system: String, _ user: String, _ schema: JSONValue, model: String, retry: (String) -> String,
         validate: (String) throws -> Value
     ) async -> Asked<Value> {

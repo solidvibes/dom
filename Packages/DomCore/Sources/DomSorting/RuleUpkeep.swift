@@ -1,10 +1,10 @@
 import DomCore
 import Foundation
 
-/// Applies the sorting rules: to a first read's answer, and to ready letters in Inbox when the rules changed. For
-/// rules it changes only `suggestedFolder`, `suggestedByRule` and the suggestion tag; never renames, never asks the
-/// full question again. Pause, iCloud waits and the log stay with the sorter: `run` returns what it wrote and what
-/// failed.
+/// Applies the sorting rules: to a first read's answer, and to ready letters in Inbox when the rules changed (not
+/// those a number decides). For rules it changes only `suggestedFolder`, `suggestedByRule` and the suggestion tag;
+/// never renames, never asks the full question again. Pause, iCloud waits and the log stay with the sorter: `run`
+/// returns what it wrote and what failed.
 struct RuleUpkeep {
     struct Outcome: Sendable {
         /// Every letter was checked; the rules count as applied.
@@ -63,6 +63,8 @@ struct RuleUpkeep {
                 outcome.complete = false
                 break
             }
+            // A number decides before a rule: linked letters and open questions are left alone.
+            if let number = details.accountNumber, number.card != nil || number.isOpen { continue }
             var suggestion = details.suggestedFolder
             let rule = rules.firstMatch(sender: details.sender, senderFull: details.senderFull, addressee: details.addressee, folders: folders)
             if let rule {

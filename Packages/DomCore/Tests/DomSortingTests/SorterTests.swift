@@ -344,12 +344,12 @@ struct SorterTests {
         #expect(details.readWith == ReadWith(model: "mistral", ocr: false))
         #expect(details.reminder == ExternalItem(externalID: "reminder-1"))
         #expect(details.calendarEvent == ExternalItem(externalID: "event-1"))
-        #expect(details.labels == ["Lichtwerke", "Electricity"])
-        #expect(details.labelTags == ["Lichtwerke", "Electricity"])
+        #expect(details.labels == ["Lichtwerke"])
+        #expect(details.labelTags == ["Lichtwerke"])
         #expect(details.payment == .toPay)
         #expect(details.paymentByOwner == nil)
         #expect(FileManager.default.fileExists(atPath: h.folder.textURL(for: details.id).path(percentEncoded: false)))
-        #expect(try h.tags(Harness.sortedName) == ["Apartment", "Lichtwerke", "Electricity"])
+        #expect(try h.tags(Harness.sortedName) == ["Apartment", "Lichtwerke"])
         #expect(h.toDo.reminders.map(\.notes) == ["\(Harness.sortedName)\ndom://document/\(details.id.hex)"])
         #expect(h.toDo.events.count == 1)
         #expect(h.model.calls.count == 1)
@@ -370,14 +370,14 @@ struct SorterTests {
         #expect(try Data(contentsOf: h.inboxURL(details.fileName)) == bytes)
     }
 
-    @Test func newSubfolderIsOnlySuggestedAndLabelsReuseTheSpellingInUse() async throws {
+    @Test func newSubfolderIsOnlySuggestedAndTheCompanyLabelReusesTheSpellingInUse() async throws {
         let h = try Harness()
         try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Work/Norvik GmbH"), withIntermediateDirectories: true)
         try h.inboxFile("Scan 1.pdf", "Made-up electricity bill")
         await h.sorter().sortInbox()
         let first = try #require(try h.details().first)
         var labelled = first
-        labelled.labels = ["Payroll"]
+        labelled.labels = ["MUSTERFIRMA"]
         try DetailsStore(folder: h.folder).write(labelled)
 
         try h.inboxFile("Scan 2.pdf", "Made-up payslip")
@@ -385,11 +385,10 @@ struct SorterTests {
 
         let prompt = try #require(h.model.calls.last?.first?.content)
         #expect(prompt.contains("- Work/Norvik GmbH"))
-        #expect(prompt.contains("Reuse a label from this list when one fits: Payroll."))
         let payslip = try #require(try h.details().first { $0.type == "Payslip" })
         #expect(payslip.suggestedFolder == "Work/Musterfirma GmbH")
-        #expect(payslip.labels == ["Musterfirma", "Payroll"])
-        #expect(try h.tags(payslip.fileName) == ["Work › Musterfirma GmbH", "Musterfirma", "Payroll"])
+        #expect(payslip.labels == ["MUSTERFIRMA"])
+        #expect(try h.tags(payslip.fileName) == ["Work › Musterfirma GmbH", "MUSTERFIRMA"])
         #expect(try h.folder.folderPaths().contains("Work/Musterfirma GmbH") == false)
         #expect(payslip.folder == "Inbox")
     }
@@ -529,7 +528,7 @@ struct SorterTests {
         let details = try #require(try h.details().first)
         #expect(details.fileName == "Power October.pdf")
         #expect(details.done == Done(renamed: true, tagged: true, reminder: true, event: true))
-        #expect(try h.tags("Power October.pdf") == ["Apartment", "Lichtwerke", "Electricity"])
+        #expect(try h.tags("Power October.pdf") == ["Apartment", "Lichtwerke"])
         #expect(h.model.calls.count == 1)
         #expect(h.toDo.reminders.count == 1)
     }

@@ -65,8 +65,8 @@ struct RuleSuggestionTests {
         #expect(details.suggestedFolder == "Apartment/Energy")
         #expect(details.suggestedByRule == rule.id)
         #expect(details.addressee == "Max Mustermann")
-        #expect(details.labels == ["Lichtwerke", "Electricity"])
-        #expect(try h.tags(details.fileName) == ["Apartment › Energy", "Lichtwerke", "Electricity"])
+        #expect(details.labels == ["Lichtwerke"])
+        #expect(try h.tags(details.fileName) == ["Apartment › Energy", "Lichtwerke"])
         #expect(h.model.topicCalls.isEmpty)
     }
 
@@ -184,7 +184,7 @@ struct RuleSuggestionTests {
         #expect(details.fileName == first.fileName)
         #expect(details.labels == first.labels)
         #expect(try h.inboxNames() == [first.fileName])
-        #expect(try h.tags(first.fileName) == ["Lichtwerke", "Electricity", "Apartment › Energy"])
+        #expect(try h.tags(first.fileName) == ["Lichtwerke", "Apartment › Energy"])
         #expect(h.model.calls.count == 1, "The full question isn't asked again")
     }
 

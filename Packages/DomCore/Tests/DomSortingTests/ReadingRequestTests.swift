@@ -20,7 +20,7 @@ struct ReadingRequestTests {
         #expect(request.systemPrompt.contains("Pick \"<area>/+ new topic\" only when no listed topic in that area fits"))
         #expect(request.systemPrompt.contains("- payment: toPay only when the letter asks the owner to pay money now"))
         #expect(request.systemPrompt.contains("Always pick the most specific folder: a topic, never just an area or an employer."))
-        #expect(request.systemPrompt.contains("the sender is added for you"))
+        #expect(!request.systemPrompt.contains("labels"))
     }
 
     @Test func schemaRequiresEveryFieldAndListsOnlyLeafPlaces() throws {
@@ -29,7 +29,7 @@ struct ReadingRequestTests {
               case .object(let properties) = schema["properties"],
               case .object(let folder) = properties["suggestedFolder"]
         else { Issue.record("schema shape"); return }
-        #expect(required.count == 13)
+        #expect(required.count == 12)
         #expect(required.contains(.string("payment")))
         #expect(required.contains(.string("addressee")))
         #expect(properties["addressee"] == .object(["type": .array([.string("string"), .string("null")])]))
@@ -40,8 +40,8 @@ struct ReadingRequestTests {
         #expect(folder["enum"] == .array((apartment + ["Apartment/+ new topic", "Holidays", "Other"]).map(JSONValue.string)))
         #expect(properties["newSubfolder"] == .object(["type": .array([.string("string"), .string("null")])]))
         #expect(properties["payment"] == .object(["type": .string("string"), "enum": .array([.string("toPay"), .string("paid"), .string("none")])]))
-        guard case .object(let labels) = properties["labels"] else { Issue.record("labels shape"); return }
-        #expect(labels["maxItems"] == .integer(3))
+        #expect(properties["labels"] == nil)
+        #expect(!required.contains(.string("labels")))
     }
 
     @Test func oldFoldersAreNotOffered() {
@@ -75,17 +75,19 @@ struct ReadingRequestTests {
         #expect(!request.places.contains("Work/Company 30"))
     }
 
-    @Test func promptAsksToReuseLabelsInUseAndKeepsLabelsApartFromFolders() {
+    @Test func labelsInUseAreCappedAndNotInThePrompt() {
         let labels = (1...50).map { "Label \($0)" }
         let request = ReadingRequest(topics: .starter, folders: ["Work", "Work/Norvik GmbH"], labels: labels, today: today)
         #expect(request.labels.count == ReadingRequest.maxLabels)
         #expect(request.systemPrompt.contains("- Work/Norvik GmbH: an employer"))
-        #expect(request.systemPrompt.contains("- newSubfolder: when suggestedFolder ends in"))
         #expect(request.systemPrompt.contains("- Work/+ new employer\n"))
-        #expect(request.systemPrompt.contains("Don't repeat the folder's names as labels."))
-        #expect(request.systemPrompt.contains("Reuse a label from this list when one fits: Label 1, "))
-        #expect(!request.systemPrompt.contains("Label 41"))
-        #expect(!self.request.systemPrompt.contains("Reuse a label"))
+        #expect(!request.systemPrompt.contains("Label 1"))
+    }
+
+    @Test func knownCompaniesInTheLetterAreHintedOutsideTheDocument() {
+        let hinted = request.userMessage(text: "Versicherungsschein-Nr. 40-112-993\nVHV Allgemeine Versicherung AG")
+        #expect(hinted.contains("</document>\n\nKnown companies in this letter: VHV"))
+        #expect(request.userMessage(text: "A letter from Example Ventures").hasSuffix("</document>"))
     }
 
     @Test func textIsCapped() {

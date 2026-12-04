@@ -22,7 +22,6 @@ struct ModelAnswerTests {
             "suggestedFolder": "\"Apartment\"",
             "newSubfolder": "null",
             "payment": "\"toPay\"",
-            "labels": "[\"Stadtwerke\"]",
         ]
         fields.merge(overrides) { _, new in new }
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
@@ -43,7 +42,7 @@ struct ModelAnswerTests {
             sender: "Stadtwerke Musterstadt", senderFull: "Stadtwerke Musterstadt GmbH", type: "Electricity bill",
             subject: "October", documentDate: Day(year: 2026, month: 10, day: 28)!,
             amount: Amount(minor: 8420, currency: "EUR"), dueDate: Day(year: 2026, month: 11, day: 15)!,
-            toDo: "Pay Stadtwerke €84.20", suggestedFolder: "Apartment", labels: ["Stadtwerke Musterstadt", "Stadtwerke"],
+            toDo: "Pay Stadtwerke €84.20", suggestedFolder: "Apartment", labels: ["Stadtwerke Musterstadt"],
             payment: .toPay
         ))
     }
@@ -117,17 +116,17 @@ struct ModelAnswerTests {
         #expect(try folder("Holidays", new: "Spain") == "Other")
     }
 
-    @Test func labelsAreCleanedAndNeverRepeatTheFolder() throws {
-        let json = answer([
-            "suggestedFolder": "\"Work/Norvik GmbH\"",
-            "labels": "[\"norvik gmbh\", \"payroll\", \"Work\", \"Inbox\", \"Payroll\", \"one two three four five\", \"Pay\\nslip\", \"Tax\"]",
-        ])
-        let result = try validate(json, folders: paths, labels: ["Payroll"])
-        #expect(result.labels == ["Stadtwerke Musterstadt", "Payroll", "Pay slip"])
-        #expect(try validate(answer(["labels": "null"])).labels == ["Stadtwerke Musterstadt"])
-        #expect(throws: ModelAnswerError(problem: "labels must be a list of text")) { try validate(answer(["labels": "[1, 2]"])) }
-        #expect(throws: ModelAnswerError(problem: "labels must be a list of text")) { try validate(answer(["labels": "\"Tax\""])) }
+    @Test func theOnlyLabelIsTheCompanyAndTheModelGivesNone() throws {
+        let json = answer(["suggestedFolder": "\"Work/Norvik GmbH\"", "labels": "[\"payroll\", \"Tax\"]"])
+        #expect(try validate(json, folders: paths, labels: ["Stadtwerke musterstadt"]).labels == ["Stadtwerke musterstadt"])
+        #expect(try validate(answer()).labels == ["Stadtwerke Musterstadt"])
         #expect(throws: ModelAnswerError.self) { try validate(answer(["newSubfolder": "42"])) }
+    }
+
+    @Test func aKnownCompanyLabelsWithItsShortName() throws {
+        let known = try validate(answer(["sender": "\"VHV Versicherungen\"", "senderFull": "null"]))
+        #expect(known.labels == ["VHV"])
+        #expect(known.sender == "VHV Versicherungen")
     }
 
     @Test func amounts() throws {
@@ -257,23 +256,11 @@ struct ModelAnswerTests {
         #expect(try topic("Car/Kestrel", new: nil) == "Other")
     }
 
-    @Test func theChoiceIsNeverInTheLabels() throws {
-        let json = answer([
-            "suggestedFolder": "\"Car/+ new topic\"", "newSubfolder": "null", "labels": "[\"+ new topic\", \"Parking\"]",
-        ])
-        let result = try validate(json, folders: topicPaths)
-        #expect(result.suggestedFolder == "Car")
-        #expect(!result.labels.contains { $0.contains("+") })
-    }
-
-    @Test func theSenderComesFirstAlsoWhenItIsAFolderPart() throws {
-        let json = answer([
-            "suggestedFolder": "\"Work/Norvik GmbH\"", "sender": "\"Norvik GmbH\"", "senderFull": "null",
-            "labels": "[\"Payroll\", \"Norvik GmbH\", \"Anna\", \"Tax\"]",
-        ])
-        #expect(try validate(json, folders: topicPaths).labels == ["Norvik GmbH", "Payroll", "Anna"])
-        let long = answer(["sender": "\"One Two Three Four Five\"", "labels": "[\"Energy\"]"])
-        #expect(try validate(long).labels == ["Energy"])
+    @Test func theSenderIsTheLabelAlsoWhenItIsAFolderPartButNotATopFolder() throws {
+        let json = answer(["suggestedFolder": "\"Work/Norvik GmbH\"", "sender": "\"Norvik GmbH\"", "senderFull": "null"])
+        #expect(try validate(json, folders: topicPaths).labels == ["Norvik GmbH"])
+        #expect(try validate(answer(["sender": "\"Work\""])).labels.isEmpty)
+        #expect(try validate(answer(["sender": "\"One Two Three Four Five\""])).labels.isEmpty)
     }
 
     // MARK: Addressee and a rule's folder
@@ -290,17 +277,11 @@ struct ModelAnswerTests {
         }
     }
 
-    @Test func refiledDropsLabelsThatRepeatTheNewFolderAndKeepsTheSenderFirst() throws {
-        let result = try validate(answer([
-            "sender": "\"Kestrel\"", "suggestedFolder": "\"Other\"", "labels": "[\"insurance\", \"Anna\"]",
-        ]))
-        #expect(result.labels == ["Kestrel", "insurance", "Anna"])
+    @Test func refiledKeepsTheLabelsBecauseTheyAreFixed() throws {
+        let result = try validate(answer(["sender": "\"Kestrel\"", "suggestedFolder": "\"Other\""]))
         let refiled = ModelAnswer.refiled(result, to: "Car/Insurance", employerArea: "Work")
         #expect(refiled.suggestedFolder == "Car/Insurance")
-        #expect(refiled.labels == ["Kestrel", "Anna"])
-
-        let named = try validate(answer(["sender": "\"Insurance\"", "labels": "[\"Anna\"]"]))
-        #expect(ModelAnswer.refiled(named, to: "Car/Insurance", employerArea: "Work").labels == ["Insurance", "Anna"])
+        #expect(refiled.labels == ["Kestrel"])
     }
 
     @Test func refiledAppliesThePaymentRulesForTheNewFolder() throws {

@@ -9,6 +9,13 @@ public struct NumberSlot: Hashable, Sendable {
     /// The section's number field.
     public let field: String
 
+    public init(card: CardID, topFolder: String, slot: String, field: String) {
+        self.card = card
+        self.topFolder = topFolder
+        self.slot = slot
+        self.field = field
+    }
+
     /// Whether a number of this kind may be written to the section.
     public func fits(_ kind: AccountNumberKind) -> Bool {
         kind.fields.contains(field)
