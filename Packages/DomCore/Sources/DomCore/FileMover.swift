@@ -12,14 +12,14 @@ public enum FileMover {
     }
 
     /// The first free name for `destination`. A name taken only by `source` itself counts as free,
-    /// so a file is never renamed to a " (2)" of itself.
+    /// so a file is never renamed to a " (2)" of itself; one held by an iCloud placeholder counts as taken.
     public static func uniqueURL(for destination: URL, movingFrom source: URL) -> URL {
         let folder = destination.deletingLastPathComponent()
         let base = destination.deletingPathExtension().lastPathComponent
         let ext = destination.pathExtension
         var candidate = destination
         var number = 2
-        while exists(candidate) && !isSameItem(source, candidate) {
+        while isTaken(candidate) && !isSameItem(source, candidate) {
             let name = "\(base) (\(number))"
             candidate = folder.appending(path: ext.isEmpty ? name : "\(name).\(ext)", directoryHint: .notDirectory)
             number += 1
@@ -27,8 +27,11 @@ public enum FileMover {
         return candidate
     }
 
-    private static func exists(_ url: URL) -> Bool {
-        FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+    /// A file, or iCloud's placeholder for one not yet downloaded, has this name.
+    static func isTaken(_ url: URL) -> Bool {
+        let fileManager = FileManager.default
+        return fileManager.fileExists(atPath: url.path(percentEncoded: false))
+            || fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false))
     }
 
     /// Read fresh: a URL caches its resource values, and the file at a path changes with every move.

@@ -36,6 +36,26 @@ struct LibrarySnapshotTests {
         #expect(snapshot.fileRequests == [unread: FileRequest(folder: "Apartment/Insurance", asked: asked)])
     }
 
+    @Test func theCacheIsUsedOnlyWhileNothingChanged() throws {
+        let t = try TidyFixture()
+        try t.letter("Kestrel 2019.pdf")
+        try t.writeGuesses()
+        let made = try CardStore(folder: t.f.folder).create(kind: .car, title: "VW Golf", inTopFolder: "Car")
+
+        let first = try #require(LibrarySnapshot.read(Library(folder: t.f.folder), index: SearchIndex()))
+        let same = try #require(LibrarySnapshot.read(first.library, index: first.index, cache: first.cache))
+        #expect(same.cards == first.cards)
+        #expect(same.tidySuggestions == first.tidySuggestions)
+
+        let url = t.f.folder.url(of: made.path)
+        try (try String(contentsOf: url, encoding: .utf8) + "\nMy own note.\n").write(to: url, atomically: true, encoding: .utf8)
+        try TidyGuesses().write(in: t.f.folder)
+        let changed = try #require(LibrarySnapshot.read(same.library, index: same.index, cache: same.cache))
+        #expect(changed.cards.first?.file.text.contains("My own note.") == true)
+        #expect(changed.tidySuggestions.isEmpty)
+        #expect(first.tidySuggestions.map(\.from.path) == ["Car/Kestrel"])
+    }
+
     @Test func aFolderThatCantBeReadGivesNothing() throws {
         let temp = try TempFolder()
         let notAFolder = try temp.file("Dom")

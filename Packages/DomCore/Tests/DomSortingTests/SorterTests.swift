@@ -182,6 +182,7 @@ final class FakeToDo: ToDoWriting {
 
     private struct State {
         var access = ToDoAccess(reminders: true, calendar: true)
+        var failing = false
         var reminders: [ToDoItem] = []
         var events: [ToDoItem] = []
         var deadlineCalls: [DeadlineCall] = []
@@ -192,6 +193,12 @@ final class FakeToDo: ToDoWriting {
     var access: ToDoAccess {
         get { state.withLock { $0.access } }
         set { state.withLock { $0.access = newValue } }
+    }
+
+    /// Reminders and events throw, as with no account on this Mac.
+    var failing: Bool {
+        get { state.withLock { $0.failing } }
+        set { state.withLock { $0.failing = newValue } }
     }
 
     var reminders: [ToDoItem] { state.withLock { $0.reminders } }
@@ -223,7 +230,8 @@ final class FakeToDo: ToDoWriting {
     }
 
     func saveReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem? {
-        state.withLock { state in
+        try state.withLock { state in
+            if state.failing { throw ToDoWriterError.noReminderAccount }
             guard state.access.reminders else { return nil }
             state.reminders.append(item)
             return ExternalItem(externalID: "reminder-\(state.reminders.count)")
@@ -231,7 +239,8 @@ final class FakeToDo: ToDoWriting {
     }
 
     func saveEvent(_ item: ToDoItem) async throws -> ExternalItem? {
-        state.withLock { state in
+        try state.withLock { state in
+            if state.failing { throw ToDoWriterError.noCalendarAccount }
             guard state.access.calendar else { return nil }
             state.events.append(item)
             return ExternalItem(externalID: "event-\(state.events.count)")

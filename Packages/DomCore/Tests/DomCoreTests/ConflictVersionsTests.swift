@@ -97,4 +97,21 @@ struct ConflictVersionsTests {
         try store.write(next)
         #expect(try store.read(id)?.toDo == "Pay Lichtwerke")
     }
+
+    @Test func aMergeThatChangesNothingWritesNothing() throws {
+        let temp = try TempFolder()
+        let folder = DomFolder(root: temp.url)
+        try DetailsStore(folder: folder).write(letter(sender: "Stadtwerke"))
+        let url = folder.detailsURL(for: id)
+        let other = temp.url.appending(path: "elsewhere.json")
+        try FileManager.default.copyItem(at: url, to: other)
+        let fileNumber = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.systemFileNumber] as? Int
+        let fake = FakeVersions()
+        fake.versions = [.init(url: other, modified: current - 60, isLocal: true)]
+        let store = DetailsStore(folder: folder, conflicts: fake.seam(currentModified: current))
+
+        #expect(try store.read(id)?.sender == "Stadtwerke")
+        #expect(fake.resolved == [other])
+        #expect(try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.systemFileNumber] as? Int == fileNumber)
+    }
 }

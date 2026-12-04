@@ -976,7 +976,8 @@ public actor Sorter {
     }
 
     /// Each step once; its flag is written right after it succeeds. No access → no flag, tried again later. Then the
-    /// owner's filing request, if any, once the letter has its name; Read again (`fileRequest: false`) never acts on one.
+    /// owner's filing request, if any, once the letter has its name and its to-dos; Read again (`fileRequest: false`)
+    /// never acts on one. A to-do not saved keeps the letter in Inbox, so this runs again next pass.
     private func finish(_ details: DocumentDetails, at url: URL, fileRequest: Bool = true) async throws {
         var details = details
         let target = folder.inbox.appending(
@@ -1032,7 +1033,7 @@ public actor Sorter {
             log.info("\(details.id.short, privacy: .public) renamed")
         }
 
-        if fileRequest, details.done.renamed, exists(current), let carried = try carryOutFileRequest(details.id, at: current) {
+        if fileRequest, details.done.renamed, details.done.reminder, details.done.event, exists(current), let carried = try carryOutFileRequest(details.id, at: current) {
             details = carried.details
             current = carried.url
         }

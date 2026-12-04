@@ -108,9 +108,8 @@ final class FilingModel {
         guard let folder = app.folder else { return false }
         let offer = ruleOffer(for: item, filedIn: path)
         await recordNumberAnswer(for: item, filedIn: path)
-        do {
-            _ = try Filer(folder: folder).file(item, in: path)
-        } catch {
+        let outcome = await Task.detached { Result { try Filer(folder: folder).file(item, in: path) } }.value
+        if case .failure(let error) = outcome {
             app.notice = switch error as? FilerError {
             case .noSuchFolder:
                 Notice(title: "That folder was renamed", message: "Pick it again. The letter is still in Inbox.")
@@ -324,7 +323,8 @@ final class FilingModel {
         guard let folder = app.folder, !isFilingAll else { return }
         isFilingAll = true
         defer { isFilingAll = false }
-        let filings = Filer(folder: folder).fileAllAsSuggested(fileableAsSuggested)
+        let items = fileableAsSuggested
+        let filings = await Task.detached { Filer(folder: folder).fileAllAsSuggested(items) }.value
         await app.refresh()
         guard !filings.isEmpty else { return }
         app.filedCount += 1
@@ -334,12 +334,12 @@ final class FilingModel {
     /// Moves a filed letter into another folder, making it when it is new; Undo puts it back.
     func move(_ item: LibraryItem, to path: FolderPath) async {
         guard let folder = app.folder else { return }
-        do {
-            let filing = try Filer(folder: folder).file(item, in: path)
+        switch await Task.detached(operation: { Result { try Filer(folder: folder).file(item, in: path) } }).value {
+        case .success(let filing):
             app.filedCount += 1
             remember(path)
             offerUndo(UndoOffer(filings: [filing], message: "Moved to \(path.name)"))
-        } catch {
+        case .failure(let error):
             app.notice = switch error as? FilerError {
             case .folderNameTooLong:
                 Notice(title: "That folder name is too long", message: "Folder names can be up to \(FolderPath.maxNameLength) characters.")
@@ -389,9 +389,8 @@ final class FilingModel {
             await app.refresh()
             return
         }
-        do {
-            try Filer(folder: folder).undo(offer.filings)
-        } catch {
+        let filings = offer.filings
+        if case .failure = await Task.detached(operation: { Result { try Filer(folder: folder).undo(filings) } }).value {
             app.notice = Notice(title: "Couldn't undo", message: "Some letters stayed in their folders. You can move them back in Files.")
         }
         await app.refresh()

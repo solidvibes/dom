@@ -41,6 +41,16 @@ jobs:
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "site=$site" >> "$GITHUB_OUTPUT"
 
+  # Grep rules the compiler can't check (scripts/guards.sh); cheap, so it runs on every pull request.
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/guards.sh
+
   # The iPhone and Mac builds run side by side on two Macs; the run takes as long as the slower one.
   ios:
     name: app · iPhone

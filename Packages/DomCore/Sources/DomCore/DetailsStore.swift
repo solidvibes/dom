@@ -223,7 +223,8 @@ extension ConflictVersions {
     /// Conflict versions on this device that decode are merged (by `merge`, with the current version) and
     /// resolved; any other stays unresolved and the current version is read as it is, so a conflict never makes the
     /// file unreadable. While one not on this device yet is newer than the current version, nothing is written (a
-    /// write would make the current version win over it) and iCloud is asked for it. Returns whether writing is safe.
+    /// write would make the current version win over it) and iCloud is asked for it. The file is written only when the
+    /// merge differs from it. Returns whether writing is safe.
     func mergeAndResolve<Value>(
         _ url: URL, decode: (Data) throws -> Value, encode: (Value) throws -> Data,
         merge: ([(value: Value, modified: Date)]) -> Value
@@ -241,9 +242,12 @@ extension ConflictVersions {
             return (version, value)
         }
         guard !readable.isEmpty else { return true }
-        let current = (value: try decode(try Coordinated.read(url)), modified: currentModified)
-        let merged = [current] + readable.map { (value: $0.value, modified: $0.version.modified ?? .distantPast) }
-        try Coordinated.replace(url, with: try encode(merge(merged)))
+        let currentData = try Coordinated.read(url)
+        let current = (value: try decode(currentData), modified: currentModified)
+        let merged = try encode(merge([current] + readable.map { (value: $0.value, modified: $0.version.modified ?? .distantPast) }))
+        if merged != currentData {
+            try Coordinated.replace(url, with: merged)
+        }
         for (version, _) in readable {
             resolve(url, version.url)
         }
