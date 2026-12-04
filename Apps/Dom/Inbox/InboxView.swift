@@ -84,6 +84,12 @@ struct InboxContent: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
+            if let line = model.readerLine {
+                ReaderLineView(line: line)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
             if !ready.isEmpty {
                 Section {
                     ForEach(ready) { item in
@@ -126,6 +132,7 @@ struct InboxContent: View {
         // Under Reduce Motion rows change in place: a List can't fade a row out without the rows below sliding up.
         .animation(reduceMotion ? nil : .snappy, value: inbox.map(\.id))
         .animation(reduceMotion ? nil : .snappy, value: RuleIdeaCard.isShown(model.filing))
+        .animation(reduceMotion ? nil : .snappy, value: model.readerLine)
         .refreshable { await model.refresh() }
     }
 }

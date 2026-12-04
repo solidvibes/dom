@@ -608,7 +608,7 @@ struct TidyUpkeepTests {
     @Test func theSorterDoesNotGuessWhenPaused() async throws {
         try letter(1, in: "Car/Kestrel")
         let sorter = sorter()
-        await sorter.pause()
+        await sorter.pause(.paused)
         await sorter.sortInbox()
         #expect(guesser.calls.isEmpty)
     }

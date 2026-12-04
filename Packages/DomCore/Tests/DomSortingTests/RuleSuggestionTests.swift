@@ -240,7 +240,7 @@ struct RuleSuggestionTests {
         h.model.topicAnswer = #"{"topic": "Fines"}"#
         let gate = TopicGate(h.model)
         let sorter = gatedSorter(gate)
-        gate.onFirstTopic = { await sorter.pause() }
+        gate.onFirstTopic = { await sorter.pause(.paused) }
         await sorter.sortInbox()
 
         #expect(try suggestion(ids[0]) == "Car/Fines")

@@ -343,6 +343,7 @@ struct SettingsView: View {
             if let heartbeat = model.heartbeat {
                 row("Last letter", heartbeat.lastReadAt.map { DomFormat.time($0) } ?? "None yet")
                 row("AI model", heartbeat.model ?? "Not known yet")
+                row("AI model answers", modelAnswers)
                 row("Mac", heartbeat.hostName)
             }
         } header: {
@@ -360,6 +361,17 @@ struct SettingsView: View {
         case .on: "Running"
         case .off(let since): "Off since \(DomFormat.time(since))"
         case .neverSeen: "Not seen yet"
+        }
+    }
+
+    private var modelAnswers: String {
+        switch ModelAnswers.make(heartbeat: model.heartbeat, now: .now) {
+        case .yes: "Yes"
+        case .no(.cannotReachModel): "No: Ollama isn't running"
+        case .no(.chooseModel): "No: no model chosen"
+        case .no(.modelNotInstalled): "No: model not installed"
+        case .no(.onlineModel): "No: runs online"
+        case .no, .notKnown: "Not known"
         }
     }
 

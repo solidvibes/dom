@@ -23,11 +23,35 @@ public struct ReaderHeartbeat: Codable, Equatable, Sendable {
     /// Written once by the reader that first fills cards: letters brought in from then on are read for cards once
     /// filed; older ones only through Read folder again.
     public var cardsSince: Date?
+    /// What the reader was doing when it last wrote; `nil` from a reader that doesn't write it, or a kind Dom doesn't know.
+    public var state: ReaderState?
 
     public init(hostName: String, heartbeat: Date, lastReadAt: Date?) {
         self.hostName = hostName
         self.heartbeat = heartbeat
         self.lastReadAt = lastReadAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case hostName, heartbeat, lastReadAt, unreadable, reading, queue, syncing, model, readerID, readerName, cardsSince, state
+    }
+
+    /// `state` is decoded on its own: a kind Dom doesn't know yet reads as `nil` and every other field stays, so the
+    /// file never reads as "no heartbeat" and lets another Mac take the role.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        hostName = try values.decode(String.self, forKey: .hostName)
+        heartbeat = try values.decode(Date.self, forKey: .heartbeat)
+        lastReadAt = try values.decodeIfPresent(Date.self, forKey: .lastReadAt)
+        unreadable = try values.decodeIfPresent([String].self, forKey: .unreadable)
+        reading = try values.decodeIfPresent(DocumentID.self, forKey: .reading)
+        queue = try values.decodeIfPresent([DocumentID].self, forKey: .queue)
+        syncing = try values.decodeIfPresent([DocumentID].self, forKey: .syncing)
+        model = try values.decodeIfPresent(String.self, forKey: .model)
+        readerID = try values.decodeIfPresent(String.self, forKey: .readerID)
+        readerName = try values.decodeIfPresent(String.self, forKey: .readerName)
+        cardsSince = try values.decodeIfPresent(Date.self, forKey: .cardsSince)
+        state = try? values.decodeIfPresent(ReaderState.self, forKey: .state)
     }
 
     /// Posted by Dom on the Mac after asking for a read again, so Dom Sorter starts a pass at once.
@@ -64,6 +88,62 @@ public struct ReaderHeartbeat: Codable, Equatable, Sendable {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }()
+}
+
+/// What the reader is doing, as written into `sorter.json`: enum values and counts only, never a name or an amount.
+/// `{"kind": "reading", "current": 2, "total": 5}`, or `{"kind": "idle"}`.
+public enum ReaderState: Codable, Equatable, Sendable {
+    /// Nothing waits and the model answered.
+    case idle
+    case reading(current: Int, total: Int)
+    case cannotReachModel
+    case chooseModel
+    case modelNotInstalled
+    /// The chosen model runs online, so nothing is sent to it.
+    case onlineModel
+    case paused
+    case off
+    /// This Mac's own state only: a reader that can't open the folder can't write the file.
+    case cannotOpenFolder
+
+    private enum CodingKeys: String, CodingKey { case kind, current, total }
+
+    private enum Kind: String, Codable {
+        case idle, reading, cannotReachModel, chooseModel, modelNotInstalled, onlineModel, paused, off, cannotOpenFolder
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        switch try values.decode(Kind.self, forKey: .kind) {
+        case .idle: self = .idle
+        case .reading: self = .reading(current: try values.decode(Int.self, forKey: .current), total: try values.decode(Int.self, forKey: .total))
+        case .cannotReachModel: self = .cannotReachModel
+        case .chooseModel: self = .chooseModel
+        case .modelNotInstalled: self = .modelNotInstalled
+        case .onlineModel: self = .onlineModel
+        case .paused: self = .paused
+        case .off: self = .off
+        case .cannotOpenFolder: self = .cannotOpenFolder
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .idle: try values.encode(Kind.idle, forKey: .kind)
+        case .reading(let current, let total):
+            try values.encode(Kind.reading, forKey: .kind)
+            try values.encode(current, forKey: .current)
+            try values.encode(total, forKey: .total)
+        case .cannotReachModel: try values.encode(Kind.cannotReachModel, forKey: .kind)
+        case .chooseModel: try values.encode(Kind.chooseModel, forKey: .kind)
+        case .modelNotInstalled: try values.encode(Kind.modelNotInstalled, forKey: .kind)
+        case .onlineModel: try values.encode(Kind.onlineModel, forKey: .kind)
+        case .paused: try values.encode(Kind.paused, forKey: .kind)
+        case .off: try values.encode(Kind.off, forKey: .kind)
+        case .cannotOpenFolder: try values.encode(Kind.cannotOpenFolder, forKey: .kind)
+        }
+    }
 }
 
 /// What the apps show: "Reader: on · last read 21:16" or "Reader: off since 08:02".

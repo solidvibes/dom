@@ -108,7 +108,7 @@ final class SorterModel {
         isPaused.toggle()
         let paused = isPaused
         Task {
-            if paused { await sorter.pause() } else { await sorter.resume() }
+            if paused { await sorter.pause(.paused) } else { await sorter.resume() }
         }
     }
 

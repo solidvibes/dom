@@ -44,6 +44,24 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Inbox")
     }
 
+    func testInboxSaysWhatTheMacReaderIsDoing() {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("No Mac reads your letters yet.").exists, "The fixture has no sorter.json and one letter waits")
+
+        relaunch(readerState: "reading")
+        XCTAssertTrue(element("Reading 2 of 5 on MacBook Air").waitForExistence(timeout: 10))
+        screenshot("Reader line: reading")
+
+        relaunch(readerState: "cannotReachModel")
+        XCTAssertTrue(element("can't reach the AI model on MacBook Air. Open Ollama there.").waitForExistence(timeout: 10))
+        screenshot("Reader line: stuck")
+
+        relaunch(readerState: "idle")
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertFalse(element("MacBook Air").exists, "Idle and fine: no line")
+        XCTAssertFalse(element("No Mac reads your letters yet.").exists, "The idle sorter.json was written")
+    }
+
     func testAddOffersScanAndBrowse() {
         XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
         app.descendants(matching: .any)["Add"].tap()
@@ -457,6 +475,13 @@ final class InboxFlowTests: XCTestCase {
             }
             tries += 1
         }
+    }
+
+    private func relaunch(readerState: String) {
+        app.terminate()
+        if let flag = app.launchArguments.firstIndex(of: "-DomReaderState") { app.launchArguments.removeSubrange(flag...flag + 1) }
+        app.launchArguments += ["-DomReaderState", readerState]
+        app.launch()
     }
 
     /// A letter card in a list, by its first words (the sender).
