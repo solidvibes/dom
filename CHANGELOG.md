@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter that says "pay within 30 days" now gets a due date 30 days after the letter's date, and Dom shows no due date the letter doesn't state.
 - Every letter now has Move to… under Filing, so you can put it in any folder, or a new one, in one step.
 - A rule you delete in Settings stays deleted and no longer comes straight back as a suggestion.
 - On the iPhone Duo's big screen the tabs and + stand in a column on the right edge, like Mail, and Search is ready to type as soon as you open it.
