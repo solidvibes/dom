@@ -25,9 +25,16 @@ final class OrganizeModel {
         }
     }
 
+    /// Declines the ideas the rule was holding back, so the deleted rule doesn't come straight back as one.
     func removeRule(id: String) async -> String? {
+        let items = app.library?.items ?? []
+        let held = Set(RuleIdeas.find(items: items, rules: app.rules, declined: []).map(\.id))
         app.rules.rules.removeAll { $0.id == id }
-        return await changeRules { try $0.remove(id: id) }
+        let freed = RuleIdeas.find(items: items, rules: app.rules, declined: []).filter { !held.contains($0.id) }
+        return await changeRules { store in
+            try store.remove(id: id)
+            for idea in freed { try? RuleIdeaChoices.decline(idea.id, in: store.folder) }
+        }
     }
 
     /// Shown in the new order at once, so a drag doesn't jump back while the file is written.
