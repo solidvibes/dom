@@ -543,6 +543,7 @@ public actor Sorter {
             today: Day(date: now())
         )
         var messages: [ChatMessage] = [.system(request.systemPrompt), .user(request.userMessage(text: text))]
+        var isRetry = false
         while true {
             let answer: String
             do {
@@ -564,11 +565,12 @@ public actor Sorter {
             do {
                 result = try ModelAnswer.validate(
                     answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
-                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), text: text
+                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), text: text, isRetry: isRetry
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }
                 messages += [.assistant(answer), .user(request.retryMessage(problem: error.problem))]
+                isRetry = true
                 continue
             }
             return await rulesUpkeep.apply(rules, to: result, topics: topics, folders: request.folders, text: text, model: model)

@@ -32,12 +32,13 @@ public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
 /// Checks the model's JSON where it enters: everything from a letter is untrusted.
 public enum ModelAnswer {
     static let fieldNames = [
-        "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "toDo", "suggestedFolder",
+        "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "dueWithin", "toDo", "suggestedFolder",
         "newSubfolder", "payment", "labels",
     ]
     static let paymentValues = ["toPay", "paid", "none"]
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
     static let maxAmount = 10_000_000.0
+    static let maxPeriodCount = 999
 
     /// - Parameters:
     ///   - places: the places the model was offered (`ReadingRequest.places`).
@@ -47,9 +48,11 @@ public enum ModelAnswer {
     ///   - fallbackDate: used when the document has no date (the file's creation date).
     ///   - text: the letter's text; the currency printed by the amount wins over the model's.
     ///   - localCurrency: used when neither the text nor the model names a currency.
+    ///   - isRetry: the model was already asked again; a type that is a folder's name then takes the subject's place.
     public static func validate(
         _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
-        today: Day, fallbackDate: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD"
+        today: Day, fallbackDate: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD",
+        isRetry: Bool = false
     ) throws -> ReadResult {
         guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
             throw ModelAnswerError(problem: "the answer is not a JSON object")
@@ -83,7 +86,15 @@ public enum ModelAnswer {
         }
 
         guard let sender = try text("sender", cap: 40) else { throw ModelAnswerError(problem: "sender is empty") }
-        guard let type = try text("type", cap: 30) else { throw ModelAnswerError(problem: "type is empty") }
+        guard var type = try text("type", cap: 30) else { throw ModelAnswerError(problem: "type is empty") }
+        var subject = try text("subject", cap: 60)
+        if isFolderName(type, places: places) {
+            guard isRetry, let fallback = subject, !isFolderName(fallback, places: places) else {
+                throw ModelAnswerError(problem: "type must say what the document is (for example \"Tax assessment\"), not a folder's name")
+            }
+            type = String(fallback.prefix(30)).trimmingCharacters(in: .whitespaces)
+            subject = nil
+        }
         let senderFull = try text("senderFull", cap: 80)
         let addressee = try text("addressee", cap: 80)
         let suggestedFolder = folder(
@@ -91,16 +102,24 @@ public enum ModelAnswer {
             senders: [sender, senderFull].compactMap { $0 }, places: places, employerArea: employerArea, folders: folders
         )
         let amount = try amount(fields["amount"], letter: letter, localCurrency: localCurrency)
+        let documentDate = try day("documentDate") ?? fallbackDate
+        // A due date only when the letter prints it, or prints a time to act counted from its date.
+        var dueDate = try day("dueDate").flatMap { LetterDates.mentions($0, in: letter) ? $0 : nil }
+        if let period = try period(fields["dueWithin"]), LetterDates.mentions(period, in: letter) {
+            let due = documentDate.adding(period)
+            guard due <= latestDay else { throw ModelAnswerError(problem: "dueWithin must end by \(latestDay)") }
+            dueDate = due
+        }
         var result = ReadResult(
             sender: sender,
             senderFull: senderFull,
             addressee: addressee,
             type: type,
-            subject: try text("subject", cap: 60),
-            documentDate: try day("documentDate") ?? fallbackDate,
+            subject: subject,
+            documentDate: documentDate,
             amount: amount?.value,
-            dueDate: try day("dueDate"),
-            toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : $0 },
+            dueDate: dueDate,
+            toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : withoutDate($0) },
             suggestedFolder: suggestedFolder,
             labels: try labels(fields["labels"], sender: sender, folder: suggestedFolder, folders: folders, inUse: inUse),
             payment: try payment(fields["payment"])
@@ -147,6 +166,25 @@ public enum ModelAnswer {
         return !(lower.dropFirst(4).first?.isLetter ?? false)
     }
 
+    /// "Bank & Tax", "car/insurance" or "Car › Insurance": a top folder or a place, ignoring case and accents.
+    private static func isFolderName(_ value: String, places: [String]) -> Bool {
+        let fold = { (text: String) in
+            text.replacingOccurrences(of: " › ", with: "/").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        let folded = fold(value)
+        return places.contains { fold($0) == folded }
+    }
+
+    /// "Pay Lichtwerke €84.20 by December 1st" → "Pay Lichtwerke €84.20": the due date is shown from `dueDate`,
+    /// which is checked against the letter; the to-do's own date is not.
+    private static func withoutDate(_ toDo: String) -> String {
+        guard let range = toDo.range(
+            of: #"[\s,]+(by|before|until|till|no later than|on or before|due)\s+[^,]*[0-9][^,]*$"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) else { return toDo }
+        return String(toDo[..<range.lowerBound])
+    }
+
     /// A payslip folder (`Work/<employer>/Payroll`): the salary is never a payment mark.
     private static func isPayroll(_ folder: String?, employerArea: String) -> Bool {
         guard let parts = folder?.components(separatedBy: "/"), parts.count == 3 else { return false }
@@ -158,6 +196,21 @@ public enum ModelAnswer {
     static func clean(_ value: String) -> String {
         let scalars = value.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : $0 }
         return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// "Within 30 days": counted from the letter's date in code, because local models get date sums wrong.
+    private static func period(_ value: JSONValue?) throws -> FactPeriod? {
+        guard case .object(let fields) = value else {
+            if value == .null { return nil }
+            throw ModelAnswerError(problem: "dueWithin must be an object with count and unit, or null")
+        }
+        guard case .integer(let count) = fields["count"], (1...Int64(maxPeriodCount)).contains(count) else {
+            throw ModelAnswerError(problem: "dueWithin.count must be a whole number from 1 to \(maxPeriodCount)")
+        }
+        guard case .string(let raw) = fields["unit"], let unit = FactPeriod.Unit(rawValue: raw) else {
+            throw ModelAnswerError(problem: "dueWithin.unit must be day, week, month or year")
+        }
+        return FactPeriod(count: Int(count), unit: unit)
     }
 
     private static func payment(_ value: JSONValue?) throws -> PaymentMark? {

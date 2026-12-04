@@ -11,27 +11,27 @@ final class FakeModel: DocumentReading {
     static let answer = """
     {"sender": "Lichtwerke", "senderFull": "Lichtwerke Europe Sales GmbH", "addressee": "Max Mustermann", "type": "Electricity bill", \
     "subject": "October", "documentDate": "2026-10-28", "amount": {"value": 84.2, "currency": "EUR"}, \
-    "dueDate": "2026-11-15", "toDo": "Pay Lichtwerke €84.20", "suggestedFolder": "Apartment", \
+    "dueDate": "2026-11-15", "dueWithin": null, "toDo": "Pay Lichtwerke €84.20", "suggestedFolder": "Apartment", \
     "newSubfolder": null, "payment": "toPay", "labels": ["Electricity", "apartment"]}
     """
 
     static let payslip = """
     {"sender": "Musterfirma", "senderFull": null, "addressee": null, "type": "Payslip", "subject": "October", \
-    "documentDate": "2026-10-28", "amount": null, "dueDate": null, "toDo": null, "suggestedFolder": "Work/+ new employer", \
+    "documentDate": "2026-10-28", "amount": null, "dueDate": null, "dueWithin": null, "toDo": null, "suggestedFolder": "Work/+ new employer", \
     "newSubfolder": "Musterfirma GmbH", "payment": "none", "labels": ["payroll", "Musterfirma GmbH"]}
     """
 
     /// A broker's car insurance letter: a list topic, To pay without a to-do.
     static let insurance = """
     {"sender": "Kestrel", "senderFull": "Kestrel Versicherungs-AG", "addressee": "Max Mustermann", "type": "Insurance premium", "subject": "Car", \
-    "documentDate": "2026-10-28", "amount": {"value": 120, "currency": "EUR"}, "dueDate": "2026-11-20", "toDo": null, \
+    "documentDate": "2026-10-28", "amount": {"value": 120, "currency": "EUR"}, "dueDate": "2026-11-20", "dueWithin": null, "toDo": null, \
     "suggestedFolder": "Car/Insurance", "newSubfolder": null, "payment": "toPay", "labels": ["Car insurance"]}
     """
 
     /// A made-up car insurance policy: once filed, it fills a card.
     static let policy = """
     {"sender": "Kestrel", "senderFull": null, "addressee": null, "type": "Insurance policy", "subject": "Car", \
-    "documentDate": "2026-10-28", "amount": null, "dueDate": null, "toDo": null, \
+    "documentDate": "2026-10-28", "amount": null, "dueDate": null, "dueWithin": null, "toDo": null, \
     "suggestedFolder": "Car/Insurance", "newSubfolder": null, "payment": "none", "labels": []}
     """
 
@@ -45,14 +45,14 @@ final class FakeModel: DocumentReading {
     /// A made-up tax letter to a company: its addressee is what a To rule matches.
     static let company = """
     {"sender": "Finanzamt", "senderFull": "Finanzamt Köln", "addressee": "Example Ventures GmbH", "type": "Tax assessment", \
-    "subject": "VAT 2025", "documentDate": "2026-10-28", "amount": null, "dueDate": null, "toDo": null, \
+    "subject": "VAT 2025", "documentDate": "2026-10-28", "amount": null, "dueDate": null, "dueWithin": null, "toDo": null, \
     "suggestedFolder": "Bank & Tax/Tax", "newSubfolder": null, "payment": "none", "labels": ["VAT"]}
     """
 
     /// A made-up payslip from an employer folder on disk.
     static let norvik = """
     {"sender": "Norvik", "senderFull": "Norvik GmbH", "addressee": "Max Mustermann", "type": "Payslip", "subject": "October", \
-    "documentDate": "2026-10-28", "amount": {"value": 3000, "currency": "EUR"}, "dueDate": null, "toDo": null, \
+    "documentDate": "2026-10-28", "amount": {"value": 3000, "currency": "EUR"}, "dueDate": null, "dueWithin": null, "toDo": null, \
     "suggestedFolder": "Work/Norvik GmbH/Payroll", "newSubfolder": null, "payment": "toPay", "labels": ["Payroll"]}
     """
 
@@ -330,7 +330,7 @@ final class Harness: Sendable {
 struct SorterTests {
     @Test func happyPath() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan 31 Oct.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan 31 Oct.pdf", "Made-up electricity bill, due 15.11.2026")
         let sorter = h.sorter()
         await sorter.sortInbox()
 
@@ -373,7 +373,7 @@ struct SorterTests {
     @Test func newSubfolderIsOnlySuggestedAndLabelsReuseTheSpellingInUse() async throws {
         let h = try Harness()
         try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Work/Norvik GmbH"), withIntermediateDirectories: true)
-        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill, due 15.11.2026")
         await h.sorter().sortInbox()
         let first = try #require(try h.details().first)
         var labelled = first
@@ -414,7 +414,7 @@ struct SorterTests {
     @Test func aTopicConfirmedElsewhereIsOfferedOnTheNextLetter() async throws {
         let h = try Harness()
         try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Car/Kestrel"), withIntermediateDirectories: true)
-        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill, due 15.11.2026")
         await h.sorter().sortInbox()
         let first = try #require(h.model.calls.last?.first?.content)
         #expect(!first.contains("Car/Parking"))
@@ -429,7 +429,7 @@ struct SorterTests {
 
     @Test func pastDueDateMakesNoReminderOrEvent() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         let afterDue = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 12))!
         await h.sorter(now: afterDue).sortInbox()
 
@@ -444,7 +444,7 @@ struct SorterTests {
 
     @Test func dueTodayStillMakesReminderAndEvent() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         let dueDay = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 12))!
         await h.sorter(now: dueDay).sortInbox()
         #expect(h.toDo.reminders.count == 1)
@@ -453,7 +453,7 @@ struct SorterTests {
 
     @Test func restartFinishesOnlyMissingFlags() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         h.toDo.access.reminders = false
         await h.sorter().sortInbox()
         #expect(try h.details().first?.done == Done(renamed: true, tagged: true, reminder: false, event: true))
@@ -469,7 +469,7 @@ struct SorterTests {
 
     @Test func ownerRenameIsNotUndone() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         await h.sorter().sortInbox()
         try FileManager.default.moveItem(at: h.inboxURL(Harness.sortedName), to: h.inboxURL("Power October.pdf"))
 
@@ -482,7 +482,7 @@ struct SorterTests {
 
     @Test func markedUpFileIsNotReadAgain() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         await h.sorter().sortInbox()
         let handle = try FileHandle(forWritingTo: h.inboxURL(Harness.sortedName))
         try handle.seekToEnd()
@@ -506,7 +506,7 @@ struct SorterTests {
             at: h.inboxURL("Scanned Document.pdf"), to: h.folder.root.appending(path: "Other/Slow.pdf")
         )
 
-        try h.inboxFile("Scanned Document.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scanned Document.pdf", "Made-up electricity bill, due 15.11.2026")
         await sorter.sortInbox()
         #expect(try h.inboxNames() == [Harness.sortedName])
         #expect(try h.details().count == 2)
@@ -516,7 +516,7 @@ struct SorterTests {
 
     @Test func ownerRenameWhileReadingStands() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         h.model.whileAnswering = { [h] in
             try FileManager.default.moveItem(at: h.inboxURL("Scan.pdf"), to: h.inboxURL("Power October.pdf"))
             h.model.whileAnswering = nil
@@ -536,7 +536,7 @@ struct SorterTests {
 
     @Test func crashAfterDetailsFinishesWithoutReadingAgain() async throws {
         let h = try Harness()
-        let url = try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        let url = try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         var details = DocumentDetails(
             id: try DocumentID.of(fileAt: url), state: .ready, folder: "Inbox", fileName: "Scan.pdf", fileSize: 24,
             originalFileName: "Scan.pdf", addedAt: Harness.today
@@ -643,7 +643,7 @@ struct SorterTests {
     @Test func twoTimeoutsNeedALookWhileOtherFilesAreRead() async throws {
         let h = try Harness()
         try h.inboxFile("A.pdf", "A slow made-up letter")
-        try h.inboxFile("B.pdf", "Made-up electricity bill")
+        try h.inboxFile("B.pdf", "Made-up electricity bill, due 15.11.2026")
         let sorter = h.sorter()
 
         await sorter.sortInbox()
@@ -671,7 +671,7 @@ struct SorterTests {
 
     @Test func ollamaDownLeavesFilesUntouched() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         _ = try h.makeJPEG("Photo.jpg")
         h.model.reachable = false
         let sorter = h.sorter()
@@ -691,7 +691,7 @@ struct SorterTests {
 
     @Test func modelMustBeChosenAndInstalled() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         h.settings.model = nil
         let unchosen = h.sorter()
         await unchosen.sortInbox()
@@ -707,8 +707,8 @@ struct SorterTests {
 
     @Test func duplicateIsLeftForTheOwner() async throws {
         let h = try Harness()
-        try h.inboxFile("A.pdf", "Made-up electricity bill")
-        try h.inboxFile("B.pdf", "Made-up electricity bill")
+        try h.inboxFile("A.pdf", "Made-up electricity bill, due 15.11.2026")
+        try h.inboxFile("B.pdf", "Made-up electricity bill, due 15.11.2026")
         let sorter = h.sorter()
 
         await sorter.sortInbox()
@@ -733,7 +733,7 @@ struct SorterTests {
 
     @Test func pausedSortsNothing() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
         let sorter = h.sorter()
         await sorter.pause(.paused)
 
@@ -930,7 +930,7 @@ struct SorterCardTests {
 
     @Test func cardsSinceStartsAtTheOldestLetterStillInInbox() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill")
+        try h.inboxFile("Scan 1.pdf", "Made-up electricity bill, due 15.11.2026")
         let earlier = Harness.today.addingTimeInterval(-3600)
         await h.sorter(now: earlier).sortInbox()
         try Self.car(h)
