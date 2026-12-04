@@ -48,6 +48,15 @@ struct ModelAnswerTests {
         ))
     }
 
+    @Test func readsPaymentDetailsFromTheLetter() throws {
+        let text = "Please pay €84.20 by 15.11.2026.\nIBAN DE89 3704 0044 0532 0130 00\nVerwendungszweck: RE-2026-1234"
+        let result = try validate(answer(), text: text)
+        #expect(result.paymentDetails == PaymentDetails(
+            iban: "DE89370400440532013000", recipient: "Stadtwerke Musterstadt GmbH", reference: "RE-2026-1234"
+        ))
+        #expect(try validate(answer()).paymentDetails == nil)
+    }
+
     @Test func nullsAreAllowedWhereNullable() throws {
         let result = try validate(answer([
             "senderFull": "null", "documentDate": "null", "amount": "null", "dueDate": "null", "toDo": "null", "subject": "\"  \"",

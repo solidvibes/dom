@@ -23,6 +23,8 @@ public struct ReadResult: Equatable, Sendable {
     public var suggestedByRule: String? = nil
     /// The number step's answer: the link, or the question to ask.
     public var accountNumber: AccountNumber? = nil
+    /// IBAN, recipient and reference printed in the letter.
+    public var paymentDetails: PaymentDetails? = nil
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
@@ -126,7 +128,8 @@ public enum ModelAnswer {
             toDo: try text("toDo", cap: 80).flatMap { says(nothingToDo: $0) ? nil : withoutDate($0) },
             suggestedFolder: suggestedFolder,
             labels: LabelRules.cleaned([KnownCompanies.match(sender: sender, full: senderFull)?.short ?? sender], folders: folders, inUse: inUse),
-            payment: try payment(fields["payment"])
+            payment: try payment(fields["payment"]),
+            paymentDetails: LetterPayment.find(in: letter, sender: senderFull ?? sender)
         )
         let amountDropped = amount == nil && fields["amount"] != .null
         if amount?.corrected == true || amountDropped, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {

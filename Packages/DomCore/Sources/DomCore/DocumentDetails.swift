@@ -190,6 +190,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     /// The `asked` time of the filing request the reader carried out (or couldn't), so it is acted on once.
     /// Written by the reader only.
     public var fileRequestDone: Date?
+    /// IBAN, recipient and reference read from the letter's text; written on every read.
+    public var paymentDetails: PaymentDetails?
 
     public init(
         id: DocumentID,
@@ -280,6 +282,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         cardQuestion = optional(.cardQuestion)
         accountNumber = optional(.accountNumber)
         fileRequestDone = optional(.fileRequestDone)
+        paymentDetails = optional(.paymentDetails)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -295,7 +298,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
              deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
-             fileRequestDone
+             fileRequestDone, paymentDetails
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -306,6 +309,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         CodingKeys.deadlineReminder.stringValue: Set(DeadlineReminder.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.cardQuestion.stringValue: Set(CardQuestion.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.accountNumber.stringValue: Set(AccountNumber.CodingKeys.allCases.map(\.stringValue)),
+        CodingKeys.paymentDetails.stringValue: Set(PaymentDetails.CodingKeys.allCases.map(\.stringValue)),
     ]
 }
 

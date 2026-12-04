@@ -1297,5 +1297,6 @@ extension DocumentDetails {
         labels = result.labels.isEmpty ? nil : result.labels
         payment = result.payment
         accountNumber = result.accountNumber
+        paymentDetails = result.paymentDetails
     }
 }

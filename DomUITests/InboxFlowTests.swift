@@ -1,7 +1,7 @@
 import XCTest
 
 /// Runs the test app on a copy of `Fixture/Dom` (made-up letters): three ready (one suggesting `Work/Norvik GmbH/Payroll`,
-/// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed), one that needs a look,
+/// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed and payment details to copy), one that needs a look,
 /// two being read (one of them a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
 /// `Apartment/Insurance`), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
 final class InboxFlowTests: XCTestCase {
@@ -330,6 +330,24 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(element("€84.20").exists)
         XCTAssertTrue(app.switches.firstMatch.exists)
         screenshot("Document, top")
+    }
+
+    func testPaymentDetailsToCopyAndScan() {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        let copy = app.buttons["copy-iban"]
+        scrollTo(copy)
+        XCTAssertTrue(element("DE89 3704 0044 0532 0130 00").exists)
+        XCTAssertTrue(element("RE-2026-10-4471").exists)
+        XCTAssertEqual(copy.label, "Copy IBAN")
+        copy.tap()
+        XCTAssertTrue(element("Copied").waitForExistence(timeout: 2))
+        let code = element("GiroCode")
+        scrollTo(code)
+        XCTAssertTrue(code.exists)
+        screenshot("Payment details")
+        app.swipeUp()
+        screenshot("GiroCode")
     }
 
     func testLetterThatNeedsALook() {
