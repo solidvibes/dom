@@ -245,6 +245,10 @@ struct FakeTextReader: TextReading {
         let text = String(data: try Data(contentsOf: url), encoding: .utf8) ?? "A made-up photographed letter"
         return ReadText(text: text, pageCount: 1, usedOCR: false)
     }
+
+    func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {
+        (1, false)
+    }
 }
 
 final class Harness: Sendable {

@@ -20,6 +20,14 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
     public let isPlaceholder: Bool
     public let details: DocumentDetails?
 
+    public init(url: URL, folder: String, fileName: String, isPlaceholder: Bool, details: DocumentDetails?) {
+        self.url = url
+        self.folder = folder
+        self.fileName = fileName
+        self.isPlaceholder = isPlaceholder
+        self.details = details
+    }
+
     public var id: String { "\(folder)/\(fileName)" }
 
     public var status: Status {

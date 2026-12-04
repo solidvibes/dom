@@ -97,10 +97,11 @@ Documents/Dom/
 - `topics.json` gains `notes`: `{"<folder key>":{"text":"…","updated":"<ISO>"}}`. Keys: a top folder (`Car`), a topic (`Car/Insurance`), an employer folder (`Work/Norvik GmbH`), and for a work topic one key shared by every employer (`Work/*/Payroll`). Text is one line of at most 150 characters; an empty text is a removal that stays, so an older copy can't bring the note back. Conflict versions and `topics 2.json` copies merge per key by the newest `updated` (an empty text wins when newest). Dom's own renames (Settings, `FolderEditor.renameTopic`, renaming a top folder) move the notes along; an employer folder renamed in Finder loses its note (it stays in the file, unused). Older apps ignore `notes` and keep it. Only your typing writes a note; Dom Sorter never does.
 
 ### Text and filing requests
-**Status:** Planned (decision of 2026-12-04, "iPhone reads first"). Not built yet. One new key; schema 1 stays.
+**Status:** Built (decision of 2026-12-04, "iPhone reads first"). One new key; schema 1 stays.
 - `.dom/text/<id>.txt` is written by whichever device reads the PDF first, only when it is missing; never replaced by the first-step read. Known limit: if two devices write at once iCloud keeps one of two texts of the same PDF.
-- `.dom/file-to/<id>.json`: `{"folder":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","rule":"<rule id>","asked":"<ISO>","cancelled":true}`; `card` and `slot` only for a number, `rule` only for a rule, `cancelled` only after Undo. Written and cancelled only by the apps, read by the reader, never deleted; keys it doesn't know are kept. A request for a letter that left Inbox before the Mac read it is never acted on.
-- Details gain `fileRequestDone` (the request's `asked` time), written by the reader only: a request is carried out at most once, and a later tap is a new request.
+- `.dom/file-to/<id>.json`: `{"folder":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","rule":"<rule id>","asked":"<ISO>","cancelled":true}`; `card` and `slot` only for a number, `rule` only for a rule, `cancelled` only after Undo. Written and cancelled only by the apps, read by the reader, never deleted; keys it doesn't know are kept.
+- Details gain `fileRequestDone` (the request's `asked` time), written by the reader only, also for a cancelled request or one it couldn't carry out: a request is carried out at most once, and a later tap is a new request.
+- Known limits: a text saved for a letter that never reaches the reader stays in `.dom/text/` (small, Dom's own). So does a request for a letter taken out of Inbox, or filed some other way, before the Mac read it: it is never acted on and never deleted.
 
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash becomes " (2)".

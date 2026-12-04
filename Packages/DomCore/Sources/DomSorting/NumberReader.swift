@@ -32,8 +32,20 @@ struct NumberReader {
 
     /// `letters` are every letter's details (the ignored numbers and the links come from them). Only a letter in
     /// Inbox gets a question; a filed one only a link. Ollama away: the same-company fallback, the letter still read.
-    func read(_ result: ReadResult, text: String, letters: [DocumentDetails], inInbox: Bool, model: String, today: Day) async -> Read {
+    /// `firstStep` is the number the first step found (`FirstSort.number`): taken as is, never ranked again with
+    /// the company.
+    func read(
+        _ result: ReadResult, text: String, letters: [DocumentDetails], inInbox: Bool, model: String, today: Day,
+        firstStep: (shown: String, slot: NumberSlot)? = nil
+    ) async -> Read {
         let allCards = cards.cards()
+        if let firstStep, let card = allCards.first(where: { $0.id == firstStep.slot.card }) {
+            var linked = place(result, card: card, slot: firstStep.slot.slot)
+            linked.accountNumber = AccountNumber(
+                shown: firstStep.shown, field: firstStep.slot.field, card: firstStep.slot.card, slot: firstStep.slot.slot
+            )
+            return Read(result: linked, outcome: .known)
+        }
         let numbers = CardNumbers(cards: allCards, letters: letters)
         switch numbers.reading(text: text, companies: NumberPlacement.companies(sender: result.sender, full: result.senderFull)) {
         case .known(let shown, let slot):
@@ -135,6 +147,43 @@ struct NumberReader {
             }
         }
         return outcome
+    }
+
+    // MARK: Filing request
+
+    /// A letter the owner asked to file into `path`: a number request links its card's section (`link`) with its
+    /// labels; any other number on the letter, known elsewhere or new, is ignored ("filed elsewhere"), so neither a
+    /// question nor a Tidy up card second-guesses the tap. A link whose section puts letters into `path` stands.
+    static func filedOnRequest(
+        _ details: inout DocumentDetails, link: (card: Card, slot: String)?, into path: FolderPath, numbers: CardNumbers,
+        cards: [Card], text: String?, placement: FolderPlacement
+    ) {
+        let company = NumberPlacement.company(sender: details.sender, full: details.senderFull)
+        if let link, let field = link.card.slot(link.slot)?.section?.numberField,
+           let shown = shown(of: link, current: details.accountNumber, numbers: numbers, text: text) {
+            details.accountNumber = AccountNumber(shown: shown, field: field, card: link.card.id, slot: link.slot)
+            details.labels = NumberPlacement.labels(card: link.card, slot: link.slot, company: company, folders: placement.folderPaths)
+            return
+        }
+        guard let number = details.accountNumber, number.card != nil || number.isOpen else { return }
+        if let id = number.card, let slot = number.slot, let card = cards.first(where: { $0.id == id }),
+           NumberPlacement.folder(card: card, slot: slot, placement: placement)?.path.caseInsensitiveCompare(path.path) == .orderedSame {
+            return
+        }
+        details.accountNumber = AccountNumber(shown: number.shown, field: number.field, ignored: true)
+        if number.card != nil {
+            let labels = LabelRules.cleaned([company].compactMap(\.self), folders: placement.folderPaths)
+            details.labels = labels.isEmpty ? nil : labels
+        }
+    }
+
+    /// The number of the requested section as the letter shows it: the letter's own link, else a number of that
+    /// section in its text, else the section's number line.
+    private static func shown(of link: (card: Card, slot: String), current: AccountNumber?, numbers: CardNumbers, text: String?) -> String? {
+        if let current, current.card == link.card.id, current.slot == link.slot { return current.shown }
+        let entries = numbers.entries.filter { $0.slot.card == link.card.id && $0.slot.slot == link.slot }
+        let present = text.map { Set(AccountNumbers.matches(Array(Set(entries.map(\.normalised))), in: $0)) } ?? []
+        return (entries.first { present.contains($0.normalised) } ?? entries.first)?.shown
     }
 
     // MARK: Placement

@@ -498,6 +498,13 @@ public actor Sorter {
 
     private func read(_ url: URL, details: DocumentDetails) async throws {
         let model = try await requireModel()
+        let saved = store.savedText(for: details.id)
+        if saved == .downloading {
+            // The iPhone read it first; its text is on its way from iCloud.
+            filesWaiting = true
+            log.notice("\(details.id.short, privacy: .public) text downloading; read on a later pass")
+            return
+        }
         passPosition += 1
         publish(.reading(current: passPosition, total: max(passTotal, passPosition)))
         startReading(details.id)
@@ -505,7 +512,7 @@ public actor Sorter {
 
         let text: ReadText
         do {
-            text = try await textReader.read(pdfAt: url)
+            text = try await letterText(saved, at: url, id: details.id)
         } catch TextReadingError.locked {
             return try markNeedsLook(details, .locked, at: url)
         } catch TextReadingError.unreadable {
@@ -514,13 +521,14 @@ public actor Sorter {
             _ = try recordFailure(details, .unreadable, at: url)
             return
         }
-        try store.writeText(text.text, for: details.id)
 
+        let first = firstSort(text.text)
+        log.info("\(details.id.short, privacy: .public) first step: \(FirstStep(first).rawValue, privacy: .public)")
         let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
         guard let answered = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, giveUp: {
             try recordFailure(details, $0, at: url)
         }) else { return }
-        let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model)
+        let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model, firstStep: first)
 
         var ready = details
         ready.state = .ready
@@ -535,6 +543,27 @@ public actor Sorter {
         reading = nil
         beat(read: true)
         try await finish(ready, at: url)
+    }
+
+    /// The saved text when there is one (the iPhone may have read the letter first), with the page count and OCR
+    /// flag from the PDF's layout; else the PDF read now, its text saved unless another device saved one meanwhile.
+    private func letterText(_ saved: DetailsStore.SavedText, at url: URL, id: DocumentID) async throws -> ReadText {
+        if case .text(let text) = saved, !text.isEmpty {
+            let layout = try textReader.layout(pdfAt: url)
+            return ReadText(text: text, pageCount: layout.pageCount, usedOCR: layout.needsOCR)
+        }
+        let read = try await textReader.read(pdfAt: url)
+        try store.addText(read.text, for: id)
+        return read
+    }
+
+    /// Where the letter's text alone sends it, with no model. On the Mac only its number counts.
+    private func firstSort(_ text: String) -> FirstSort? {
+        let cards = cardStore.cards()
+        return FirstSort.find(
+            text: text, rules: RuleStore(folder: folder).read(), numbers: CardNumbers(cards: cards, letters: Array(known.values)),
+            cards: cards, placement: FolderPlacement(folderPaths: (try? folder.folderPaths()) ?? [], topics: TopicStore(folder: folder).read())
+        )
     }
 
     /// The model's checked answer; an invalid one is sent back once with what was wrong. `nil` when there is none
@@ -592,10 +621,14 @@ public actor Sorter {
         NumberReader(folder: folder, store: store, cards: cardStore, asker: cardReader, recordedURL: recordedURL)
     }
 
-    /// The number step after the model's answer; only its outcome is logged.
-    private func numbered(_ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String) async -> ReadResult {
+    /// The number step after the model's answer, with the first step's number taken as is; only its outcome is logged.
+    private func numbered(
+        _ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String, firstStep: FirstSort? = nil
+    ) async -> ReadResult {
+        var number: (shown: String, slot: NumberSlot)?
+        if case .number(let shown, let slot, _) = firstStep { number = (shown, slot) }
         let read = await numberReader.read(
-            result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now())
+            result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now()), firstStep: number
         )
         log.info("\(id.short, privacy: .public) number: \(read.outcome.rawValue, privacy: .public)")
         return read.result
@@ -773,7 +806,7 @@ public actor Sorter {
             log.info("\(details.id.short, privacy: .public) read again")
             reading = nil
             beat(read: true)
-            return try await finish(current, at: url)
+            return try await finish(current, at: url, fileRequest: false)
         }
         if current.state == .ready, current.folder == DomFolder.inboxName {
             if let oldSuggestion, oldSuggestion != current.suggestedFolder {
@@ -941,8 +974,9 @@ public actor Sorter {
         }
     }
 
-    /// Each step once; its flag is written right after it succeeds. No access → no flag, tried again later.
-    private func finish(_ details: DocumentDetails, at url: URL) async throws {
+    /// Each step once; its flag is written right after it succeeds. No access → no flag, tried again later. Then the
+    /// owner's filing request, if any, once the letter has its name; Read again (`fileRequest: false`) never acts on one.
+    private func finish(_ details: DocumentDetails, at url: URL, fileRequest: Bool = true) async throws {
         var details = details
         let target = folder.inbox.appending(
             path: FileNamer.name(
@@ -997,6 +1031,11 @@ public actor Sorter {
             log.info("\(details.id.short, privacy: .public) renamed")
         }
 
+        if fileRequest, details.done.renamed, exists(current), let carried = try carryOutFileRequest(details.id, at: current) {
+            details = carried.details
+            current = carried.url
+        }
+
         if !details.done.tagged, exists(current) {
             if let suggested = details.suggestedFolder {
                 try SuggestionTag.add(suggested, to: current)
@@ -1009,6 +1048,27 @@ public actor Sorter {
 
         if exists(current) {
             makeThumbnail(details.id, from: current)
+        }
+    }
+
+    private var requestFiling: RequestFiling {
+        RequestFiling(folder: folder, store: store, cards: cardStore)
+    }
+
+    /// The letter's details and place after its filing request; `nil` when there is none to carry out now. A request
+    /// still on its way from iCloud waits for a later pass. Only the outcome is logged, never the folder.
+    private func carryOutFileRequest(_ id: DocumentID, at url: URL) throws -> (details: DocumentDetails, url: URL)? {
+        switch try requestFiling.carryOut(id, at: url, letters: Array(known.values)) {
+        case .nothing:
+            return nil
+        case .downloading:
+            filesWaiting = true
+            log.notice("\(id.short, privacy: .public) filing request downloading; carried out on a later pass")
+            return nil
+        case .done(let outcome, let details, let url):
+            known[id] = details
+            log.info("\(id.short, privacy: .public) filing request: \(outcome.rawValue, privacy: .public)")
+            return (details, url)
         }
     }
 
@@ -1203,6 +1263,19 @@ public actor Sorter {
         }
         let path = context.codingPath.map(\.stringValue).joined(separator: ".")
         return path.isEmpty ? "bad JSON" : "bad \(path)"
+    }
+}
+
+/// What the first step found, for the log.
+enum FirstStep: String {
+    case number, rule, none
+
+    init(_ sort: FirstSort?) {
+        switch sort {
+        case .number: self = .number
+        case .rule: self = .rule
+        case nil: self = .none
+        }
     }
 }
 

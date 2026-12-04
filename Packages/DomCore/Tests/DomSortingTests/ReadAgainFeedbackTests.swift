@@ -8,6 +8,10 @@ struct NoTextReader: TextReading {
     func read(pdfAt url: URL) async throws -> ReadText {
         throw TextReadingError.unreadable
     }
+
+    func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {
+        throw TextReadingError.unreadable
+    }
 }
 
 final class TestClock: Sendable {

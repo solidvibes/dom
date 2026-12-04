@@ -60,6 +60,17 @@ struct FileRequestTests {
         #expect(fields["folder"] == .string("Car"))
     }
 
+    @Test func theReaderFindsARequestOnItsWayFromICloudAsDownloading() throws {
+        let (store, _) = try store()
+        #expect(store.find(id) == .none)
+        try FileManager.default.createDirectory(at: store.folder.fileRequestsFolder, withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: store.folder.fileRequestURL(for: id)))
+        #expect(store.find(id) == .downloading)
+        let request = FileRequest(folder: "Car", asked: asked)
+        try store.write(request, for: id)
+        #expect(store.find(id) == .request(request))
+    }
+
     @Test func aBrokenFileReadsAsNone() throws {
         let (store, _) = try store()
         try FileManager.default.createDirectory(at: store.folder.fileRequestsFolder, withIntermediateDirectories: true)
@@ -67,6 +78,7 @@ struct FileRequestTests {
         #expect(store.read(id) == nil)
         try Data(#"{"folder":"Car"}"#.utf8).write(to: store.folder.fileRequestURL(for: id))
         #expect(store.read(id) == nil)
+        #expect(store.find(id) == .none)
         #expect(try store.cancel(id) == false)
     }
 }

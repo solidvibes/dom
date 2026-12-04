@@ -3,6 +3,8 @@ import Foundation
 
 public protocol TextReading: Sendable {
     func read(pdfAt url: URL) async throws -> ReadText
+    /// The page count and whether a page needs recognition, without reading the text: for a letter whose text is saved.
+    func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool)
 }
 
 extension TextReader: TextReading {}

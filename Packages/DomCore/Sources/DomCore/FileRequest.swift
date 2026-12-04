@@ -62,6 +62,24 @@ public struct FileRequestStore: Sendable {
         existing(id).flatMap { FileRequest(fields: $0) }
     }
 
+    /// What the reader finds for a letter.
+    public enum Found: Equatable, Sendable {
+        case request(FileRequest)
+        /// Only iCloud's placeholder is here; the download has started.
+        case downloading
+        case none
+    }
+
+    /// For the reader: a request still on its way from iCloud starts downloading and is never taken for none.
+    public func find(_ id: DocumentID) -> Found {
+        let url = folder.fileRequestURL(for: id)
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: url.path(percentEncoded: false)) { return read(id).map(Found.request) ?? .none }
+        guard fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false)) else { return .none }
+        try? fileManager.startDownloadingUbiquitousItem(at: url)
+        return .downloading
+    }
+
     /// Writes the request, replacing an earlier one of this letter; a new request is not cancelled.
     public func write(_ request: FileRequest, for id: DocumentID) throws {
         var fields = existing(id) ?? [:]

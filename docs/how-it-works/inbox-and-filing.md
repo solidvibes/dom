@@ -63,7 +63,7 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **Settings › Sorting rules** says: "Letters with a number Dom knows go where the number says; your rules sort the rest."
 
 ### File from the iPhone
-**Status:** The guess, File and Undo are Built (decision of 2026-12-04, "iPhone reads first"). The Mac carrying out the request is Planned: until then a tapped letter becomes Ready to file as before.
+**Status:** Built (decision of 2026-12-04, "iPhone reads first").
 - **A first guess on the letter, without the Mac.** From the saved text the app finds where a letter probably goes: a known number the letter labels decides ("→ Apartment › Insurance", VoiceOver "Suggested folder: Apartment, Insurance."); else a rule whose name is at the top of the letter only suggests ("→ Bank & Tax · your rule", VoiceOver adds "From your rule."). A folder not made yet shows as new ("→ New · …"). A new number decides nothing here; the Mac asks about it once it reads the letter. Dom on the Mac shows the same chip, from saved text only.
 - **File** (iPhone only). A letter with a guess shows **File in Insurance** on its Being read card (none for a new topic or employer, none when nothing is found). The tap writes a filing request (`.dom/file-to/<id>.json`) with a success haptic and "Filing in Insurance" with Undo for 8 seconds; the card keeps its chip and says "Filing in Apartment › Insurance once your Mac names it" instead of the button. Undo takes the request back and File returns. If the Mac already filed the letter, Undo changes nothing and says "Your Mac already filed it in Apartment › Insurance."
 - The status line stays "Reading on the Mac…" or "Waiting for the Mac": a tapped letter still waits for its name and to-dos.
@@ -71,5 +71,5 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - The iPhone never renames or moves a letter itself. A rule at the top of a letter stays a suggestion until you tap File.
 
 ## Do / Don't
-- Never move a file without your tap. Never replace a file.
+- Never move a file without your tap (on the iPhone, File is that tap, carried out by the Mac). Never replace a file.
 - Never touch your own documents that Dom didn't bring in.

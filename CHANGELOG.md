@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- On the iPhone, letters a known number or one of your rules can sort show where they go right after you scan them, and one tap files them once Dom on your Mac has named them.
 - Account numbers on letters now decide where they go: Dom asks once per new number and remembers it on the card.
 - Filing a letter for your company offers a To rule.
 - Each folder can have a short note saying what's in it; Dom reads it when it sorts.

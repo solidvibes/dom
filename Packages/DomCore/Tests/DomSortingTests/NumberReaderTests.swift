@@ -89,6 +89,32 @@ struct NumberReaderTests {
         #expect(h.model.calls.isEmpty)
     }
 
+    @Test func theFirstStepsNumberIsTakenAsIsOverAHigherRankedCompanyLink() async throws {
+        let flat = try flat()
+        try cards.update(flat.id) { card in
+            var card = card
+            card.file.setStatus(.past("sold", Day(year: 2025, month: 1, day: 1)))
+            return card
+        }
+        let me = try me(number: Self.newPolicy)
+        let text = "\(Self.labelled(Self.policy))\n02.10. Lastschrift Heimschutz \(Self.newPolicy) 8,00"
+        let all = cards.cards()
+        let first = FirstSort.find(
+            text: text, rules: SortingRules(), numbers: CardNumbers(cards: all, letters: []), cards: all,
+            placement: FolderPlacement(folderPaths: try h.folder.folderPaths(), topics: TopicStore(folder: h.folder).read())
+        )
+        guard case .number(let shown, let slot, _) = first else { Issue.record("no first-step number"); return }
+
+        #expect(try await read(text, answer()).result.accountNumber?.card == me.id, "Ranked with the company, the current card wins")
+        let kept = await reader.read(
+            answer(), text: text, letters: [], inInbox: true, model: "mistral", today: Self.today, firstStep: (shown, slot)
+        )
+        #expect(kept.outcome == .known)
+        #expect(kept.result.accountNumber == AccountNumber(shown: Self.policy, field: "policyNumber", card: flat.id, slot: "homeContents"))
+        #expect(kept.result.suggestedFolder == "Apartment/Insurance")
+        #expect(kept.result.labels == ["Home contents insurance", "Flat Lindenstraße", "Heimschutz"])
+    }
+
     @Test func aKnownCompanyLabelsWithItsShortName() async throws {
         try flat(insurer: "VHV")
         let read = try await read(Self.labelled(Self.policy), answer(sender: "VHV Versicherungen"))
