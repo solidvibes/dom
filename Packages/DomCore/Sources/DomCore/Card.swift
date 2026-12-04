@@ -101,7 +101,7 @@ public struct Card: Equatable, Sendable {
 
     /// The first set identity value, normalised, in the kind's order (a car's plate, else its VIN).
     public func identity(_ key: String) -> String? {
-        guard let kind, let slot = slots.first(where: { $0.section?.key == kind.identitySection }),
+        guard let kind, let section = kind.identitySection, let slot = slots.first(where: { $0.section?.key == section }),
               let text = slot.field(key)?.text
         else { return nil }
         let normalised = Card.normalised(text)

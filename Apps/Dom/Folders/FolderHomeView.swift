@@ -13,7 +13,7 @@ enum FolderHomeWords {
     static func plural(_ kind: CardKind?, _ count: Int) -> String {
         let noun = kind?.noun ?? "card"
         if count == 1 { return "1 \(noun)" }
-        return "\(count) \(kind == .person ? "people" : noun + "s")"
+        return "\(count) \(kind == .person ? "people" : kind == .company ? "companies" : noun + "s")"
     }
 
     /// "2 cars · 1 current"

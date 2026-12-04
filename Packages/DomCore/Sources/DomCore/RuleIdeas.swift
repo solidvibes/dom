@@ -107,8 +107,8 @@ public enum RuleIdeas {
         return depth > 0 ? first.prefix(depth) : nil
     }
 
-    /// The names (as folded words) that appear most often; all of them on a tie.
-    private static func mostCommon(_ names: [String]) -> Set<[String]> {
+    /// The names (as folded words) that appear most often; all of them on a tie: the owner's, in filed letters.
+    static func mostCommon(_ names: [String]) -> Set<[String]> {
         var counts: [[String]: Int] = [:]
         for name in names {
             let words = SortingRule.words(name)

@@ -108,8 +108,11 @@ final class FilingModel {
     // MARK: Rule offer
 
     private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules) else { return nil }
-        return RuleOffer(details: details, sender: check.sender, folder: check.folder, existing: check.existing)
+        guard let details = item.details, let items = app.library?.items,
+              let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules, items: items, cards: app.cards),
+              check.kind == .from
+        else { return nil }
+        return RuleOffer(details: details, sender: check.name, folder: check.folder, existing: check.existing)
     }
 
     /// "Always put letters from HKV in Car › Insurance?"

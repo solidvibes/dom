@@ -13,12 +13,14 @@ public enum NewFolderKind: Sendable {
     }
 }
 
-/// After filing somewhere other than the suggestion: the From rule the owner could be asked about.
+/// After filing somewhere other than the suggestion: the rule the owner could be asked about.
 public struct RuleOfferCheck: Equatable, Sendable {
-    public let sender: String
-    /// As spelled on disk.
+    /// From: the sender. To: the addressee without its legal form.
+    public let kind: SortingRule.Kind
+    public let name: String
+    /// As spelled on disk. A To rule gets the top folder.
     public let folder: FolderPath
-    /// That sender's From rule, which Always changes instead of adding one.
+    /// That name's rule of the same kind, which Always changes instead of adding one.
     public let existing: String?
 }
 
@@ -70,15 +72,40 @@ public struct FolderPlacement: Sendable {
         return suggestion
     }
 
-    /// Asked when the letter has a sender a rule can fit, the folder isn't the suggestion (as spelled on disk, ignoring
-    /// case), no To rule made the suggestion, and no account number decided the letter.
-    public func ruleOffer(for item: LibraryItem, filedIn path: FolderPath, rules: SortingRules) -> RuleOfferCheck? {
-        guard let details = item.details, details.accountNumber == nil, let sender = details.sender else { return nil }
+    /// Asked when the folder isn't the suggestion (as spelled on disk, ignoring case), no To rule made the suggestion
+    /// and no account number decided the letter. A letter addressed to someone other than the owner, filed into a
+    /// folder that fits that name, offers a To rule; otherwise a letter with a sender a rule can fit offers a From
+    /// rule. `items` is every item in the library, `cards` every card.
+    public func ruleOffer(for item: LibraryItem, filedIn path: FolderPath, rules: SortingRules, items: [LibraryItem], cards: [Card]) -> RuleOfferCheck? {
+        guard let details = item.details, details.accountNumber == nil else { return nil }
         let chosen = place(path).path
-        guard SortingRule(kind: .from, name: sender, folder: chosen).fits(sender),
-              suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,
+        guard suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,
               details.suggestedByRule.flatMap(rules.rule(id:))?.kind != .to
         else { return nil }
-        return RuleOfferCheck(sender: sender, folder: chosen, existing: rules.fromRule(forSender: sender)?.id)
+        if let offer = toOffer(details, chosen: chosen, rules: rules, items: items, cards: cards) { return offer }
+        guard let sender = details.sender, SortingRule(kind: .from, name: sender, folder: chosen).fits(sender) else { return nil }
+        return RuleOfferCheck(kind: .from, name: sender, folder: chosen, existing: rules.fromRule(forSender: sender)?.id)
+    }
+
+    /// Not the owner: the addressee carries a legal form, or it isn't one of the most common addressees of the
+    /// filed letters and doesn't fit the Me card's name. Fits: a To rule named like the addressee fits the top folder's
+    /// name, or one named like the top folder fits the addressee.
+    private func toOffer(_ details: DocumentDetails, chosen: FolderPath, rules: SortingRules, items: [LibraryItem], cards: [Card]) -> RuleOfferCheck? {
+        guard let addressee = details.addressee else { return nil }
+        let name = SortingRule.cleanName(LegalForm.strip(addressee))
+        let top = chosen.prefix(1)
+        if !LegalForm.has(addressee) {
+            let owners = RuleIdeas.mostCommon(items.filter { $0.status == .filed }.compactMap { $0.details?.addressee })
+            let meNames = cards.filter { $0.kind == .person && $0.title == CardKind.meTitle }
+                .compactMap { $0.slots.first { $0.section?.key == "person" }?.field("name")?.text }
+            guard !owners.contains(SortingRule.words(addressee)),
+                  !meNames.contains(where: { SortingRule(kind: .to, name: $0, folder: top).fits(addressee) })
+            else { return nil }
+        }
+        guard SortingRule(kind: .to, name: name, folder: top).fits(top.top)
+                || SortingRule(kind: .to, name: top.top, folder: top).fits(addressee)
+        else { return nil }
+        let existing = rules.rules.first { $0.kind == .to && SortingRule.words(LegalForm.strip($0.name)) == SortingRule.words(name) }
+        return RuleOfferCheck(kind: .to, name: name, folder: top, existing: existing?.id)
     }
 }

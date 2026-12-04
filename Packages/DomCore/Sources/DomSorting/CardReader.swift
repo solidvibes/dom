@@ -69,7 +69,8 @@ struct CardReader {
         // A card still on its way from iCloud would be missed: a letter could fill the wrong car or make a second Me.
         if cards.waitsForCard(inTopFolder: top) { return Ended(result: .notHere) }
         let folderCards = cards.cards(inTopFolder: top)
-        let kind = CardStore.kind(ofTopFolder: top, cards: folderCards)
+        let rules = RuleStore(folder: folder).read()
+        let kind = CardStore.kind(ofTopFolder: top, cards: folderCards, rules: rules, addressee: details.addressee)
         guard !folderCards.isEmpty || kind != nil else { return try end(details.id, asked: asked, .nothing, now: now) }
 
         let letterText: String
@@ -109,7 +110,8 @@ struct CardReader {
         let reading = { (card: Card?) in
             CardReading(letter: letter, slot: Self.slot(for: heading, on: card), values: found.values, identity: found.identity)
         }
-        switch CardFiller.decide(pick: pick.card, reading: reading(pickedCard), kind: kind, cards: folderCards) {
+        let companyTitle = CardStore.companyRule(ofTopFolder: top, rules: rules, addressee: details.addressee)?.name
+        switch CardFiller.decide(pick: pick.card, reading: reading(pickedCard), kind: kind, cards: folderCards, companyTitle: companyTitle) {
         case .fill(let id):
             let filled: Card?
             do {
@@ -121,10 +123,10 @@ struct CardReader {
             }
             guard filled != nil else { return Ended(result: .nothing, failedCalls: failed) }
             return try end(details.id, asked: asked, .filled(id, section: Self.sectionKey(heading), madeMe: false), now: now, failedCalls: failed)
-        case .makeMe:
-            let me = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: top)
-            try cards.write(CardFiller.fill(me, with: reading(me), now: now))
-            return try end(details.id, asked: asked, .filled(me.id, section: Self.sectionKey(heading), madeMe: true), now: now, failedCalls: failed)
+        case .makeFirst(let title):
+            let first = try cards.create(kind: kind == .company ? .company : .person, title: title, inTopFolder: top)
+            try cards.write(CardFiller.fill(first, with: reading(first), now: now))
+            return try end(details.id, asked: asked, .filled(first.id, section: Self.sectionKey(heading), madeMe: true), now: now, failedCalls: failed)
         case .ask(var question):
             question.slot = Self.slot(for: heading, on: nil)
             return try end(details.id, asked: asked, .asked, now: now, failedCalls: failed, question: question)

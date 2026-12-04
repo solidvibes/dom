@@ -1,4 +1,5 @@
 @testable import DomCore
+import CryptoKit
 import Foundation
 import Testing
 
@@ -19,6 +20,13 @@ struct SortingRulesTests {
         #expect(!long.fits("HKV"))
         #expect(long.fits("HKV Versicherungen AG"))
         #expect(!long.fits("Versicherungen HKV"))
+    }
+
+    @Test func aToRuleFitsWithoutItsLegalFormAndFromRulesStayExact() {
+        #expect(rule(.to, "Example Ventures UG", "Example Ventures").fits("Example Ventures"))
+        #expect(rule(.to, "Example Ventures UG", "Example Ventures").fits("Example Ventures UG (haftungsbeschränkt)"))
+        #expect(rule(.from, "Example AG", "Car").fits("Example AG"))
+        #expect(!rule(.from, "Example AG", "Car").fits("Example Bank"))
     }
 
     @Test func caseAndAccentsAreIgnored() {
@@ -98,5 +106,10 @@ struct SortingRulesTests {
         moved.folder = FolderPath(path: "Car")!
         #expect(SortingRules(rules: [moved, b]).fingerprint != SortingRules(rules: [a, b]).fingerprint)
         #expect(SortingRules().fingerprint.count == 16)
+    }
+
+    @Test func theFingerprintCarriesAFitVersion() {
+        let before = SHA256.hash(data: Data()).prefix(8).map { String(format: "%02x", $0) }.joined()
+        #expect(SortingRules().fingerprint != before, "Fits changed, so Dom Sorter looks at ready letters once more")
     }
 }

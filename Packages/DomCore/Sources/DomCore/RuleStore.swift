@@ -44,6 +44,13 @@ public struct RuleStore: Sendable {
         try save(loaded)
     }
 
+    /// Adds the rule at the top, so it outranks every other rule: one write.
+    public func addAtTop(_ rule: SortingRule) throws {
+        var loaded = load()
+        loaded.entries.insert(Entry(rule: rule, updated: now()), at: 0)
+        try save(loaded)
+    }
+
     /// Replaces the rule with the same id; nothing when there is none.
     public func update(_ rule: SortingRule) throws {
         var loaded = load()

@@ -98,6 +98,7 @@ public struct CardPickRequest: Sendable {
         case .home: "address"
         case .person: "person's name"
         case .employer: "employer"
+        case .company: "company"
         }
     }
 }

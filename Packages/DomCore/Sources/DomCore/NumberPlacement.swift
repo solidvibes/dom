@@ -13,9 +13,9 @@ public enum NumberPlacement {
         }
     }
 
-    /// The letter's company for labels: its sender.
+    /// The letter's company for labels: the known company's short name, else its sender.
     public static func company(of details: DocumentDetails) -> String? {
-        details.sender
+        KnownCompanies.match(sender: details.sender, full: details.senderFull)?.short ?? details.sender
     }
 
     /// The card's folder, then the section's topic inside it. An employer card's base is the folder under Work

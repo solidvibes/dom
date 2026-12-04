@@ -2,7 +2,7 @@ import Foundation
 
 /// What a card is about. Picks only a new card's starter list, its identity field and the question's words.
 public enum CardKind: String, Codable, CaseIterable, Sendable {
-    case car, home, person, employer
+    case car, home, person, employer, company
 
     /// The fields that tell two cards apart, first set one wins (a car by plate, else VIN).
     public var identityKeys: [String] {
@@ -11,22 +11,24 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         case .home: ["address"]
         case .person: ["name"]
         case .employer: ["employer"]
+        case .company: []
         }
     }
 
-    /// The section that holds the identity fields.
-    public var identitySection: String {
+    /// The section that holds the identity fields; a company has none.
+    public var identitySection: String? {
         switch self {
         case .car: "vehicle"
         case .home: "home"
         case .person: "person"
         case .employer: "job"
+        case .company: nil
         }
     }
 
     /// The fields the reader asks for besides the picked section's: car make and model, plate, VIN.
     public var identityFields: [FactField] {
-        let section = CardSections.section(identitySection)!
+        guard let identitySection, let section = CardSections.section(identitySection) else { return [] }
         let keys = self == .car ? ["makeAndModel", "plate", "vin"] : identityKeys
         return keys.compactMap { section.field($0) }
     }
@@ -38,6 +40,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         case .home: "home"
         case .person: "person"
         case .employer: "employer"
+        case .company: "company"
         }
     }
 
@@ -48,6 +51,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         case .home: "moved out"
         case .person: "ended"
         case .employer: "left"
+        case .company: "ended"
         }
     }
 
@@ -58,6 +62,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         case .home: [values["address"]]
         case .person: [values["name"]]
         case .employer: [values["employer"]]
+        case .company: []
         }
         let title = parts.compactMap { $0.flatMap { FactRules.text($0) } }.joined(separator: " · ")
         return title.isEmpty ? nil : title
@@ -70,6 +75,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
         case .car: ["vehicle", "insurance", "carTax", "tuv", "service", "financing", "breakdown"]
         case .home: ["home", "lease", "electricity", "heating", "internet", "phone", "homeContents", "broadcasting"]
         case .employer: ["job", "workPension"]
+        case .company: ["tax", "bank", "insurance", "phone", "internet"]
         case .person:
             switch topFolder {
             case "Health": Self.healthPerson

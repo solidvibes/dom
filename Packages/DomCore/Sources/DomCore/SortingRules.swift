@@ -30,10 +30,11 @@ public struct SortingRule: Equatable, Hashable, Sendable, Identifiable {
 
     /// Whether the rule's words appear as a run of whole words in `text`, ignoring case and accents. One way only:
     /// "HKV" fits "HKV Versicherungen"; "HKV Versicherungen" doesn't fit "HKV". A name with fewer than 2 letters or
-    /// digits never fits.
+    /// digits never fits. A To rule's name loses a trailing legal form first: "Example Ventures UG" fits "Example
+    /// Ventures". From rules stay exact.
     public func fits(_ text: String?) -> Bool {
         guard let text else { return false }
-        let words = Self.words(name)
+        let words = Self.words(kind == .to ? LegalForm.strip(name) : name)
         guard words.joined().count >= 2 else { return false }
         let target = Self.words(text)
         guard target.count >= words.count else { return false }
@@ -89,9 +90,13 @@ public struct SortingRules: Equatable, Sendable {
         rules.first { $0.id == id }
     }
 
-    /// A short hash of the rules in order: when it changes, Dom Sorter looks at ready Inbox letters again.
+    /// Bumped when what a rule fits changes, so Dom Sorter looks at ready Inbox letters once more.
+    static let fitVersion = 2
+
+    /// A short hash of the rules in order and the fit version: when it changes, Dom Sorter looks at ready Inbox
+    /// letters again.
     public var fingerprint: String {
-        let joined = rules.map { [$0.id, $0.kind.rawValue, $0.name, $0.folder.path].joined(separator: "\t") }.joined(separator: "\n")
+        let joined = (["fit\(Self.fitVersion)"] + rules.map { [$0.id, $0.kind.rawValue, $0.name, $0.folder.path].joined(separator: "\t") }).joined(separator: "\n")
         return SHA256.hash(data: Data(joined.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 }
