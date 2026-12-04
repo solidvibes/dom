@@ -322,6 +322,61 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Document, filed")
     }
 
+    func testMoveAFiledLetterThenUndo() {
+        let renewal = "2026-11-02 · HKV · Car insurance · Renewal.pdf"
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 5))
+        car.tap()
+        scrollTo(card("HKV"))
+        card("HKV").tap()
+        let moveTo = app.buttons["Move to…"]
+        scrollTo(moveTo)
+        moveTo.tap()
+        let search = app.searchFields["Search folders"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("bank")
+        let bank = app.buttons["Bank & Tax"]
+        XCTAssertTrue(bank.waitForExistence(timeout: 5))
+        bank.tap()
+
+        XCTAssertTrue(element("Moved to Bank & Tax").waitForExistence(timeout: 5))
+        XCTAssertTrue(exists("Bank & Tax", renewal))
+        XCTAssertFalse(exists("Car", renewal))
+        screenshot("Moved a filed letter")
+
+        app.buttons["Undo"].tap()
+        let back = expectation(for: NSPredicate { _, _ in self.exists("Car", renewal) }, evaluatedWith: nil)
+        wait(for: [back], timeout: 5)
+        XCTAssertFalse(exists("Bank & Tax", renewal))
+    }
+
+    func testMoveAnInboxLetterIntoANewFolder() throws {
+        XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
+        card("Lichtwerke").tap()
+        let moveTo = app.buttons["Move to…"]
+        scrollTo(moveTo)
+        XCTAssertTrue(app.buttons["Folder: Apartment"].exists, "Inbox letters keep the folder row and File in")
+        moveTo.tap()
+        let search = app.searchFields["Search folders"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Garden")
+        XCTAssertTrue(element("No folder called “Garden”").waitForExistence(timeout: 5))
+        element("New folder…").tap()
+        let choose = app.buttons["Choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+
+        let filed = expectation(for: NSPredicate { _, _ in
+            let tops = (try? FileManager.default.contentsOfDirectory(atPath: self.folder.path(percentEncoded: false))) ?? []
+            return tops.contains { self.exists("\($0)/Garden", Self.bill) }
+        }, evaluatedWith: nil)
+        wait(for: [filed], timeout: 5)
+        XCTAssertFalse(exists("Inbox", Self.bill))
+    }
+
     func testReadAgainWaitsForTheMac() {
         XCTAssertTrue(card("Lichtwerke").waitForExistence(timeout: 10))
         card("Lichtwerke").tap()
