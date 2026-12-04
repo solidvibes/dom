@@ -29,7 +29,8 @@ struct ReadingRequestTests {
               case .object(let properties) = schema["properties"],
               case .object(let folder) = properties["suggestedFolder"]
         else { Issue.record("schema shape"); return }
-        #expect(required.count == 12)
+        #expect(required.count == 13)
+        #expect(required.contains(.string("dueWithin")))
         #expect(required.contains(.string("payment")))
         #expect(required.contains(.string("addressee")))
         #expect(properties["addressee"] == .object(["type": .array([.string("string"), .string("null")])]))

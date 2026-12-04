@@ -13,9 +13,10 @@ struct FilingSection: View {
     let folder: (path: FolderPath, isNew: Bool)?
     let isFiling: Bool
     let file: () -> Void
-    /// Into the folder Dom Sorter suggested when it read this filed letter again.
-    let move: () -> Void
+    /// Into Dom Sorter's suggestion after a read again, or a folder picked with Move to… (an Inbox letter is filed there).
+    let move: (FolderPath) -> Void
     @State private var isPicking = false
+    @State private var isMoving = false
 
     private var isInInbox: Bool { item.folder == DomFolder.inboxName }
 
@@ -66,7 +67,7 @@ struct FilingSection: View {
             } else {
                 LabeledContent("Folder") { Text(FolderPath.display(of: item.folder)).foregroundStyle(DomTheme.muted) }
                 if let suggestion = model.placement.moveSuggestion(for: item) {
-                    Button(action: move) {
+                    Button { move(suggestion.path) } label: {
                         Label(
                             Self.moveTitle(suggestion, model: model),
                             systemImage: suggestion.isNew ? "folder.badge.plus" : "folder"
@@ -79,6 +80,25 @@ struct FilingSection: View {
                     .disabled(isFiling)
                     .accessibilityLabel("Move to \(suggestion.path.components.joined(separator: ", "))\(suggestion.isNew ? ". New \(model.placement.newKind(of: suggestion.path).noun)" : "")")
                     .accessibilityHint("Dom read the letter again and suggests this folder.")
+                }
+            }
+            if edit == nil {
+                Button {
+                    isMoving = true
+                } label: {
+                    Label("Move to…", systemImage: "folder")
+                        .foregroundStyle(DomTheme.ink)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(isFiling)
+                .accessibilityHint(isInInbox ? "Opens the list of folders and files the letter in the one you pick." : "Opens the list of folders.")
+                .sheet(isPresented: $isMoving) {
+                    FolderPicker(
+                        suggestion: isInInbox ? model.placement.suggestion(for: item) : model.placement.moveSuggestion(for: item),
+                        selection: Binding(get: { FolderPath(path: item.folder) }, set: { if let path = $0 { move(path) } })
+                    )
                 }
             }
             PaperCopyPicker(details: details)

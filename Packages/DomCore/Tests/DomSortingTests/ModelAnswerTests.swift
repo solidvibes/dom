@@ -18,6 +18,7 @@ struct ModelAnswerTests {
             "documentDate": "\"2026-10-28\"",
             "amount": "{\"value\": 84.2, \"currency\": \"EUR\"}",
             "dueDate": "\"2026-11-15\"",
+            "dueWithin": "null",
             "toDo": "\"Pay Stadtwerke €84.20\"",
             "suggestedFolder": "\"Apartment\"",
             "newSubfolder": "null",
@@ -27,7 +28,7 @@ struct ModelAnswerTests {
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
     }
 
-    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "", localCurrency: String = "EUR") throws -> ReadResult {
+    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay by 15.11.2026.", localCurrency: String = "EUR") throws -> ReadResult {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
@@ -70,12 +71,51 @@ struct ModelAnswerTests {
         #expect(throws: ModelAnswerError.self) { try validate(answer(["sender": "42"])) }
     }
 
+    /// A made-up letter of 17 Nov 2026 asking for payment within a time, not by a date.
+    @Test func dueWithinCountsFromTheLetterDate() throws {
+        let letter = "Musterstadt, 17.11.2026. Please pay the amount within 30 days."
+        let thirtyDays = try validate(answer([
+            "documentDate": "\"2026-11-17\"", "dueDate": "null", "dueWithin": "{\"count\": 30, \"unit\": \"day\"}",
+        ]), text: letter)
+        #expect(thirtyDays.dueDate == Day(year: 2026, month: 12, day: 17))
+        let ownSum = try validate(answer([
+            "documentDate": "\"2026-11-17\"", "dueDate": "\"2026-12-04\"", "dueWithin": "{\"count\": 30, \"unit\": \"day\"}",
+        ]), text: letter)
+        #expect(ownSum.dueDate == Day(year: 2026, month: 12, day: 17), "The period wins over the model's own sum")
+        let german = try validate(answer([
+            "documentDate": "null", "dueDate": "null", "dueWithin": "{\"count\": 14, \"unit\": \"day\"}",
+        ]), text: "Bitte zahlen Sie innerhalb von 14 Tagen.")
+        #expect(german.dueDate == Day(year: 2026, month: 11, day: 13), "Without a letter date it counts from the file's date")
+        #expect(try validate(answer()).dueDate == Day(year: 2026, month: 11, day: 15), "A printed date stays as it is")
+    }
+
+    @Test func noDueDateTheLetterDoesNotState() throws {
+        let letter = "Musterstadt, 17.11.2026. Thank you for your order."
+        let guessedPeriod = try validate(answer([
+            "documentDate": "\"2026-11-17\"", "dueDate": "null", "dueWithin": "{\"count\": 30, \"unit\": \"day\"}",
+        ]), text: letter)
+        #expect(guessedPeriod.dueDate == nil)
+        let guessedDate = try validate(answer(["documentDate": "\"2026-11-17\"", "dueDate": "\"2026-12-01\""]), text: letter)
+        #expect(guessedDate.dueDate == nil)
+        let datedToDo = try validate(answer(["toDo": "\"Pay Stadtwerke €84.20 by December 1st\""]), text: letter)
+        #expect(datedToDo.toDo == "Pay Stadtwerke €84.20")
+    }
+
+    @Test func badDueWithin() {
+        #expect(throws: ModelAnswerError.self) { try validate(answer(["dueWithin": "\"30 days\""])) }
+        #expect(throws: ModelAnswerError.self) { try validate(answer(["dueWithin": "{\"count\": 0, \"unit\": \"day\"}"])) }
+        #expect(throws: ModelAnswerError.self) { try validate(answer(["dueWithin": "{\"count\": 30, \"unit\": \"fortnight\"}"])) }
+        #expect(throws: ModelAnswerError.self) {
+            try validate(answer(["dueWithin": "{\"count\": 6, \"unit\": \"year\"}"]), text: "Reply within 6 years.")
+        }
+    }
+
     @Test func badDates() {
         #expect(throws: ModelAnswerError.self) { try validate(answer(["documentDate": "\"28.10.2026\""])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["dueDate": "\"2026-02-30\""])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["documentDate": "\"1949-12-31\""])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["dueDate": "\"2031-11-01\""])) }
-        #expect((try? validate(answer(["dueDate": "\"2031-10-31\""])))?.dueDate == Day(year: 2031, month: 10, day: 31))
+        #expect((try? validate(answer(["dueDate": "\"2031-10-31\""]), text: "Valid until 31.10.2031."))?.dueDate == Day(year: 2031, month: 10, day: 31))
     }
 
     @Test func unknownFolderBecomesOther() throws {
