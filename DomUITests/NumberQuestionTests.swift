@@ -92,7 +92,7 @@ final class NumberQuestionTests: XCTestCase {
         let letter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Kestrel", "Insurance statement")).firstMatch
         XCTAssertTrue(letter.waitForExistence(timeout: 10))
         letter.tap()
-        let row = app.buttons["known-number"]
+        let row = app.descendants(matching: .any).matching(identifier: "known-number").firstMatch
         scrollTo(row)
         XCTAssertTrue(row.label.hasPrefix("Policy 40-112-993"))
         XCTAssertTrue(row.label.contains("VW Golf"))

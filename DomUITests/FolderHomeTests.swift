@@ -165,7 +165,7 @@ final class FolderHomeTests: XCTestCase {
 
         reveal(group("folder-note-edit")).tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
         app.buttons["folder-note-save"].tap()
         XCTAssertTrue(waitForGone(group("folder-note-text")))

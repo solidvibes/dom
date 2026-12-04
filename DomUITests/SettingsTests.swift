@@ -161,7 +161,7 @@ final class SettingsTests: XCTestCase {
         insurance.press(forDuration: 1)
         app.buttons["Edit note…"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60))
         app.buttons["folder-note-save"].tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["topic-note-Insurance"])

@@ -139,8 +139,12 @@ struct TopicsView: View {
                 .foregroundStyle(DomTheme.muted)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Label(topic, systemImage: "folder")
-                    .foregroundStyle(DomTheme.ink)
+                HStack(spacing: 8) {
+                    Image(systemName: "folder")
+                        .accessibilityHidden(true)
+                    Text(topic)
+                }
+                .foregroundStyle(DomTheme.ink)
                 if let note {
                     Text(note)
                         .font(.subheadline)
