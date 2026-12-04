@@ -51,14 +51,20 @@ public struct ToDoItem: Equatable, Sendable {
         return ToDoItem(id: details.id, title: title, dueDate: dueDate, fileName: fileName, existing: details.calendarEvent)
     }
 
-    /// 09:00 the day before the due date, only while that is still ahead.
-    public static func alarmDate(dueDate: Day, now: Date, calendar: Calendar = .current) -> Date? {
+    /// 09:00 a week before a time to object, 3 days before a payment, else the day before, only while that is still
+    /// ahead. When an objection's or a payment's alert day has passed, the next 09:00 up to the due day.
+    public static func alarmDate(title: String, dueDate: Day, now: Date, calendar: Calendar = .current) -> Date? {
+        let daysBefore = title == LetterObjection.toDo ? 7 : title.lowercased().hasPrefix("pay ") ? 3 : 1
         let nineAM = DateComponents(year: dueDate.year, month: dueDate.month, day: dueDate.day, hour: 9)
         guard let dueMorning = calendar.date(from: nineAM),
-              let alarm = calendar.date(byAdding: .day, value: -1, to: dueMorning),
-              alarm > now
+              let alarm = calendar.date(byAdding: .day, value: -daysBefore, to: dueMorning)
         else { return nil }
-        return alarm
+        if alarm > now { return alarm }
+        guard daysBefore > 1, let todayNine = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: now),
+              let next = todayNine > now ? todayNine : calendar.date(byAdding: .day, value: 1, to: todayNine),
+              next <= dueMorning
+        else { return nil }
+        return next
     }
 
     /// The saved item if its external ID still resolves, else one whose notes `match` (a letter's to-do passes
@@ -174,7 +180,7 @@ public final class ToDoWriter: Sendable {
         for alarm in found.alarms ?? [] {
             found.removeAlarm(alarm)
         }
-        Self.setDue(item.dueDate, on: found, now: now)
+        Self.setDue(item.dueDate, title: item.title, on: found, now: now)
         try store.save(found, commit: true)
         return found.calendarItemExternalIdentifier.map(ExternalItem.init)
     }
@@ -277,13 +283,13 @@ public final class ToDoWriter: Sendable {
         Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
     }
 
-    private static func setDue(_ dueDate: Day?, on reminder: EKReminder, now: Date) {
+    private static func setDue(_ dueDate: Day?, title: String, on reminder: EKReminder, now: Date) {
         guard let dueDate else {
             reminder.dueDateComponents = nil
             return
         }
         reminder.dueDateComponents = DateComponents(year: dueDate.year, month: dueDate.month, day: dueDate.day)
-        if let alarm = ToDoItem.alarmDate(dueDate: dueDate, now: now) {
+        if let alarm = ToDoItem.alarmDate(title: title, dueDate: dueDate, now: now) {
             reminder.addAlarm(EKAlarm(absoluteDate: alarm))
         }
     }
@@ -331,7 +337,7 @@ public final class ToDoWriter: Sendable {
         reminder.title = item.title
         reminder.notes = item.notes
         reminder.url = DomLink.url(for: item.id)
-        Self.setDue(item.dueDate, on: reminder, now: now)
+        Self.setDue(item.dueDate, title: item.title, on: reminder, now: now)
         try store.save(reminder, commit: true)
         return reminder.calendarItemExternalIdentifier.map(ExternalItem.init)
     }

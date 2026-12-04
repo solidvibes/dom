@@ -200,7 +200,7 @@ struct EvalLiveTests {
                     do {
                         let r = try ModelAnswer.validate(
                             answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
-                            labels: request.labels, today: request.today, fallbackDate: request.today, text: text
+                            labels: request.labels, today: request.today, fallbackDate: request.today, scanDay: request.today, text: text
                         )
                         let folderOK = letter.accepts(r.suggestedFolder ?? "")
                         let first = r.labels.first ?? ""

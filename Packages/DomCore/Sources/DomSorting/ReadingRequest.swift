@@ -4,6 +4,9 @@ import Foundation
 /// What the model is asked: the instructions, the answer's JSON schema, and the letter's text.
 public struct ReadingRequest: Sendable {
     public static let maxCharacters = 12_000
+    /// A longer letter keeps its last characters too, where a legal-remedy notice usually is.
+    public static let endCharacters = 2_000
+    static let gap = "\n\n[… middle of the document left out …]\n\n"
     public static let maxPlaces = 100
     public static let maxLabels = 40
     /// The most characters of the owner's folder notes in one prompt.
@@ -119,7 +122,9 @@ public struct ReadingRequest: Sendable {
     }
 
     public func userMessage(text: String) -> String {
-        let letter = text.prefix(Self.maxCharacters)
+        let letter = text.count <= Self.maxCharacters
+            ? text
+            : String(text.prefix(Self.maxCharacters - Self.endCharacters - Self.gap.count)) + Self.gap + text.suffix(Self.endCharacters)
         let hint = KnownCompanies.hint(in: String(letter)).map { "\n\n\($0)" } ?? ""
         return "<document>\n\(letter)\n</document>\(hint)"
     }

@@ -25,6 +25,7 @@ struct LetterDatesTests {
         #expect(LetterDates.mentions(FactPeriod(count: 30, unit: .day), in: "a 30-day payment term"))
         #expect(LetterDates.mentions(FactPeriod(count: 2, unit: .week), in: "binnen zwei Wochen"))
         #expect(LetterDates.mentions(FactPeriod(count: 1, unit: .month), in: "within one month"))
+        #expect(LetterDates.mentions(FactPeriod(count: 1, unit: .month), in: "innerhalb eines Monats nach Bekanntgabe"))
         #expect(!LetterDates.mentions(FactPeriod(count: 30, unit: .day), in: "Thank you for your order of 30 November."))
         #expect(!LetterDates.mentions(FactPeriod(count: 30, unit: .day), in: "within 130 days"))
         #expect(!LetterDates.mentions(FactPeriod(count: 14, unit: .day), in: "within 14 weeks"))

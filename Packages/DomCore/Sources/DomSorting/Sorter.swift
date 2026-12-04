@@ -525,7 +525,7 @@ public actor Sorter {
         let first = firstSort(text.text)
         log.info("\(details.id.short, privacy: .public) first step: \(FirstStep(first).rawValue, privacy: .public)")
         let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
-        guard let answered = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, giveUp: {
+        guard let answered = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, addedAt: details.addedAt, giveUp: {
             try recordFailure(details, $0, at: url)
         }) else { return }
         let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model, firstStep: first)
@@ -569,7 +569,7 @@ public actor Sorter {
     /// The model's checked answer; an invalid one is sent back once with what was wrong. `nil` when there is none
     /// this time: `giveUp` hears each failure and says whether to stop asking.
     private func ask(
-        _ model: String, text: String, id: DocumentID, fileDate: Date, giveUp: (NeedsLookReason) throws -> Bool
+        _ model: String, text: String, id: DocumentID, fileDate: Date, addedAt: Date, giveUp: (NeedsLookReason) throws -> Bool
     ) async throws -> ReadResult? {
         // Read for each letter, so a topic or rule changed on the iPhone counts on the next one.
         let topics = TopicStore(folder: folder).read()
@@ -603,7 +603,8 @@ public actor Sorter {
             do {
                 result = try ModelAnswer.validate(
                     answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
-                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), text: text, isRetry: isRetry
+                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), scanDay: Day(date: addedAt), text: text,
+                    isRetry: isRetry
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }
@@ -785,7 +786,7 @@ public actor Sorter {
         let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
         var failures = 0
         var lastFailure = ReadAgainFailure.noAnswer
-        guard let answered = try await ask(model, text: text, id: details.id, fileDate: fileDate, giveUp: { reason in
+        guard let answered = try await ask(model, text: text, id: details.id, fileDate: fileDate, addedAt: details.addedAt, giveUp: { reason in
             failures += 1
             lastFailure = reason == .modelTimeout ? .tooSlow : .noAnswer
             return failures >= Self.maxAttempts

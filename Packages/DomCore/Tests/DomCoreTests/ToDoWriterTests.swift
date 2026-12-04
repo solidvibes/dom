@@ -23,11 +23,30 @@ struct ToDoWriterTests {
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
         let due = Day(year: 2026, month: 11, day: 15)!
         let early = calendar.date(from: DateComponents(year: 2026, month: 11, day: 1))!
-        let alarm = try #require(ToDoItem.alarmDate(dueDate: due, now: early, calendar: calendar))
+        let alarm = try #require(ToDoItem.alarmDate(title: "Renew passport", dueDate: due, now: early, calendar: calendar))
         #expect(calendar.dateComponents([.year, .month, .day, .hour, .minute], from: alarm)
             == DateComponents(year: 2026, month: 11, day: 14, hour: 9, minute: 0))
         let tooLate = calendar.date(from: DateComponents(year: 2026, month: 11, day: 14, hour: 9, minute: 1))!
-        #expect(ToDoItem.alarmDate(dueDate: due, now: tooLate, calendar: calendar) == nil)
+        #expect(ToDoItem.alarmDate(title: "Renew passport", dueDate: due, now: tooLate, calendar: calendar) == nil)
+    }
+
+    @Test func objectionsAlarmAWeekAheadAndPaymentsThreeDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let due = Day(year: 2026, month: 11, day: 15)!
+        func alarm(_ title: String, now: DateComponents) -> DateComponents? {
+            ToDoItem.alarmDate(title: title, dueDate: due, now: calendar.date(from: now)!, calendar: calendar)
+                .map { calendar.dateComponents([.year, .month, .day, .hour, .minute], from: $0) }
+        }
+        let early = DateComponents(year: 2026, month: 11, day: 1)
+        #expect(alarm(LetterObjection.toDo, now: early) == DateComponents(year: 2026, month: 11, day: 8, hour: 9, minute: 0))
+        #expect(alarm("Pay Lichtwerke €84.20", now: early) == DateComponents(year: 2026, month: 11, day: 12, hour: 9, minute: 0))
+        let late = DateComponents(year: 2026, month: 11, day: 13, hour: 8)
+        #expect(alarm(LetterObjection.toDo, now: late) == DateComponents(year: 2026, month: 11, day: 13, hour: 9, minute: 0),
+                "A passed alert day moves to the next 09:00")
+        let evening = DateComponents(year: 2026, month: 11, day: 13, hour: 18)
+        #expect(alarm("Pay Lichtwerke €84.20", now: evening) == DateComponents(year: 2026, month: 11, day: 14, hour: 9, minute: 0))
+        #expect(alarm("Pay Lichtwerke €84.20", now: DateComponents(year: 2026, month: 11, day: 15, hour: 10)) == nil)
     }
 
     @Test func reminderOnlyWithAToDo() {

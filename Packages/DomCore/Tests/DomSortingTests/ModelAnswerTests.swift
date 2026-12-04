@@ -28,12 +28,12 @@ struct ModelAnswerTests {
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
     }
 
-    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay by 15.11.2026.", localCurrency: String = "EUR", isRetry: Bool = false) throws -> ReadResult {
+    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay €84.20 by 15.11.2026.", scanDay: Day? = nil, localCurrency: String = "EUR", isRetry: Bool = false) throws -> ReadResult {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
             json, places: request.places, employerArea: request.employerArea, folders: folders, labels: labels,
-            today: today, fallbackDate: fileDay, text: text, localCurrency: localCurrency, isRetry: isRetry
+            today: today, fallbackDate: fileDay, scanDay: scanDay ?? fileDay, text: text, localCurrency: localCurrency, isRetry: isRetry
         )
     }
 
@@ -108,7 +108,7 @@ struct ModelAnswerTests {
     }
 
     @Test func noDueDateTheLetterDoesNotState() throws {
-        let letter = "Musterstadt, 17.11.2026. Thank you for your order."
+        let letter = "Musterstadt, 17.11.2026. Thank you for your order of €84.20."
         let guessedPeriod = try validate(answer([
             "documentDate": "\"2026-11-17\"", "dueDate": "null", "dueWithin": "{\"count\": 30, \"unit\": \"day\"}",
         ]), text: letter)
@@ -188,11 +188,12 @@ struct ModelAnswerTests {
     }
 
     @Test func amounts() throws {
-        #expect(try validate(answer(["amount": "{\"value\": 1234, \"currency\": \"usd\"}"])).amount == Amount(minor: 123_400, currency: "USD"))
-        #expect(try validate(answer(["amount": "{\"value\": 0.105, \"currency\": \"EUR\"}"])).amount?.minor == 11)
+        #expect(try validate(answer(["amount": "{\"value\": 1234, \"currency\": \"usd\"}"]), text: "Total 1,234.00").amount
+            == Amount(minor: 123_400, currency: "USD"))
+        #expect(try validate(answer(["amount": "{\"value\": 0.105, \"currency\": \"EUR\"}"]), text: "Fee 0,11").amount?.minor == 11)
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": -5, \"currency\": \"EUR\"}"])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": 10000000, \"currency\": \"EUR\"}"])) }
-        #expect(try validate(answer(["amount": "{\"value\": 5, \"currency\": \"€\"}"])).amount == Amount(minor: 500, currency: "EUR"))
+        #expect(try validate(answer(["amount": "{\"value\": 5, \"currency\": \"€\"}"]), text: "Fee 5.00").amount == Amount(minor: 500, currency: "EUR"))
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "{\"value\": \"5\", \"currency\": \"EUR\"}"])) }
         #expect(throws: ModelAnswerError.self) { try validate(answer(["amount": "84.2"])) }
     }
@@ -220,9 +221,36 @@ struct ModelAnswerTests {
         #expect(try currency("Please pay 45.00 by December 20.", value: "45") == "USD")
         #expect(try currency("Please pay 45.00 by December 20.", value: "45", model: "dollars") == "EUR")
         #expect(try currency("Fee €5.00, refund US$45.00", value: "45", model: "EUR") == "USD")
-        #expect(try currency("Fee €5.00, nothing else", value: "45", model: "GBP") == "EUR")
-        #expect(try currency("Fee €5.00, credit £3.00", value: "45", model: "GBP") == "GBP")
+        #expect(try currency("Fee €5.00, total 45.00", value: "45", model: "GBP") == "EUR")
+        #expect(try currency("Fee €5.00, credit £3.00, total 45.00", value: "45", model: "GBP") == "GBP")
         #expect(try currency("ALL 3 rooms painted, 45.00", value: "45", model: "USD") == "USD")
+    }
+
+    @Test func anAmountTheLetterDoesNotPrintIsDropped() throws {
+        let result = try validate(answer(["amount": "{\"value\": 99, \"currency\": \"EUR\"}", "toDo": "\"Pay Stadtwerke €99.00\""]))
+        #expect(result.amount == nil)
+        #expect(result.toDo == "Pay Stadtwerke Musterstadt", "The made-up amount leaves the to-do too")
+        #expect(try validate(answer(), text: "Bitte zahlen Sie 84,20 EUR bis 15.11.2026.").amount?.minor == 8_420)
+    }
+
+    /// A made-up tax decision of 2 Oct 2026 scanned on 30 Oct: a month to object, counted from the scan day.
+    @Test func aDecisionsTimeToObjectCountsFromTheScanDay() throws {
+        let decision = """
+            Finanzamt Musterstadt, 02.10.2026. Bescheid für 2025 über Einkommensteuer.
+            Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden.
+            """
+        let fields = [
+            "type": "\"Tax assessment\"", "documentDate": "\"2026-10-02\"", "amount": "null", "dueDate": "null",
+            "dueWithin": "{\"count\": 1, \"unit\": \"month\"}", "toDo": "\"Review tax assessment\"", "payment": "\"none\"",
+            "suggestedFolder": "\"Bank & Tax\"",
+        ]
+        let read = try validate(answer(fields), text: decision, scanDay: Day(year: 2026, month: 10, day: 30)!)
+        #expect(read.dueDate == Day(year: 2026, month: 11, day: 30))
+        #expect(read.toDo == LetterObjection.toDo)
+        let old = try validate(answer(fields), text: decision, scanDay: Day(year: 2026, month: 9, day: 1)!)
+        #expect(old.toDo == "Review tax assessment", "A time to object already past makes no to-do")
+        let toPay = try validate(answer(fields.merging(["payment": "\"toPay\"", "toDo": "\"Pay Finanzamt\""]) { $1 }), text: decision)
+        #expect(toPay.toDo == "Pay Finanzamt", "A bill to pay keeps its to-do")
     }
 
     @Test func amountsInLetterText() {
