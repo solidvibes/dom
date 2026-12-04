@@ -52,7 +52,7 @@ struct ReadAgainTests {
         #expect(details.dueDate == Day(year: 2026, month: 11, day: 15))
         #expect(details.toDo == "Pay Lichtwerke €84.20")
         #expect(details.suggestedFolder == "Apartment")
-        #expect(details.labels == ["Lichtwerke", "Electricity"])
+        #expect(details.labels == ["Lichtwerke"])
         #expect(details.readAgain == nil)
         #expect(details.rereadAt == Harness.today)
         #expect(details.state == .filed)
@@ -106,7 +106,7 @@ struct ReadAgainTests {
         #expect(details.done == Done(renamed: true, tagged: true, reminder: true, event: true))
         #expect(details.fileName == Harness.sortedName)
         #expect(try h.inboxNames() == [Harness.sortedName])
-        #expect(try h.tags(Harness.sortedName) == ["Apartment", "Lichtwerke", "Electricity"])
+        #expect(try h.tags(Harness.sortedName) == ["Apartment", "Lichtwerke"])
         #expect(details.reminder == ExternalItem(externalID: "reminder-1"))
         #expect(details.calendarEvent == ExternalItem(externalID: "event-1"))
         #expect(h.toDo.reminders.count == 1)
@@ -136,7 +136,7 @@ struct ReadAgainTests {
         #expect(details.sender == "Lichtwerke")
         #expect(details.fileName == Self.statement)
         #expect(try h.inboxNames() == [Self.statement])
-        #expect(try h.tags(Self.statement) == ["Apartment", "Lichtwerke", "Electricity"])
+        #expect(try h.tags(Self.statement) == ["Apartment", "Lichtwerke"])
         #expect(h.toDo.reminders.isEmpty)
         #expect(h.toDo.events.isEmpty)
     }
@@ -273,7 +273,9 @@ struct ReadCardsAgainTests {
         var unchanged = details
         unchanged.cardsRead = nil
         unchanged.readCardsAgain = Self.asked
-        #expect(unchanged == before, "Name, folder, labels, to-do, reminder and event IDs, rereadAt and readAgainFailed stay")
+        unchanged.labels = before.labels
+        #expect(details.labels == ["Insurance", "VW Golf", "Kestrel"], "The card fill gives the fixed labels")
+        #expect(unchanged == before, "Name, folder, to-do, reminder and event IDs, rereadAt and readAgainFailed stay")
         #expect(try names(h, in: "Car") == [before.fileName, "VW Golf · K-AB 1234.md"])
         #expect(try url.resourceValues(forKeys: [.tagNamesKey]).tagNames == ["Car", "Kestrel"])
         #expect(!FileManager.default.fileExists(atPath: h.folder.thumbnailURL(for: before.id).path(percentEncoded: false)))

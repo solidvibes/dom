@@ -26,6 +26,15 @@ struct RuleStoreTests {
         try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
     }
 
+    @Test func addAtTopPutsTheRuleFirstInOneWrite() throws {
+        let f = try DomFixture()
+        let store = RuleStore(folder: f.folder)
+        try store.add(rule("a", name: "HKV", "Car"))
+        try store.addAtTop(rule("b", .to, name: "Example Ventures", "Apartment"))
+        #expect(store.read().rules.map(\.id) == ["b", "a"])
+        #expect(store.read().rules.first?.kind == .to)
+    }
+
     // MARK: Reading
 
     @Test func aMissingFileIsNoRules() throws {

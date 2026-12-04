@@ -105,6 +105,35 @@ struct FixtureLetters {
         )
     }
 
+    /// A made-up letter's text with labelled numbers: for the number step's tests and the apps' fixture.
+    struct NumberLetter {
+        let sender: String
+        let lines: [String]
+
+        var text: String { lines.joined(separator: "\n") }
+    }
+
+    /// Two policies from one made-up insurer, and a statement whose debit lines list both numbers without a label.
+    enum Numbered {
+        static let homeContents = NumberLetter(sender: "Heimschutz", lines: [
+            "Heimschutz", "Versicherungsschein-Nr. 40-112-993", "Hausratversicherung Lindenstraße 12", "Beitrag 180,00 EUR",
+        ])
+        static let liability = NumberLetter(sender: "Heimschutz", lines: [
+            "Heimschutz", "Versicherungsschein-Nr. 40-221-557", "Privathaftpflichtversicherung", "Beitrag 96,00 EUR",
+        ])
+        static let statement = NumberLetter(sender: "Sparkasse Example", lines: [
+            "Sparkasse Example", "Kontoauszug Oktober 2026", "02.10. Lastschrift Heimschutz 40-112-993 15,00",
+            "02.10. Lastschrift Heimschutz 40-221-557 8,00", "15.10. Miete Lindenstraße 12 1450,00",
+        ])
+    }
+
+    @Test func theNumberedLettersReadAsDesigned() {
+        #expect(AccountNumbers.find(in: Numbered.homeContents.text).map(\.normalised) == ["40112993"])
+        #expect(AccountNumbers.find(in: Numbered.liability.text).map(\.kind) == [.policy])
+        #expect(AccountNumbers.find(in: Numbered.statement.text).isEmpty)
+        #expect(AccountNumbers.matches(["40112993", "40221557"], in: Numbered.statement.text) == ["40112993", "40221557"])
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_LETTERS"] == "1"))
     func write() throws {
         let root = URL(filePath: #filePath)

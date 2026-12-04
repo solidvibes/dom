@@ -1,10 +1,10 @@
 import DomCore
 import Foundation
 
-/// Applies the sorting rules: to a first read's answer, and to ready letters in Inbox when the rules changed. For
-/// rules it changes only `suggestedFolder`, `suggestedByRule` and the suggestion tag; never renames, never asks the
-/// full question again. Pause, iCloud waits and the log stay with the sorter: `run` returns what it wrote and what
-/// failed.
+/// Applies the sorting rules: to a first read's answer, and to ready letters in Inbox when the rules changed (not
+/// those a number decides). For rules it changes only `suggestedFolder`, `suggestedByRule` and the suggestion tag;
+/// never renames, never asks the full question again. Pause, iCloud waits and the log stay with the sorter: `run`
+/// returns what it wrote and what failed.
 struct RuleUpkeep {
     struct Outcome: Sendable {
         /// Every letter was checked; the rules count as applied.
@@ -34,7 +34,7 @@ struct RuleUpkeep {
             suggestion = path
         case .askTopic(let parent, let list):
             let topic = await RuleSuggestion.askTopic(
-                list, sender: result.sender, type: result.type, subject: result.subject, text: text,
+                TopicGuessRequest(topics: list, parent: parent, in: topics), sender: result.sender, type: result.type, subject: result.subject, text: text,
                 reader: reader, model: model, timeout: timeout
             )
             suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)
@@ -63,6 +63,8 @@ struct RuleUpkeep {
                 outcome.complete = false
                 break
             }
+            // A number decides before a rule: linked letters and open questions are left alone.
+            if let number = details.accountNumber, number.card != nil || number.isOpen { continue }
             var suggestion = details.suggestedFolder
             let rule = rules.firstMatch(sender: details.sender, senderFull: details.senderFull, addressee: details.addressee, folders: folders)
             if let rule {
@@ -78,7 +80,7 @@ struct RuleUpkeep {
                     }
                     let text = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8)
                     let topic = await RuleSuggestion.askTopic(
-                        list, sender: details.sender, type: details.type, subject: details.subject, text: text,
+                        TopicGuessRequest(topics: list, parent: parent, in: topics), sender: details.sender, type: details.type, subject: details.subject, text: text,
                         reader: reader, model: model, timeout: timeout
                     )
                     suggestion = RuleSuggestion.folder(topic, in: parent, folders: folders)

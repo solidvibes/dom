@@ -186,10 +186,13 @@ struct SettingsView: View {
         } header: {
             SectionHeader(title: "Sorting rules")
         } footer: {
-            if !rules.isEmpty {
-                Text("Dom checks these from the top. The first one that fits sets the suggestion.")
-                    .foregroundStyle(DomTheme.muted)
+            VStack(alignment: .leading, spacing: 4) {
+                if !rules.isEmpty {
+                    Text("Dom checks these from the top. The first one that fits sets the suggestion.")
+                }
+                Text("Letters with a number Dom knows go where the number says; your rules sort the rest.")
             }
+            .foregroundStyle(DomTheme.muted)
         }
         .domRows()
     }

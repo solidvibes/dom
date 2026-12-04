@@ -124,12 +124,36 @@ struct CardStoreTests {
         let f = try DomFixture()
         try f.makeFolder("Boat")
         let store = CardStore(folder: f.folder)
-        #expect(CardStore.kind(ofTopFolder: "Car", cards: []) == .car)
-        #expect(CardStore.kind(ofTopFolder: "Bank & Tax", cards: []) == .person)
-        #expect(CardStore.kind(ofTopFolder: "Boat", cards: []) == nil)
+        #expect(CardStore.kind(ofTopFolder: "Car", cards: [], rules: SortingRules(), addressee: nil) == .car)
+        #expect(CardStore.kind(ofTopFolder: "Bank & Tax", cards: [], rules: SortingRules(), addressee: nil) == .person)
+        #expect(CardStore.kind(ofTopFolder: "Boat", cards: [], rules: SortingRules(), addressee: nil) == nil)
         let boat = try store.create(kind: .home, title: "Houseboat", inTopFolder: "Boat")
-        #expect(CardStore.kind(ofTopFolder: "Boat", cards: [boat]) == .home)
+        #expect(CardStore.kind(ofTopFolder: "Boat", cards: [boat], rules: SortingRules(), addressee: nil) == .home)
         #expect(boat.slots.first?.id == "home")
+    }
+
+    @Test func aCompanyFolderIsKnownOnlyForALegalFormAddresseeThatFitsItsToRule() throws {
+        let rules = SortingRules(rules: [SortingRule(kind: .to, name: "Example Ventures", folder: FolderPath(path: "Example Ventures")!)])
+        let kind = { (addressee: String?, rules: SortingRules) in
+            CardStore.kind(ofTopFolder: "Example Ventures", cards: [], rules: rules, addressee: addressee)
+        }
+        #expect(kind("Example Ventures UG (haftungsbeschränkt)", rules) == .company)
+        #expect(kind("Example Ventures", rules) == nil, "No legal form: a person or a name, not a company")
+        #expect(kind("Other Works GmbH", rules) == nil)
+        #expect(kind("Example Ventures UG", SortingRules()) == nil)
+        let person = SortingRules(rules: [SortingRule(kind: .to, name: "Alex Sample", folder: FolderPath(path: "Alex")!)])
+        #expect(CardStore.kind(ofTopFolder: "Alex", cards: [], rules: person, addressee: "Alex Sample") == nil)
+    }
+
+    @Test func aCompanyCardHasNoIdentityAndTheStarterList() throws {
+        let f = try DomFixture()
+        try f.makeFolder("Example Ventures")
+        let card = try CardStore(folder: f.folder).create(kind: .company, title: "Example Ventures", inTopFolder: "Example Ventures")
+        #expect(card.slots.compactMap { $0.section?.key } == ["tax", "bank", "insurance", "phone", "internet"])
+        #expect(card.kind == .company)
+        #expect(CardKind.company.identityKeys.isEmpty && CardKind.company.identityFields.isEmpty)
+        #expect(CardKind.company.noun == "company" && CardKind.company.pastWord == "ended")
+        #expect(CardStore.kind(ofTopFolder: "Example Ventures", cards: [card], rules: SortingRules(), addressee: nil) == .company)
     }
 
     // MARK: iCloud

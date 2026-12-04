@@ -3,7 +3,8 @@ import XCTest
 /// The tidy-up on a copy of `Fixture/Dom`: two made-up Kestrel letters filed in the old folder `Car/Kestrel`, which
 /// Dom Sorter guessed belong in `Car/Insurance` (`.dom/tidy.json`). Move, then Undo. The To-rule card's test adds, in
 /// its own copy only, a To rule for a made-up company, the company as the addressee of the Heimschutz letter and a
-/// rule guess, so the other tests keep their rules and counts.
+/// rule guess, so the other tests keep their rules and counts. The number cards' tests use a copy of
+/// `Fixture/DomNumbers` instead (`useNumbersFixture`).
 final class TidyUpTests: XCTestCase {
     private var folder: URL!
     private var app: XCUIApplication!
@@ -106,6 +107,78 @@ final class TidyUpTests: XCTestCase {
         XCTAssertTrue(element("Move 1 letter from Apartment › Insurance to Other").waitForExistence(timeout: 10))
         XCTAssertTrue(exists("Apartment/Insurance", Self.homeInsurance))
         XCTAssertFalse(exists("Other", Self.homeInsurance))
+    }
+
+    // MARK: Numbers
+
+    private static let statement = "2026-11-18 · Kestrel · Insurance statement · Car.pdf"
+    private static let statementID = "1e0e4651ac3dd118a9a33b69fa5137b5a6f50f8a9a1db8cc51645108b1f8af8d"
+    /// `CardNumbers.fingerprint` of the cards in `Fixture/DomNumbers`; it changes when their number lines change.
+    private static let numbers = "85fa37e8c01b8a480e4b79ca615cba15c847d6d22b83db2172c348ec1079aa37"
+
+    func testANumberCardMovesALetterThenUndo() throws {
+        try useNumbersFixture()
+        app.launch()
+
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        XCTAssertTrue(element("Move 1 letter to Car › Insurance").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("It belongs to your insurance on VW Golf. It's in Bank & Tax now.").exists)
+        let move = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "tidy-move", "Move 1 letter")).firstMatch
+        scrollTo(move)
+        XCTAssertTrue(app.buttons["tidy-not-now"].exists)
+        screenshot("Tidy up card for a number")
+
+        move.tap()
+        XCTAssertTrue(element("Moved 1 letter to Car › Insurance").waitForExistence(timeout: 10))
+        XCTAssertTrue(exists("Car/Insurance", Self.statement))
+        XCTAssertTrue(isFolder("Bank & Tax"), "The folder it left stays")
+        XCTAssertEqual(try labels(Self.statementID), ["Insurance", "VW Golf", "Kestrel"], "A number card writes no label")
+
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(element("Move 1 letter to Car › Insurance").waitForExistence(timeout: 10))
+        XCTAssertTrue(exists("Bank & Tax", Self.statement))
+        XCTAssertFalse(exists("Car/Insurance", Self.statement))
+    }
+
+    func testNotNowHidesANumberCard() throws {
+        try useNumbersFixture()
+        app.launch()
+
+        app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()
+        let title = element("Move 1 letter to Car › Insurance")
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let notNow = app.buttons["tidy-not-now"]
+        scrollTo(notNow)
+        notNow.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: title)
+        wait(for: [gone], timeout: 5)
+        XCTAssertTrue(exists("Bank & Tax", Self.statement), "Not now moves nothing")
+    }
+
+    /// A copy of `Fixture/DomNumbers` in which the Kestrel statement whose number the VW Golf card holds is filed in
+    /// Bank & Tax, with Dom Sorter's guess that it belongs in Car › Insurance. Not now starts empty.
+    private func useNumbersFixture() throws {
+        try FileManager.default.removeItem(at: folder)
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/DomNumbers", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        try FileManager.default.moveItem(
+            at: folder.appending(path: "Inbox").appending(path: Self.statement),
+            to: folder.appending(path: "Bank & Tax").appending(path: Self.statement)
+        )
+        try edit(".dom/\(Self.statementID).json") { details in
+            details["folder"] = "Bank & Tax"
+            details["state"] = "filed"
+        }
+        let tidy: [String: Any] = [
+            "schema": 1, "guesses": [String: Any](),
+            "numberGuesses": [
+                Self.statementID: [
+                    "folder": "Bank & Tax", "to": "Car/Insurance", "card": "bbbbbbbbbbbbbbb1", "slot": "insurance", "numbers": Self.numbers,
+                ],
+            ],
+        ]
+        try JSONSerialization.data(withJSONObject: tidy, options: [.prettyPrinted, .sortedKeys]).write(to: folder.appending(path: ".dom/tidy.json"))
+        app.launchArguments += ["-tidyNotNow", "()"]
     }
 
     private func edit(_ path: String, _ change: (inout [String: Any]) -> Void) throws {

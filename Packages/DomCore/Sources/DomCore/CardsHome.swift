@@ -118,7 +118,7 @@ public struct CardsHome: Equatable, Sendable {
                 card.path.hasPrefix(path + FolderPath.separator) || !card.letters.isDisjoint(with: letters)
             }
         }
-        kind = topCards.isEmpty && CardKind.builtIn(topFolder: top) == nil ? nil : CardStore.kind(ofTopFolder: top, cards: topCards)
+        kind = topCards.isEmpty && CardKind.builtIn(topFolder: top) == nil ? nil : CardStore.kind(ofTopFolder: top, cards: topCards, rules: SortingRules(), addressee: nil)
         let order = { (a: Card, b: Card) in a.title.localizedStandardCompare(b.title) == .orderedAscending }
         self.cards = shown.filter(\.status.isCurrent).sorted(by: order).map { Self.thing($0, today: today) }
         earlier = shown.filter { !$0.status.isCurrent }.sorted(by: order).map { Self.thing($0, today: today) }

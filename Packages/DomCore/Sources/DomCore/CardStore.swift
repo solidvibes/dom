@@ -57,11 +57,19 @@ public struct CardStore: Sendable {
         return !waiting.isEmpty
     }
 
-    /// A top folder's kind for a new card: from its cards, else from its built-in name; `nil` gets no new cards.
-    public static func kind(ofTopFolder name: String, cards: [Card]) -> CardKind? {
+    /// A top folder's kind for a new card: from its cards, else from its built-in name, else company when a To rule
+    /// points into it and the letter's addressee carries a legal form and fits that rule; `nil` gets no new cards.
+    public static func kind(ofTopFolder name: String, cards: [Card], rules: SortingRules, addressee: String?) -> CardKind? {
         let kinds = cards.filter { $0.topFolder == name }.compactMap(\.kind)
         let counts = Dictionary(kinds.map { ($0, 1) }, uniquingKeysWith: +)
         return kinds.first { counts[$0] == counts.values.max() } ?? CardKind.builtIn(topFolder: name)
+            ?? (companyRule(ofTopFolder: name, rules: rules, addressee: addressee) == nil ? nil : .company)
+    }
+
+    /// The first To rule into the top folder that fits an addressee with a legal form: a company folder's rule.
+    public static func companyRule(ofTopFolder name: String, rules: SortingRules, addressee: String?) -> SortingRule? {
+        guard let addressee, LegalForm.has(addressee) else { return nil }
+        return rules.rules.first { $0.kind == .to && $0.folder.top.caseInsensitiveCompare(name) == .orderedSame && $0.fits(addressee) }
     }
 
     /// The paths of every card file, for `Library` to leave out: downloaded cards, and iCloud placeholders a

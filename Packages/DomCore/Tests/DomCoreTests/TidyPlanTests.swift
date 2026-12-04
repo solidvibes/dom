@@ -57,6 +57,39 @@ final class TidyFixture {
         return details
     }
 
+    /// The made-up flat with its home contents insurance from a made-up insurer.
+    @discardableResult
+    func flat(number: String = "40-112-993") throws -> Card {
+        let cards = CardStore(folder: f.folder)
+        var card = try cards.create(kind: .home, title: "Flat Lindenstraße", inTopFolder: "Apartment")
+        card.file.setValue("Heimschutz", atLine: try #require(card.slot("homeContents")?.field("insurer")).line)
+        card.file.setValue(number, atLine: try #require(card.slot("homeContents")?.field("policyNumber")).line)
+        return try cards.write(card)
+    }
+
+    var numbers: String {
+        CardNumbers(cards: CardStore(folder: f.folder).cards(), letters: []).fingerprint
+    }
+
+    /// A filed letter whose number belongs to `card`'s home contents insurance, with a number guess for it.
+    @discardableResult
+    func numberLetter(
+        _ name: String, card: Card, in folder: String = "Bank & Tax/Insurance", to: String = "Apartment/Insurance",
+        guessedFolder: String? = nil, ignored: Bool? = nil
+    ) throws -> DocumentDetails {
+        try f.makeFolder(folder)
+        var details = try f.document(folder, name, state: .filed, text: "Made-up letter \(name)", suggested: folder)
+        details.accountNumber = AccountNumber(
+            shown: "40-112-993", field: "policyNumber", card: ignored == true ? nil : card.id,
+            slot: ignored == true ? nil : "homeContents", ignored: ignored
+        )
+        try f.store.write(details)
+        guesses[number: details.id] = NumberGuess(
+            folder: guessedFolder ?? folder, to: to, card: card.id, slot: "homeContents", numbers: numbers
+        )
+        return details
+    }
+
     func writeGuesses() throws {
         try guesses.write(in: f.folder)
     }
@@ -65,7 +98,7 @@ final class TidyFixture {
         try writeGuesses()
         return TidyPlan.suggestions(
             library: try f.library(), topics: TopicStore(folder: f.folder).read(), rules: RuleStore(folder: f.folder).read(),
-            guesses: TidyGuesses.read(in: f.folder)
+            cards: CardStore(folder: f.folder).cards(), guesses: TidyGuesses.read(in: f.folder)
         )
     }
 }
@@ -137,7 +170,7 @@ struct TidyPlanTests {
         let t = try TidyFixture()
         try t.letter("A.pdf")
         let plan = TidyPlan.suggestions(
-            library: try t.f.library(), topics: .starter, rules: SortingRules(), guesses: TidyGuesses.read(in: t.f.folder)
+            library: try t.f.library(), topics: .starter, rules: SortingRules(), cards: [], guesses: TidyGuesses.read(in: t.f.folder)
         )
         #expect(plan.isEmpty)
     }
@@ -234,5 +267,81 @@ struct TidyPlanTests {
         #expect(try t.suggestions().count == 1)
         try RuleStore(folder: t.f.folder).add(SortingRule(kind: .from, name: "Lichtwerke", folder: FolderPath(path: "Car/Kestrel")!))
         #expect(try t.suggestions().isEmpty)
+    }
+
+    // MARK: Numbers
+
+    @Test func aNumberGuessGivesANumberCardWithoutALabel() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        let a = try t.numberLetter("A.pdf", card: flat)
+        let b = try t.numberLetter("B.pdf", card: flat)
+        let suggestions = try t.suggestions()
+        #expect(suggestions.count == 1)
+        let card = try #require(suggestions.first)
+        #expect(card.from.path == "Bank & Tax/Insurance")
+        #expect(card.to.path == "Apartment/Insurance")
+        #expect(Set(card.ids) == [a.id, b.id])
+        #expect(card.reason == .number(card: flat.id, slot: "homeContents", section: "Home contents insurance", thing: "Flat Lindenstraße"))
+        #expect(card.label == nil)
+    }
+
+    @Test func numberCardsComeFirstAndALetterIsOnOneCard() throws {
+        let t = try TidyFixture()
+        try t.letter("A.pdf")
+        try t.letter("B.pdf")
+        let flat = try t.flat()
+        let c = try t.numberLetter("C.pdf", card: flat, in: "Car/Kestrel")
+        t.guesses[c.id] = TidyGuess(folder: "Car/Kestrel", topic: "Insurance", list: t.list)
+        let suggestions = try t.suggestions()
+        #expect(suggestions.count == 2)
+        #expect(suggestions[0].ids == [c.id])
+        #expect(suggestions[0].to.path == "Apartment/Insurance")
+        #expect(suggestions[1].ids.count == 2)
+        #expect(!suggestions[1].ids.contains(c.id))
+    }
+
+    @Test func aStaleNumberGuessGivesNoCard() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat, guessedFolder: "Health")
+        try t.numberLetter("B.pdf", card: flat, to: "Apartment")
+        try t.numberLetter("C.pdf", card: flat, ignored: true)
+        try t.numberLetter("D.pdf", card: flat, in: "Apartment/Insurance")
+        let e = try t.numberLetter("E.pdf", card: flat)
+        t.guesses[number: e.id]?.numbers = "other numbers"
+        var linkedElsewhere = try t.numberLetter("F.pdf", card: flat)
+        linkedElsewhere.accountNumber?.slot = "liability"
+        try t.f.store.write(linkedElsewhere)
+        #expect(try t.suggestions().isEmpty)
+    }
+
+    @Test func aNumberCardGoesWhenTheCardsNumbersChange() throws {
+        let t = try TidyFixture()
+        var flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat)
+        #expect(try t.suggestions().count == 1)
+        flat.file.setValue("40-999-000", atLine: try #require(flat.slot("homeContents")?.field("policyNumber")).line)
+        try CardStore(folder: t.f.folder).write(flat)
+        #expect(try t.suggestions().isEmpty)
+    }
+
+    @Test func aRemovedTopicPointsTheGuessElsewhere() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat)
+        try TopicStore(folder: t.f.folder).removeTopic("Insurance", from: "Apartment")
+        #expect(try t.suggestions().isEmpty, "The card now puts it in Apartment, not where the guess said")
+    }
+
+    @Test func notNowKeyChangesWithItsLetters() throws {
+        let t = try TidyFixture()
+        let flat = try t.flat()
+        try t.numberLetter("A.pdf", card: flat)
+        let first = try #require(try t.suggestions().first)
+        try t.numberLetter("B.pdf", card: flat)
+        let second = try #require(try t.suggestions().first)
+        #expect(first.id == second.id)
+        #expect(first.notNowKey != second.notNowKey)
     }
 }

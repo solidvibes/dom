@@ -57,6 +57,8 @@ public actor Sorter {
     private var lastTidy: Date?
     /// Letters that got no guess; tried again after a restart.
     private var tidyFailed: Set<DocumentID> = []
+    /// The links tidy upkeep found in filed letters' texts, until the cards' numbers change.
+    private var tidyNumbers: [DocumentID: TidyUpkeep.NumberCheck] = [:]
     private var unrenderable: Set<DocumentID> = []
     /// Inbox files whose details couldn't be read in the last whole pass, for the apps; collected in `passUnreadable`.
     private var unreadable: [String] = []
@@ -185,6 +187,7 @@ public actor Sorter {
             }
         }
         if !paused {
+            linkWaitingNumbers()
             await ruleUpkeep()
             await readAgainAsked()
             await readFiledForCards()
@@ -204,9 +207,10 @@ public actor Sorter {
 
     // MARK: Tidy guesses
 
-    /// After the pass, only when nothing waits and Ollama answers: guesses where To rules put filed letters and topics for
-    /// letters in old folders, the model asked about at most 20 letters per 10 minutes. Moves nothing. Stops between
-    /// letters as soon as a new scan is asked for or the sorter is paused.
+    /// After the pass, only when nothing waits and Ollama answers: guesses where account numbers and To rules put filed
+    /// letters and topics for letters in old folders (numbers without the model), the model asked about at most 20
+    /// letters per 10 minutes. Moves nothing. Stops between letters as soon as a new scan is asked for or the sorter is
+    /// paused.
     private func tidyIfIdle() async {
         guard !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
               !known.values.contains(where: waitsForCards),
@@ -217,19 +221,22 @@ public actor Sorter {
         let previous = lastTidy
         lastTidy = now
         var failed = tidyFailed
+        var checked = tidyNumbers
         let upkeep = TidyUpkeep(folder: folder, store: store, reader: documentReader)
         do {
             let outcome = try await upkeep.run(
-                model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed,
+                model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed, checked: &checked,
                 shouldStop: { await self.tidyShouldStop() }
             )
             tidyFailed = failed
+            tidyNumbers = checked
             if outcome.waitingForModel { lastTidy = previous }
-            if outcome.guessed + outcome.none + outcome.failed + outcome.pruned + outcome.ruled > 0 {
-                log.info("Tidy guesses: \(outcome.guessed, privacy: .public) made, \(outcome.none, privacy: .public) none, \(outcome.ruled, privacy: .public) by rules, \(outcome.failed, privacy: .public) failed, \(outcome.pruned, privacy: .public) dropped")
+            if outcome.guessed + outcome.none + outcome.failed + outcome.pruned + outcome.ruled + outcome.numbered > 0 {
+                log.info("Tidy guesses: \(outcome.guessed, privacy: .public) made, \(outcome.none, privacy: .public) none, \(outcome.ruled, privacy: .public) by rules, \(outcome.numbered, privacy: .public) by numbers, \(outcome.failed, privacy: .public) failed, \(outcome.pruned, privacy: .public) dropped")
             }
         } catch {
             tidyFailed = failed
+            tidyNumbers = checked
             log.error("Tidy guesses stopped: \(Self.kind(error), privacy: .public)")
         }
     }
@@ -280,6 +287,7 @@ public actor Sorter {
             lastUpkeep = nil
             lastTidy = nil
             tidyFailed = []
+            tidyNumbers = [:]
             appliedRules = nil
             unrenderable = []
             unreadable = []
@@ -509,9 +517,10 @@ public actor Sorter {
         try store.writeText(text.text, for: details.id)
 
         let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
-        guard let result = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, giveUp: {
+        guard let answered = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, giveUp: {
             try recordFailure(details, $0, at: url)
         }) else { return }
+        let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model)
 
         var ready = details
         ready.state = .ready
@@ -575,6 +584,36 @@ public actor Sorter {
             }
             return await rulesUpkeep.apply(rules, to: result, topics: topics, folders: request.folders, text: text, model: model)
         }
+    }
+
+    // MARK: Numbers
+
+    private var numberReader: NumberReader {
+        NumberReader(folder: folder, store: store, cards: cardStore, asker: cardReader, recordedURL: recordedURL)
+    }
+
+    /// The number step after the model's answer; only its outcome is logged.
+    private func numbered(_ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String) async -> ReadResult {
+        let read = await numberReader.read(
+            result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now())
+        )
+        log.info("\(id.short, privacy: .public) number: \(read.outcome.rawValue, privacy: .public)")
+        return read.result
+    }
+
+    /// Open questions whose number a card or an answer on another letter has settled, every pass.
+    private func linkWaitingNumbers() {
+        let outcome = numberReader.linkWaiting(Array(known.values))
+        for details in outcome.written {
+            known[details.id] = details
+        }
+        for id in outcome.waitingForICloud {
+            waitForICloud(id)
+        }
+        for failure in outcome.failed {
+            log.error("\(failure.id.short, privacy: .public) number not linked this time: \(Self.kind(failure.error), privacy: .public)")
+        }
+        if !outcome.written.isEmpty { log.info("Numbers: \(outcome.written.count, privacy: .public) waiting letters settled") }
     }
 
     // MARK: Rules
@@ -713,7 +752,7 @@ public actor Sorter {
         let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
         var failures = 0
         var lastFailure = ReadAgainFailure.noAnswer
-        guard let result = try await ask(model, text: text, id: details.id, fileDate: fileDate, giveUp: { reason in
+        guard let answered = try await ask(model, text: text, id: details.id, fileDate: fileDate, giveUp: { reason in
             failures += 1
             lastFailure = reason == .modelTimeout ? .tooSlow : .noAnswer
             return failures >= Self.maxAttempts
@@ -721,11 +760,13 @@ public actor Sorter {
             log.notice("\(details.id.short, privacy: .public) read again: \(lastFailure.rawValue, privacy: .public)")
             return try failReadAgain(details.id, asked: asked, because: lastFailure)
         }
+        let result = await numbered(answered, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: model)
 
         guard let before = try store.read(details.id) else { return }
         let oldSuggestion = before.suggestedFolder
-        let update = ReadAgainUpdate(result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now())
-            .applied(to: before)
+        let update = ReadAgainUpdate(
+            result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now(), cards: cardStore.cards()
+        ).applied(to: before)
         var current = update.details
         if update.firstRead {
             try save(current)
@@ -1181,5 +1222,6 @@ extension DocumentDetails {
         suggestedByRule = result.suggestedByRule
         labels = result.labels.isEmpty ? nil : result.labels
         payment = result.payment
+        accountNumber = result.accountNumber
     }
 }

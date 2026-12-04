@@ -12,6 +12,8 @@ struct UndoOffer: Identifiable {
     var tidy: TidyResult?
     /// A change to a card: Undo puts the card back, while nothing else changed it.
     var cardEdit: CardEditor.Edit?
+    /// An answer to a number question: Undo puts the card and the letters back, while nothing else changed them.
+    var numberAnswer: NumberAnswerUndo?
 
     init(filings: [Filing], message: String? = nil) {
         self.filings = filings
@@ -28,18 +30,28 @@ struct UndoOffer: Identifiable {
         self.init(filings: [], message: message)
         self.cardEdit = cardEdit
     }
+
+    init(numberAnswer: NumberAnswerUndo, message: String) {
+        self.init(filings: [], message: message)
+        self.numberAnswer = numberAnswer
+    }
 }
 
 /// After filing a letter somewhere other than Dom's suggestion: "Always put letters from HKV in Car › Insurance?"
+/// or, for a letter addressed to someone other than the owner, "Always put letters to Example Ventures in Example Ventures?"
 /// Once answered Always, `saved` says what the rule does now.
 struct RuleOffer: Identifiable {
     let id = UUID()
     let details: DocumentDetails
-    let sender: String
+    let kind: SortingRule.Kind
+    /// The sender (From) or the addressee without its legal form (To).
+    let name: String
     let folder: FolderPath
-    /// That sender's From rule, which Always changes instead of adding one.
+    /// That name's rule of the same kind, which Always changes instead of adding one.
     let existing: String?
     var saved: String?
+
+    var preposition: String { kind == .from ? "from" : "to" }
 }
 
 /// Filing, moving and tidying letters with Undo, the rule offer after filing elsewhere, and the recent folders.
@@ -82,6 +94,7 @@ final class FilingModel {
     func file(_ item: LibraryItem, in path: FolderPath) async -> Bool {
         guard let folder = app.folder else { return false }
         let offer = ruleOffer(for: item, filedIn: path)
+        await recordNumberAnswer(for: item, filedIn: path)
         do {
             _ = try Filer(folder: folder).file(item, in: path)
         } catch {
@@ -105,25 +118,42 @@ final class FilingModel {
         return true
     }
 
+    // MARK: Number question
+
+    /// Filing into the folder of the selected option answers the question with that option; filing anywhere else
+    /// (or with nothing selected) answers None of these, so this number never asks again.
+    private func recordNumberAnswer(for item: LibraryItem, filedIn path: FolderPath) async {
+        guard let number = item.details?.accountNumber, number.isOpen else { return }
+        let chosen = app.placement.place(path).path.path
+        let selected = number.guess.flatMap { guess in
+            app.placement.suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen) == .orderedSame
+                ? NumberChoice.slot(card: guess.card, slot: guess.slot) : nil
+        }
+        await app.cardQuestions.answerNumber(number.normalised, choice: selected ?? .none, quiet: true)
+    }
+
     // MARK: Rule offer
 
     private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules) else { return nil }
-        return RuleOffer(details: details, sender: check.sender, folder: check.folder, existing: check.existing)
+        guard let details = item.details, let items = app.library?.items,
+              let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules, items: items, cards: app.cards)
+        else { return nil }
+        return RuleOffer(details: details, kind: check.kind, name: check.name, folder: check.folder, existing: check.existing)
     }
 
-    /// "Always put letters from HKV in Car › Insurance?"
+    /// "Always put letters from HKV in Car › Insurance?", "Always put letters to Example Ventures in Example Ventures?"
     static func ruleQuestion(_ offer: RuleOffer) -> String {
-        "Always put letters from \(offer.sender) in \(offer.folder.display)?"
+        "Always put letters \(offer.preposition) \(offer.name) in \(offer.folder.display)?"
     }
 
-    /// Always changes that sender's From rule, or adds one at the bottom, then says whether it wins for this letter.
-    /// Just this once writes no rule, and Dom won't offer that sender and folder as a rule idea later.
+    /// Always changes that name's rule, or adds one (a From rule at the bottom, a To rule at the top: who a letter
+    /// is for outranks who sent it), then says whether it wins for this letter.
+    /// Just this once writes no rule, and Dom won't offer that name and folder as a rule idea later.
     func answerRuleOffer(always: Bool) async {
         guard let offer = ruleOffer, let folder = app.folder else { return }
         guard always else {
             ruleOffer = nil
-            try? RuleIdeaChoices.decline(RuleIdea.key(kind: .from, name: offer.sender, folder: offer.folder), in: folder)
+            try? RuleIdeaChoices.decline(RuleIdea.key(kind: offer.kind, name: offer.name, folder: offer.folder), in: folder)
             await app.refresh()
             return
         }
@@ -135,8 +165,8 @@ final class FilingModel {
                 saved = rule
                 try store.update(rule)
             } else {
-                saved = SortingRule(kind: .from, name: offer.sender, folder: offer.folder)
-                try store.add(saved)
+                saved = SortingRule(kind: offer.kind, name: offer.name, folder: offer.folder)
+                if offer.kind == .to { try store.addAtTop(saved) } else { try store.add(saved) }
             }
         } catch {
             ruleOffer = nil
@@ -151,7 +181,7 @@ final class FilingModel {
         case let rule? where rule.id != saved.id:
             "Saved. Your rule “\(rule.title)” comes first for this letter. Change the order in Settings."
         default:
-            "Saved. Dom puts the next letter from \(offer.sender) in \(offer.folder.display)."
+            "Saved. Dom puts the next letter \(offer.preposition) \(offer.name) in \(offer.folder.display)."
         }
         var answered = offer
         answered.saved = message
@@ -284,6 +314,10 @@ final class FilingModel {
         undoOffer = nil
         if let edit = offer.cardEdit {
             await app.cardEdits.undo(edit)
+            return
+        }
+        if let answer = offer.numberAnswer {
+            await app.cardQuestions.undo(answer)
             return
         }
         if let tidy = offer.tidy {

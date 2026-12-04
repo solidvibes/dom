@@ -336,6 +336,50 @@ struct DetailsStoreTests {
         #expect(try rawFields(store)["cardQuestion"] == nil)
     }
 
+    @Test func anAccountNumberRoundTripsAndClearedPartsStayCleared() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        let card = CardID(hex: "5f2c9e1a7b3d4e60")!
+        var details = sample()
+        details.accountNumber = AccountNumber(shown: "40-112-993", field: "policyNumber", guess: .init(card: card, slot: "homeContents"))
+        try store.write(details)
+        #expect(try store.read(id) == details)
+        guard case .object(let number)? = try rawFields(store)["accountNumber"] else { Issue.record("accountNumber is not an object"); return }
+        #expect(number["shown"] == .string("40-112-993") && number["ignored"] == nil && number["card"] == nil)
+
+        details.accountNumber = AccountNumber(shown: "40-112-993", field: "policyNumber", card: card, slot: "homeContents")
+        try store.write(details)
+        guard case .object(let linked)? = try rawFields(store)["accountNumber"] else { Issue.record("accountNumber is not an object"); return }
+        #expect(linked["guess"] == nil && linked["card"] == .string("5f2c9e1a7b3d4e60") && linked["slot"] == .string("homeContents"))
+        #expect(try store.read(id)?.schema == 1)
+    }
+
+    @Test func anAccountNumberFieldThatDoesntReadCountsAsNotSet() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try store.write(sample())
+        var fields = try rawFields(store)
+        fields["accountNumber"] = .object([
+            "shown": .string("40-112-993"), "field": .string("policyNumber"), "card": .string("not a card id"),
+            "slot": .integer(3), "guess": .string("x"), "ignored": .string("yes"),
+        ])
+        try DetailsStore.encode(fields).write(to: store.folder.detailsURL(for: id))
+
+        let number = try #require(try store.read(id)?.accountNumber)
+        #expect(number == AccountNumber(shown: "40-112-993", field: "policyNumber"))
+        #expect(number.isOpen)
+    }
+
+    @Test func anAccountNumberWithoutItsNumberReadsAsNone() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try store.write(sample())
+        var fields = try rawFields(store)
+        fields["accountNumber"] = .object(["field": .string("policyNumber")])
+        try DetailsStore.encode(fields).write(to: store.folder.detailsURL(for: id))
+        #expect(try store.read(id)?.accountNumber == nil)
+    }
+
     @Test func factsWithAnUnknownKindAreKeptAsTheyWere() throws {
         let temp = try TempFolder()
         let store = DetailsStore(folder: DomFolder(root: temp.url))

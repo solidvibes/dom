@@ -28,8 +28,8 @@ public enum CardPick: Equatable, Sendable {
 /// Which card a letter fills, after the deterministic identity check.
 public enum CardDecision: Equatable, Sendable {
     case fill(CardID)
-    /// A person folder's first card, "Me", made without asking.
-    case makeMe
+    /// A folder's first card, made without asking: "Me" in a person folder, the rule's name in a company folder.
+    case makeFirst(String)
     case ask(CardQuestion)
     case nothing
 }
@@ -74,14 +74,18 @@ public struct CardQuestion: Codable, Equatable, Sendable {
 public enum CardFiller {
     // MARK: Which card
 
-    /// Identity values are compared normalised before anything is asked; a match never asks.
-    public static func decide(pick: CardPick, reading: CardReading, kind: CardKind?, cards: [Card]) -> CardDecision {
+    /// Identity values are compared normalised before anything is asked; a match never asks. A company folder's first
+    /// card is titled `companyTitle`, the To rule's name.
+    public static func decide(pick: CardPick, reading: CardReading, kind: CardKind?, cards: [Card], companyTitle: String? = nil) -> CardDecision {
         if pick == .none { return .nothing }
         if let kind, let match = match(reading.identity, kind: kind, cards: cards) { return .fill(match.id) }
         if case .card(let id) = pick, let card = cards.first(where: { $0.id == id }), !differs(card, reading.identity) {
             return .fill(id)
         }
-        if kind == .person, cards.isEmpty { return .makeMe }
+        if cards.isEmpty {
+            if kind == .person { return .makeFirst(CardKind.meTitle) }
+            if kind == .company, let companyTitle { return .makeFirst(companyTitle) }
+        }
         if let kind, kind.identityKeys.contains(where: { reading.identity[$0].map(Card.normalised)?.isEmpty == false }),
            let title = kind.title(from: reading.identity) {
             var picked: CardID?
@@ -126,7 +130,7 @@ public enum CardFiller {
     public static func fill(_ card: Card, with reading: CardReading, now: Date) -> Card {
         var card = card
         if let kind = card.kind, !reading.identity.isEmpty,
-           let slot = card.slots.first(where: { $0.section?.key == kind.identitySection }) {
+           let section = kind.identitySection, let slot = card.slots.first(where: { $0.section?.key == section }) {
             fillSlot(&card, at: slot.file.line, values: reading.identity, letter: reading.letter, now: now)
         }
         if let line = sectionLine(for: reading, in: &card) {

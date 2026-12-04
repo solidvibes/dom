@@ -298,6 +298,92 @@ public struct DetailsEditor {
         return id
     }
 
+    /// The owner's answer to "New policy 40-112-993: what is it?": a section on a card, or none of them.
+    /// A section writes the number into its number line through `CardStore.update` and `CardFiller.fill`, with the
+    /// newest of the letters as source (so a value the owner typed stays his and the number goes to "Letter says").
+    /// Every open Inbox letter with this number (of `letters`) is then linked: card and slot set, guess cleared,
+    /// suggestion and labels from `NumberPlacement`, no rule behind the suggestion. None of these sets `ignored`
+    /// on them, so the number is never asked about again. Returns what Undo needs, or `nil` when nothing changed.
+    @discardableResult
+    public func answerNumber(letters ids: [DocumentID], number: String, choice: NumberChoice, now: Date = .now) throws -> NumberAnswerUndo? {
+        let waiting = try ids.compactMap { try store.read($0) }.filter {
+            $0.folder == DomFolder.inboxName && $0.accountNumber?.normalised == number && $0.accountNumber?.isOpen == true
+        }
+        guard let source = waiting.max(by: { CardLetter(details: $0) < CardLetter(details: $1) }) else { return nil }
+
+        var edit: CardEditor.Edit?
+        var letters: [NumberAnswerUndo.Letter] = []
+        func apply(_ id: DocumentID, _ change: (inout DocumentDetails) -> Void) throws {
+            var before: NumberAnswerUndo.Fields?
+            guard let after = try update(id, { before = .init($0); change(&$0) }) else { return }
+            letters.append(NumberAnswerUndo.Letter(id: id, before: before!, after: .init(after)))
+            moveTag(of: after, from: before!.suggestedFolder, to: after.suggestedFolder)
+        }
+        switch choice {
+        case .none:
+            for details in waiting {
+                try apply(details.id) { $0.accountNumber?.guess = nil; $0.accountNumber?.ignored = true }
+            }
+        case .slot(let id, let slot):
+            let cards = CardStore(folder: folder)
+            guard let card = cards.cards().first(where: { $0.id == id }), let field = card.slot(slot)?.section?.numberField,
+                  let shown = source.accountNumber?.shown
+            else { return nil }
+            edit = try CardEditor(folder: folder).edit(id) {
+                CardFiller.fill($0, with: CardReading(letter: CardLetter(details: source), slot: slot, values: [field: shown]), now: now)
+            }
+            let placement = FolderPlacement(folderPaths: (try? folder.folderPaths()) ?? [], topics: TopicStore(folder: folder).read())
+            let current = cards.cards().first { $0.id == id } ?? card
+            let suggested = NumberPlacement.folder(card: current, slot: slot, placement: placement)?.path
+            for details in waiting {
+                let labels = NumberPlacement.labels(
+                    card: current, slot: slot, company: NumberPlacement.company(sender: details.sender, full: details.senderFull), folders: placement.folderPaths
+                )
+                try apply(details.id) {
+                    $0.accountNumber?.field = field
+                    $0.accountNumber?.card = id
+                    $0.accountNumber?.slot = slot
+                    $0.accountNumber?.guess = nil
+                    $0.suggestedFolder = suggested
+                    $0.suggestedByRule = nil
+                    $0.labels = labels.isEmpty ? nil : labels
+                }
+            }
+        }
+        guard edit != nil || !letters.isEmpty else { return nil }
+        return NumberAnswerUndo(card: edit, letters: letters)
+    }
+
+    /// Puts the card and the letters back as they were before the answer, each only while it is still what the
+    /// answer left (the card unchanged since, a letter's fields as the answer wrote them). `false` when any part
+    /// was left because it changed meanwhile.
+    @discardableResult
+    public func undoNumberAnswer(_ undo: NumberAnswerUndo, now: Date = .now) throws -> Bool {
+        var all = true
+        for letter in undo.letters {
+            guard var details = try store.read(letter.id), NumberAnswerUndo.Fields(details) == letter.after else {
+                all = false
+                continue
+            }
+            letter.before.restore(&details)
+            try store.write(details)
+            moveTag(of: details, from: letter.after.suggestedFolder, to: letter.before.suggestedFolder)
+        }
+        if let edit = undo.card, try !CardEditor(folder: folder).undo(edit, now: now) { all = false }
+        return all
+    }
+
+    /// The Mac moves the suggestion's Finder tag with the suggestion, like a folder rename does; the iPhone can't.
+    private func moveTag(of details: DocumentDetails, from old: String?, to new: String?) {
+        #if os(macOS)
+        guard let old, old != new else { return }
+        let file = folder.inbox.appending(path: details.fileName, directoryHint: .notDirectory)
+        guard SuggestionTag.has(old, file) else { return }
+        try? SuggestionTag.remove(old, from: file)
+        if let new { try? SuggestionTag.add(new, to: file) }
+        #endif
+    }
+
     public func setPaperCopy(_ paperCopy: PaperCopy, for id: DocumentID) throws {
         guard var details = try store.read(id) else { return }
         details.paperCopy = paperCopy
@@ -310,4 +396,44 @@ public enum CardChoice: Equatable, Sendable {
     case add
     /// "It's the VW Golf".
     case card(CardID)
+}
+
+/// The owner's answer to a number question.
+public enum NumberChoice: Equatable, Sendable {
+    case slot(card: CardID, slot: String)
+    case none
+}
+
+/// What `undoNumberAnswer` needs: the card as `CardEditor` keeps it for its own Undo, and each letter's fields
+/// before and after the answer.
+public struct NumberAnswerUndo: Sendable {
+    struct Fields: Equatable, Sendable {
+        let accountNumber: AccountNumber?
+        let suggestedFolder: String?
+        let suggestedByRule: String?
+        let labels: [String]?
+
+        init(_ details: DocumentDetails) {
+            accountNumber = details.accountNumber
+            suggestedFolder = details.suggestedFolder
+            suggestedByRule = details.suggestedByRule
+            labels = details.labels
+        }
+
+        func restore(_ details: inout DocumentDetails) {
+            details.accountNumber = accountNumber
+            details.suggestedFolder = suggestedFolder
+            details.suggestedByRule = suggestedByRule
+            details.labels = labels
+        }
+    }
+
+    struct Letter: Sendable {
+        let id: DocumentID
+        let before: Fields
+        let after: Fields
+    }
+
+    let card: CardEditor.Edit?
+    let letters: [Letter]
 }

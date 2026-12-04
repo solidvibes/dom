@@ -41,7 +41,8 @@ struct ReadAgainWait: Sendable {
 }
 
 /// The new answer applied to the current details of a letter read again. A payment mark the owner switched, and the
-/// to-do with it, stay as they are; a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
+/// to-do with it, stay as they are; so do a number the owner said none of and an answered number link whose card and
+/// section still exist (with the suggestion and labels it gave, unless the new read gives the same link); a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
 /// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
 struct ReadAgainUpdate {
     let result: ReadResult
@@ -50,12 +51,15 @@ struct ReadAgainUpdate {
     let pageCount: Int?
     let usedOCR: Bool
     let now: Date
+    /// Every card, to tell whether an answered link still stands.
+    var cards: [Card] = []
 
     /// The updated details, and whether they finish like a first read.
     func applied(to details: DocumentDetails) -> (details: DocumentDetails, firstRead: Bool) {
         var current = details
         let ownerMark = current.paymentByOwner == true ? (payment: current.payment, toDo: current.toDo) : nil
         current.apply(result)
+        keepOwnerNumber(of: details, in: &current, result: result)
         // The owner switched the mark: it and the to-do stay as the owner left them.
         if let ownerMark {
             current.payment = ownerMark.payment
@@ -84,5 +88,19 @@ struct ReadAgainUpdate {
             current.done = Done(renamed: true, tagged: current.done.tagged, reminder: true, event: true)
         }
         return (current, false)
+    }
+
+    private func keepOwnerNumber(of old: DocumentDetails, in current: inout DocumentDetails, result: ReadResult) {
+        guard let number = old.accountNumber else { return }
+        if number.ignored == true, result.accountNumber == nil || result.accountNumber?.normalised == number.normalised {
+            current.accountNumber = number
+        } else if let card = number.card, let slot = number.slot, cards.first(where: { $0.id == card })?.slot(slot) != nil {
+            current.accountNumber = number
+            // The new read found the same link: its suggestion and labels are the fresh ones.
+            guard result.accountNumber?.card != card || result.accountNumber?.slot != slot else { return }
+            current.suggestedFolder = old.suggestedFolder
+            current.suggestedByRule = old.suggestedByRule
+            current.labels = old.labels
+        }
     }
 }

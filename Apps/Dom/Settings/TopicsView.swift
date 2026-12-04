@@ -13,6 +13,7 @@ struct TopicsView: View {
     @State private var confirmingRemove: String?
     @State private var problem: Problem?
     @State private var isWorking = false
+    @State private var editingNote: NoteTarget?
 
     private struct Problem {
         let title: String
@@ -24,6 +25,13 @@ struct TopicsView: View {
 
     var body: some View {
         List {
+            Section {
+                noteField
+            } footer: {
+                Text("\(Flavor.current.appName) reads this when it sorts letters into \(area).")
+                    .foregroundStyle(DomTheme.muted)
+            }
+            .domRows()
             Section {
                 if topics.isEmpty {
                     Text("No topics yet.")
@@ -54,6 +62,7 @@ struct TopicsView: View {
         }
         .domList()
         .disabled(isWorking)
+        .sheet(item: $editingNote) { FolderNoteEditor(target: $0) }
         .navigationTitle(area)
         .alert("New topic", isPresented: $isAdding) {
             TextField("Name", text: $name)
@@ -97,17 +106,57 @@ struct TopicsView: View {
         }
     }
 
+    private var noteField: some View {
+        let target = NoteTarget(area: area)
+        let note = model.topics.note(forKey: target.key)
+        return Button {
+            editingNote = target
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("What's in here").foregroundStyle(DomTheme.ink)
+                Text(note ?? "Add a note")
+                    .font(.subheadline)
+                    .foregroundStyle(DomTheme.muted)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("What's in here")
+        .accessibilityValue(note ?? "No note")
+        .accessibilityHint("Edits the note.")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("area-note")
+    }
+
     private func row(_ topic: String) -> some View {
-        LabeledContent {
+        let target = NoteTarget(topic: topic, in: area, topics: model.topics)
+        let note = model.topics.note(forKey: target.key)
+        return LabeledContent {
             Text(madeFolders(topic).isEmpty ? "Not made yet" : "Made")
                 .foregroundStyle(DomTheme.muted)
         } label: {
-            Label(topic, systemImage: "folder")
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder")
+                        .accessibilityHidden(true)
+                    Text(topic)
+                }
                 .foregroundStyle(DomTheme.ink)
+                if let note {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(DomTheme.muted)
+                        .accessibilityIdentifier("topic-note-\(topic)")
+                }
+            }
         }
         .frame(minHeight: 44)
         .contentShape(.rect)
         .contextMenu {
+            Button("Edit note…", systemImage: "text.alignleft") { editingNote = target }
             Button("Rename…", systemImage: "pencil") { startRename(topic) }
             Button("Remove", systemImage: "minus.circle") { askRemove(topic) }
         }
@@ -118,6 +167,7 @@ struct TopicsView: View {
         }
         #endif
         .accessibilityActions {
+            Button("Edit note") { editingNote = target }
             Button("Rename") { startRename(topic) }
             Button("Remove") { askRemove(topic) }
         }

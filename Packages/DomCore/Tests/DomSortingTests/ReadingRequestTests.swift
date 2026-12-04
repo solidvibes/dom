@@ -20,7 +20,7 @@ struct ReadingRequestTests {
         #expect(request.systemPrompt.contains("Pick \"<area>/+ new topic\" only when no listed topic in that area fits"))
         #expect(request.systemPrompt.contains("- payment: toPay only when the letter asks the owner to pay money now"))
         #expect(request.systemPrompt.contains("Always pick the most specific folder: a topic, never just an area or an employer."))
-        #expect(request.systemPrompt.contains("the sender is added for you"))
+        #expect(!request.systemPrompt.contains("labels"))
     }
 
     @Test func schemaRequiresEveryFieldAndListsOnlyLeafPlaces() throws {
@@ -29,7 +29,7 @@ struct ReadingRequestTests {
               case .object(let properties) = schema["properties"],
               case .object(let folder) = properties["suggestedFolder"]
         else { Issue.record("schema shape"); return }
-        #expect(required.count == 14)
+        #expect(required.count == 13)
         #expect(required.contains(.string("dueWithin")))
         #expect(required.contains(.string("payment")))
         #expect(required.contains(.string("addressee")))
@@ -41,8 +41,8 @@ struct ReadingRequestTests {
         #expect(folder["enum"] == .array((apartment + ["Apartment/+ new topic", "Holidays", "Other"]).map(JSONValue.string)))
         #expect(properties["newSubfolder"] == .object(["type": .array([.string("string"), .string("null")])]))
         #expect(properties["payment"] == .object(["type": .string("string"), "enum": .array([.string("toPay"), .string("paid"), .string("none")])]))
-        guard case .object(let labels) = properties["labels"] else { Issue.record("labels shape"); return }
-        #expect(labels["maxItems"] == .integer(3))
+        #expect(properties["labels"] == nil)
+        #expect(!required.contains(.string("labels")))
     }
 
     @Test func oldFoldersAreNotOffered() {
@@ -76,21 +76,71 @@ struct ReadingRequestTests {
         #expect(!request.places.contains("Work/Company 30"))
     }
 
-    @Test func promptAsksToReuseLabelsInUseAndKeepsLabelsApartFromFolders() {
+    @Test func labelsInUseAreCappedAndNotInThePrompt() {
         let labels = (1...50).map { "Label \($0)" }
         let request = ReadingRequest(topics: .starter, folders: ["Work", "Work/Norvik GmbH"], labels: labels, today: today)
         #expect(request.labels.count == ReadingRequest.maxLabels)
         #expect(request.systemPrompt.contains("- Work/Norvik GmbH: an employer"))
-        #expect(request.systemPrompt.contains("- newSubfolder: when suggestedFolder ends in"))
         #expect(request.systemPrompt.contains("- Work/+ new employer\n"))
-        #expect(request.systemPrompt.contains("Don't repeat the folder's names as labels."))
-        #expect(request.systemPrompt.contains("Reuse a label from this list when one fits: Label 1, "))
-        #expect(!request.systemPrompt.contains("Label 41"))
-        #expect(!self.request.systemPrompt.contains("Reuse a label"))
+        #expect(!request.systemPrompt.contains("Label 1"))
+    }
+
+    @Test func knownCompaniesInTheLetterAreHintedOutsideTheDocument() {
+        let hinted = request.userMessage(text: "Versicherungsschein-Nr. 40-112-993\nVHV Allgemeine Versicherung AG")
+        #expect(hinted.contains("</document>\n\nKnown companies in this letter: VHV"))
+        #expect(request.userMessage(text: "A letter from Example Ventures").hasSuffix("</document>"))
     }
 
     @Test func textIsCapped() {
         let message = request.userMessage(text: String(repeating: "a", count: 20_000))
         #expect(message.filter { $0 == "a" }.count == ReadingRequest.maxCharacters)
+    }
+
+    private func noted(_ notes: [String: String], folders: [String], at day: Date = Date(timeIntervalSince1970: 1_793_481_243)) -> ReadingRequest {
+        var list = TopicList.starter
+        for (key, text) in notes { list.notes[key] = FolderNote(text: text, updated: day) }
+        return ReadingRequest(topics: list, folders: folders, today: today)
+    }
+
+    @Test func notesEndTheirPlaceLines() {
+        let request = noted(
+            ["Car": "All about my cars.", "Car/Insurance": "All car insurance, also breakdown cover.", "Work/*/Payroll": "Payslips.", "Work/Norvik GmbH": "My job."],
+            folders: ["Car", "Work", "Work/Norvik GmbH"]
+        )
+        let prompt = request.systemPrompt
+        #expect(prompt.contains("- Car: the car: insurance"))
+        #expect(prompt.contains(" — All about my cars.\n"))
+        #expect(prompt.contains("- Car/Insurance — All car insurance, also breakdown cover.\n"))
+        #expect(prompt.contains("- Work/Norvik GmbH: an employer; pick one of its topics below — My job.\n"))
+        #expect(prompt.contains("- Work/Norvik GmbH/Payroll — Payslips.\n"))
+        #expect(prompt.contains("- Car/Repairs & Service\n"))
+        #expect(prompt.contains("The text after a dash on a folder line is the owner's own description"))
+    }
+
+    @Test func withoutNotesThePromptIsAsBefore() {
+        #expect(request.notes.isEmpty)
+        #expect(!request.systemPrompt.contains(" — "))
+        #expect(!request.systemPrompt.contains("after a dash"))
+    }
+
+    @Test func notesPastTheBudgetAreLeftOutTopFoldersFirstThenListOrder() {
+        let long = String(repeating: "x", count: 150)
+        var notes = ["Health": long, "Bank & Tax": long]
+        for topic in ["Insurance", "Repairs & Service", "Tax & Fees", "Purchase & Leasing", "Fines"] { notes["Car/\(topic)"] = long }
+        for topic in ["Rent", "Energy", "Internet & Phone", "Insurance", "Building"] { notes["Apartment/\(topic)"] = long }
+        notes["Car"] = long
+        notes["Apartment"] = long
+        let request = noted(notes, folders: ["Apartment", "Bank & Tax", "Car", "Health"])
+        let total = request.notes.values.reduce(0) { $0 + $1.count }
+        #expect(total <= ReadingRequest.maxNoteCharacters)
+        #expect(request.notes.count == 10)
+        for top in ["Apartment", "Bank & Tax", "Car", "Health"] { #expect(request.notes[top] != nil, "\(top)") }
+        #expect(request.notes["Apartment/Rent"] != nil)
+        #expect(request.notes["Apartment/Energy"] != nil)
+        #expect(request.notes["Apartment/Internet & Phone"] != nil)
+        #expect(request.notes["Apartment/Insurance"] != nil)
+        #expect(request.notes["Apartment/Building"] != nil)
+        #expect(request.notes["Car/Insurance"] != nil)
+        #expect(request.notes["Car/Repairs & Service"] == nil)
     }
 }

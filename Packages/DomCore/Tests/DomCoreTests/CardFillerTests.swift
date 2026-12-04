@@ -235,9 +235,19 @@ struct CardFillerTests {
         #expect(CardFiller.card(matching: question, in: [CardSample.card(), bmw])?.path == "Car/BMW.md")
     }
 
+    @Test func aCompanyFolderMakesItsFirstCardAndNeverAsks() {
+        let reading = CardReading(letter: CardSample.letter(1, 2025), slot: "insurance", values: ["insurer": "Kestrel"])
+        #expect(CardFiller.decide(pick: .new, reading: reading, kind: .company, cards: [], companyTitle: "Example Ventures") == .makeFirst("Example Ventures"))
+        #expect(CardFiller.decide(pick: .none, reading: reading, kind: .company, cards: [], companyTitle: "Example Ventures") == .nothing)
+
+        let card = CardSample.card("---\ndom-card: 5f2c9e1a7b3d4e60\ndom-kind: company\n---\n# Example Ventures\n\n## Insurance\nInsurer:\n", path: "Example Ventures/Example Ventures.md")
+        #expect(CardFiller.decide(pick: .new, reading: reading, kind: .company, cards: [card], companyTitle: "Example Ventures") == .fill(card.id))
+        #expect(CardFiller.decide(pick: .card(card.id), reading: reading, kind: .company, cards: [card]) == .fill(card.id))
+    }
+
     @Test func aSecondPersonAsksAndItsMeFillsMesName() {
         let anna = CardReading(letter: CardSample.letter(1, 2025), slot: "health", values: ["insurer": "Kestrel"], identity: ["name": "Anna Example"])
-        #expect(CardFiller.decide(pick: .new, reading: anna, kind: .person, cards: []) == .makeMe)
+        #expect(CardFiller.decide(pick: .new, reading: anna, kind: .person, cards: []) == .makeFirst(CardKind.meTitle))
 
         let me = CardSample.card("---\ndom-card: 5f2c9e1a7b3d4e60\ndom-kind: person\n---\n# Me\n\n## Person\nName:\n\n## Health insurance\nInsurer:\n", path: "Health/Me.md")
         guard case .ask(let question) = CardFiller.decide(pick: .new, reading: anna, kind: .person, cards: [me]) else {

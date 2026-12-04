@@ -178,3 +178,65 @@ final class RuleOfferTests: XCTestCase {
         add(attachment)
     }
 }
+
+/// The To offer after filing a letter addressed to a made-up company into its folder, on a copy of `Fixture/DomNumbers`.
+final class RuleOfferToTests: XCTestCase {
+    private var folder: URL!
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/DomNumbers", directoryHint: .isDirectory)
+        folder = FileManager.default.temporaryDirectory.appending(path: "DomFixture-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-DomFolderPath", folder.path(percentEncoded: false), "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB",
+            "-recentFolders", "()",
+        ]
+        app.launch()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testAlwaysAddsTheToRuleAtTheTop() throws {
+        let letter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stadtwerke Muster")).firstMatch
+        XCTAssertTrue(letter.waitForExistence(timeout: 10))
+        letter.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Folder:")).firstMatch
+        scroll(to: row)
+        row.tap()
+        let search = app.searchFields["Search folders"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("example")
+        let found = app.buttons["Example Ventures"]
+        XCTAssertTrue(found.waitForExistence(timeout: 5))
+        found.tap()
+        let file = app.buttons["File in Example Ventures"]
+        scroll(to: file)
+        file.tap()
+
+        let offer = app.descendants(matching: .any).matching(identifier: "rule-offer").firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Always put letters to Example Ventures in Example Ventures?")).firstMatch.exists)
+        app.buttons["Always"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Saved. Dom puts the next letter to Example Ventures in Example Ventures.")).firstMatch.waitForExistence(timeout: 5))
+        let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let rules = try XCTUnwrap(object["rules"] as? [[String: Any]])
+        XCTAssertEqual(rules.first?["kind"] as? String, "to")
+        XCTAssertEqual(rules.first?["name"] as? String, "Example Ventures")
+        XCTAssertEqual(rules.first?["folder"] as? String, "Example Ventures")
+    }
+
+    private func scroll(to element: XCUIElement) {
+        var tries = 0
+        while !element.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+    }
+}

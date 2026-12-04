@@ -13,7 +13,7 @@ enum FolderHomeWords {
     static func plural(_ kind: CardKind?, _ count: Int) -> String {
         let noun = kind?.noun ?? "card"
         if count == 1 { return "1 \(noun)" }
-        return "\(count) \(kind == .person ? "people" : noun + "s")"
+        return "\(count) \(kind == .person ? "people" : kind == .company ? "companies" : noun + "s")"
     }
 
     /// "2 cars · 1 current"
@@ -206,6 +206,7 @@ extension View {
 /// The folder home as rows of the folder screen's list, under an old folder's tidy-up card and above the subfolders.
 /// Without cards it is a compact card, but only when the folder has letters.
 struct FolderHomeRows: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var padding: CGFloat = 20
     let home: CardsHome
     let hasLetters: Bool
@@ -213,6 +214,9 @@ struct FolderHomeRows: View {
 
     var body: some View {
         Group {
+            if let target = model.noteTarget(home.path) {
+                FolderNoteRow(target: target).cardRow()
+            }
             if let count = FolderHomeWords.count(home) {
                 Text(count)
                     .font(.subheadline)
@@ -287,6 +291,9 @@ struct FolderHomeView: View {
                 } description: {
                     Text(FolderHomeWords.emptyMessage(home))
                 } actions: {
+                    if let target = model.noteTarget(path) {
+                        FolderNoteRow(target: target).frame(maxWidth: 480)
+                    }
                     if home.readingAgain > 0 {
                         ReadingAgainLine(home: home)
                     }
@@ -300,6 +307,9 @@ struct FolderHomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 32) {
                         header(home)
+                        if let target = model.noteTarget(path) {
+                            FolderNoteRow(target: target)
+                        }
                         if home.asksToReadAgain {
                             ReadAgainBanner(home: home, isAsking: $isAskingReadAgain)
                         }

@@ -89,6 +89,10 @@ struct DocumentView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(DomTheme.paper)
                 }
+                if let question = NumberQuestion(details: details, cards: model.cards) {
+                    Section { NumberQuestionCard(question: question) }
+                        .domRows()
+                }
                 if let labels = details.labels, !labels.isEmpty {
                     LabelsSection(item: item, labels: labels)
                 }

@@ -90,8 +90,8 @@ final class AppModel {
     var rules = SortingRules()
     /// Rules Dom spotted in the folders, most letters first (`RuleIdeas`).
     var ruleIdeas: [RuleIdea] = []
-    /// Suggested moves out of old folders, from Dom Sorter's guesses; most letters first.
-    private(set) var tidySuggestions: [TidySuggestion] = []
+    /// Suggested moves from Dom Sorter's guesses, number cards first, then most letters first.
+    private(set) var plannedTidy: [TidySuggestion] = []
     /// Every card in the top folders, read with the folder.
     private(set) var cards: [Card] = []
     private(set) var reader: ReaderStatus = .neverSeen
@@ -240,7 +240,7 @@ final class AppModel {
                 topics = snapshot.topics
                 rules = snapshot.rules
                 ruleIdeas = snapshot.ruleIdeas
-                tidySuggestions = snapshot.tidySuggestions
+                plannedTidy = snapshot.tidySuggestions
                 cards = snapshot.cards
                 heartbeat = snapshot.heartbeat
                 reader = ReaderStatus(snapshot.heartbeat, now: .now)
@@ -331,6 +331,11 @@ final class AppModel {
     /// A top folder's topics, or the topics for every employer in the employer area.
     func topics(ofArea area: String) -> [String] {
         topics.isEmployerArea(area) ? topics.listedWorkTopics : FolderPath([area]).flatMap(topics.topics(in:)) ?? []
+    }
+
+    /// The tidy-ups shown: all but the cards hidden with Not now on this device.
+    var tidySuggestions: [TidySuggestion] {
+        plannedTidy.filter { !organize.notNowTidy.contains($0.notNowKey) }
     }
 
     /// The tidy-ups out of one old folder.

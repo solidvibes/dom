@@ -5,6 +5,9 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Account numbers on letters now decide where they go: Dom asks once per new number and remembers it on the card.
+- Filing a letter for your company offers a To rule.
+- Each folder can have a short note saying what's in it; Dom reads it when it sorts.
 - Inbox now says at the top what your Mac is doing with your letters, and why they wait when it is stuck, and Settings says whether the AI model answers.
 - A letter is no longer named with a folder's name, like "Bank & Tax", as its type.
 - A letter that says "pay within 30 days" now gets a due date 30 days after the letter's date, and Dom shows no due date the letter doesn't state.

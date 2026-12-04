@@ -1,0 +1,24 @@
+{
+  "addedAt": "2026-11-22T08:30:02Z",
+  "addressee": "Example Ventures UG (haftungsbeschränkt)",
+  "documentDate": "2026-11-22",
+  "done": {
+    "event": false,
+    "reminder": false,
+    "renamed": true,
+    "tagged": true
+  },
+  "fileName": "2026-11-22 · Stadtwerke Muster · Invoice · Office electricity.pdf",
+  "fileSize": 729,
+  "folder": "Inbox",
+  "id": "e03894bca33be53a4f4b2e068dd0ff0378398e4079237c69c42bc5636026bb7f",
+  "originalFileName": "Scan 2026-11-22.pdf",
+  "pageCount": 1,
+  "readAt": "2026-11-22T08:31:10Z",
+  "schema": 1,
+  "sender": "Stadtwerke Muster",
+  "state": "ready",
+  "subject": "Office electricity",
+  "suggestedFolder": "Bank & Tax",
+  "type": "Invoice"
+}

@@ -25,6 +25,9 @@ struct InboxRow: View {
                     Chip.folder(suggestion.path.display, isNew: suggestion.isNew, byRule: byRule)
                         .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: suggestion.path), byRule: byRule))
                 }
+                if item.details?.accountNumber?.isOpen == true {
+                    Chip(text: "New number")
+                }
                 if let payment = item.details?.payment {
                     Chip.payment(payment)
                         .accessibilityLabel(Self.paymentLabel(payment))

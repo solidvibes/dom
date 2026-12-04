@@ -1,0 +1,34 @@
+{
+  "accountNumber": {
+    "card": "bbbbbbbbbbbbbbb1",
+    "field": "policyNumber",
+    "shown": "40-112-993",
+    "slot": "insurance"
+  },
+  "addedAt": "2026-11-18T08:30:02Z",
+  "documentDate": "2026-11-18",
+  "done": {
+    "event": false,
+    "reminder": false,
+    "renamed": true,
+    "tagged": true
+  },
+  "fileName": "2026-11-18 · Kestrel · Insurance statement · Car.pdf",
+  "fileSize": 706,
+  "folder": "Inbox",
+  "id": "1e0e4651ac3dd118a9a33b69fa5137b5a6f50f8a9a1db8cc51645108b1f8af8d",
+  "labels": [
+    "Insurance",
+    "VW Golf",
+    "Kestrel"
+  ],
+  "originalFileName": "Scan 2026-11-18.pdf",
+  "pageCount": 1,
+  "readAt": "2026-11-18T08:31:10Z",
+  "schema": 1,
+  "sender": "Kestrel",
+  "state": "ready",
+  "subject": "Car",
+  "suggestedFolder": "Car/Insurance",
+  "type": "Insurance statement"
+}

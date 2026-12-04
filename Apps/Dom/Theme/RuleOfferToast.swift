@@ -51,7 +51,7 @@ struct RuleOfferToast: View {
     private var buttons: some View {
         Button("Always") { answer(always: true) }
             .buttonStyle(PrimaryButtonStyle(isBusy: isSaving))
-            .accessibilityHint("Dom suggests this folder for the next letter from \(offer.sender).")
+            .accessibilityHint("Dom suggests this folder for the next letter \(offer.preposition) \(offer.name).")
         Button("Just this once") { answer(always: false) }
             .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
             .accessibilityHint("Dom remembers nothing.")

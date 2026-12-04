@@ -77,19 +77,42 @@ public struct RuleGuess: Equatable, Sendable, Codable {
     }
 }
 
+/// Dom Sorter's guess that a filed letter's account number puts it in another folder. Holds no number.
+public struct NumberGuess: Equatable, Sendable, Codable {
+    /// The folder the letter was filed in when it was guessed. A letter that left it is no longer guessed about.
+    public var folder: String
+    /// Where the number's card and section put it (`NumberPlacement.folder`).
+    public var to: String
+    public var card: CardID
+    public var slot: String
+    /// `CardNumbers.fingerprint` of what the cards knew: other numbers on the cards make the guess stale.
+    public var numbers: String
+
+    public init(folder: String, to: String, card: CardID, slot: String, numbers: String) {
+        self.folder = folder
+        self.to = to
+        self.card = card
+        self.slot = slot
+        self.numbers = numbers
+    }
+}
+
 /// `.dom/tidy.json`, schema 1: `{"schema":1,"guesses":{"<id>":{"folder":"Car/Kestrel","topic":"Insurance"|null,"list":"<hash>"}},
-/// "ruleGuesses":{"<id>":{"folder":"Bank & Tax/Tax","rules":"<hash>","list":"<hash>","addressee":"…"|null,"to":"…"|null}}}`.
-/// `ruleGuesses` is written only when there is one. Derived data. Only Dom Sorter writes it (whole and atomically,
-/// through `write(in:)`); the apps only read it. A missing, broken or newer file reads as no guesses.
+/// "ruleGuesses":{"<id>":{"folder":"Bank & Tax/Tax","rules":"<hash>","list":"<hash>","addressee":"…"|null,"to":"…"|null}},
+/// "numberGuesses":{"<id>":{"folder":"Bank & Tax/Insurance","to":"Apartment/Insurance","card":"<card id>",
+/// "slot":"homeContents","numbers":"<hash>"}}}`. `ruleGuesses` and `numberGuesses` are written only when there is one.
+/// Derived data. Only Dom Sorter writes it (whole and atomically, through `write(in:)`); the apps only read it. A missing, broken or newer file reads as no guesses.
 public struct TidyGuesses: Equatable, Sendable {
     public static let currentSchema = 1
 
     private var byID: [String: TidyGuess]
     private var rulesByID: [String: RuleGuess] = [:]
+    private var numbersByID: [String: NumberGuess] = [:]
 
-    public init(_ guesses: [DocumentID: TidyGuess] = [:], rules: [DocumentID: RuleGuess] = [:]) {
+    public init(_ guesses: [DocumentID: TidyGuess] = [:], rules: [DocumentID: RuleGuess] = [:], numbers: [DocumentID: NumberGuess] = [:]) {
         byID = Dictionary(uniqueKeysWithValues: guesses.map { ($0.key.hex, $0.value) })
         rulesByID = Dictionary(uniqueKeysWithValues: rules.map { ($0.key.hex, $0.value) })
+        numbersByID = Dictionary(uniqueKeysWithValues: numbers.map { ($0.key.hex, $0.value) })
     }
 
     public subscript(id: DocumentID) -> TidyGuess? {
@@ -110,7 +133,16 @@ public struct TidyGuesses: Equatable, Sendable {
         Dictionary(uniqueKeysWithValues: rulesByID.compactMap { hex, guess in DocumentID(hex: hex).map { ($0, guess) } })
     }
 
-    public var isEmpty: Bool { byID.isEmpty && rulesByID.isEmpty }
+    public subscript(number id: DocumentID) -> NumberGuess? {
+        get { numbersByID[id.hex] }
+        set { numbersByID[id.hex] = newValue }
+    }
+
+    public var numberGuesses: [DocumentID: NumberGuess] {
+        Dictionary(uniqueKeysWithValues: numbersByID.compactMap { hex, guess in DocumentID(hex: hex).map { ($0, guess) } })
+    }
+
+    public var isEmpty: Bool { byID.isEmpty && rulesByID.isEmpty && numbersByID.isEmpty }
 
     /// Drops the guesses `keep` says no to.
     public mutating func prune(keeping keep: (DocumentID, TidyGuess) -> Bool) {
@@ -120,6 +152,11 @@ public struct TidyGuesses: Equatable, Sendable {
     /// Drops the rule guesses `keep` says no to.
     public mutating func pruneRules(keeping keep: (DocumentID, RuleGuess) -> Bool) {
         rulesByID = rulesByID.filter { hex, guess in DocumentID(hex: hex).map { keep($0, guess) } ?? false }
+    }
+
+    /// Drops the number guesses `keep` says no to.
+    public mutating func pruneNumbers(keeping keep: (DocumentID, NumberGuess) -> Bool) {
+        numbersByID = numbersByID.filter { hex, guess in DocumentID(hex: hex).map { keep($0, guess) } ?? false }
     }
 
     /// A short fingerprint of a topic list, whatever its order or case.
@@ -132,6 +169,7 @@ public struct TidyGuesses: Equatable, Sendable {
         var schema: Int
         var guesses: [String: TidyGuess]
         var ruleGuesses: [String: RuleGuess]?
+        var numberGuesses: [String: NumberGuess]?
     }
 
     /// The guesses in the Dom folder; none when the file is missing, broken, newer or not here yet.
@@ -142,6 +180,7 @@ public struct TidyGuesses: Equatable, Sendable {
         var guesses = TidyGuesses()
         guesses.byID = file.guesses.filter { DocumentID(hex: $0.key) != nil }
         guesses.rulesByID = (file.ruleGuesses ?? [:]).filter { DocumentID(hex: $0.key) != nil }
+        guesses.numbersByID = (file.numberGuesses ?? [:]).filter { DocumentID(hex: $0.key) != nil }
         return guesses
     }
 
@@ -149,7 +188,10 @@ public struct TidyGuesses: Equatable, Sendable {
     public func write(in folder: DomFolder) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(File(schema: Self.currentSchema, guesses: byID, ruleGuesses: rulesByID.isEmpty ? nil : rulesByID))
+        let data = try encoder.encode(File(
+            schema: Self.currentSchema, guesses: byID, ruleGuesses: rulesByID.isEmpty ? nil : rulesByID,
+            numberGuesses: numbersByID.isEmpty ? nil : numbersByID
+        ))
         try FileManager.default.createDirectory(at: folder.dataFolder, withIntermediateDirectories: true)
         try Coordinated.replace(folder.tidyURL, with: data)
     }
