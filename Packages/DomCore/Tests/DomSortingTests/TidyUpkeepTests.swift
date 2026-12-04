@@ -669,6 +669,28 @@ struct TidyUpkeepTests {
         #expect(!file.contains("40112993") && !file.contains("40-112-993"), "No number is stored in tidy.json")
     }
 
+    @Test func aLetterFiledOnRequestWithACompanyOnlyNumberGetsNoNumberCard() async throws {
+        let cards = CardStore(folder: h.folder)
+        var card = try cards.create(kind: .home, title: "Flat Lindenstraße", inTopFolder: "Apartment")
+        card.file.setValue("Lichtwerke", atLine: try #require(card.slot("homeContents")?.field("insurer")).line)
+        card.file.setValue("40-112-993", atLine: try #require(card.slot("homeContents")?.field("policyNumber")).line)
+        try cards.write(card)
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Bank & Tax"), withIntermediateDirectories: true)
+        let text = "Made-up electricity bill\n02.10. Lastschrift 40-112-993 15,00"
+        let id = try DocumentID.of(fileAt: try h.inboxFile("Scan.pdf", text))
+        try FileRequestStore(folder: h.folder).write(FileRequest(folder: "Bank & Tax", asked: Harness.today), for: id)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try store.read(id))
+        #expect(details.folder == "Bank & Tax")
+        #expect(details.accountNumber?.ignored == true)
+        guard case .known = CardNumbers(cards: cards.cards(), letters: []).reading(text: text, companies: ["Lichtwerke"]) else {
+            Issue.record("the number counts through the company"); return
+        }
+        _ = try await run()
+        #expect(TidyGuesses.read(in: h.folder).numberGuesses.isEmpty)
+    }
+
     @Test func theDetailsLinkIsUsedWithoutTheText() async throws {
         let flat = try flat()
         let id = try numbered(

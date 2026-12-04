@@ -6,6 +6,7 @@ import Foundation
 import Observation
 import SwiftUI
 #if os(iOS)
+import UIKit
 import VisionKit
 #endif
 
@@ -109,10 +110,8 @@ final class AppModel {
     let scan = ScanSession()
     /// The Files picker for adding PDFs and photos to Inbox, from the Inbox toolbar or the Scan button's menu.
     var isImporting = false
-    /// The start of each new Inbox letter's text by item ID, read on this iPhone so the owner's rules can suggest a
-    /// folder before the Mac reads the letter. In memory only: the iPhone never renames, moves or writes for it.
-    private(set) var letterHeads: [String: String] = [:]
-    @ObservationIgnored private var isReadingHeads = false
+    /// Letters whose PDF couldn't be read here (broken, locked), by item ID: tried again at the next launch.
+    @ObservationIgnored private var unreadableLetters: Set<String> = []
     #else
     /// Reading new letters in this process, when this Mac is the named reader.
     let reading = ReaderModel()
@@ -120,6 +119,17 @@ final class AppModel {
     @ObservationIgnored private var sharedWatcher: InboxWatcher?
     #endif
     private(set) var firstRun: FirstRun?
+    /// Where each Being read letter goes judging by its saved text alone, by item ID. Worked out, never stored.
+    private(set) var firstSorts: [String: FirstSort] = [:]
+    /// The owner's filing requests for Inbox letters, by letter ID.
+    private(set) var fileRequests: [DocumentID: FileRequest] = [:]
+    /// What each first sort was worked out from: the letter's ID and the fingerprints of the rules and the cards' numbers.
+    @ObservationIgnored private var firstSortKeys: [String: String] = [:]
+    /// The folders and topics the first sorts were placed with; others work them all out again.
+    @ObservationIgnored private var firstSortPlace: (folders: [String], topics: TopicList)?
+    /// The ID of each Inbox letter without details, by item ID, with the file size it was worked out for.
+    @ObservationIgnored private var letterIDs: [String: (size: Int, id: DocumentID)] = [:]
+    @ObservationIgnored private var isReadingLetters = false
 
     /// Which tab, stack or column is showing, and the search field.
     let navigation = Navigation()
@@ -229,7 +239,8 @@ final class AppModel {
             refreshAgain = false
             guard let current = library else { return }
             let index = searchIndex
-            let snapshot = await Task.detached { LibrarySnapshot.read(current, index: index) }.value
+            let letters = letterIDs.values.map(\.id)
+            let snapshot = await Task.detached { LibrarySnapshot.read(current, index: index, letters: letters) }.value
             // The folder was chosen again meanwhile: read the new one.
             guard current.folder == library?.folder else {
                 refreshAgain = true
@@ -245,11 +256,10 @@ final class AppModel {
                 heartbeat = snapshot.heartbeat
                 reader = ReaderStatus(snapshot.heartbeat, now: .now)
                 searchIndex = snapshot.index
+                if fileRequests != snapshot.fileRequests { fileRequests = snapshot.fileRequests }
                 load = .loaded
                 refreshes += 1
-                #if os(iOS)
-                Task { await readLetterHeads() }
-                #endif
+                Task { await readNewLetters() }
             } else {
                 load = .failed
             }
@@ -291,35 +301,103 @@ final class AppModel {
         FolderPlacement(folderPaths: library?.folderPaths ?? [], topics: topics)
     }
 
-    /// Before the Mac reads a new letter: the folder of the owner's first rule whose name is on its first page, as
-    /// spelled on disk. iPhone only; nothing is moved or written for it.
-    func ruleSuggestion(for item: LibraryItem) -> (path: FolderPath, isNew: Bool)? {
-        #if os(iOS)
-        guard item.status == .beingRead, let head = letterHeads[item.id],
-              let rule = rules.firstMatch(letterHead: head, folders: library?.folderPaths ?? [])
-        else { return nil }
-        return placement.place(rule.folder)
-        #else
-        return nil
-        #endif
+    /// Before the Mac reads a letter: where it goes, as spelled on disk, whether filing would make the folder, whether
+    /// one of the owner's rules suggested it, and whether the owner already asked for it to be filed there.
+    func firstSort(for item: LibraryItem) -> (path: FolderPath, isNew: Bool, byRule: Bool, requested: Bool)? {
+        guard item.status == .beingRead else { return nil }
+        if let id = letterID(of: item), let request = fileRequests[id], !request.cancelled, let folder = FolderPath(path: request.folder) {
+            let place = placement.place(folder)
+            return (place.path, place.isNew, request.rule != nil, true)
+        }
+        guard let sort = firstSorts[item.id] else { return nil }
+        let place = placement.place(sort.folder)
+        if case .rule = sort { return (place.path, place.isNew, true, false) }
+        return (place.path, place.isNew, false, false)
+    }
+
+    /// The letter's ID: from its details, else worked out from its file while it waits for the Mac.
+    func letterID(of item: LibraryItem) -> DocumentID? {
+        item.details?.id ?? letterIDs[item.id]?.id
+    }
+
+    /// For each Inbox letter the Mac hasn't read yet, one at a time off the main thread: its saved text, else on the
+    /// iPhone the PDF's own text (saved only when no text is there), then where it goes (`firstSorts`). The Mac app
+    /// never reads a PDF here: its reader reads the letter at once.
+    private func readNewLetters() async {
+        guard !isReadingLetters, let library else { return }
+        isReadingLetters = true
+        defer { isReadingLetters = false }
+        let folder = library.folder
+        let waiting = library.inbox.filter { $0.status == .beingRead && !$0.isPlaceholder && $0.url.pathExtension.lowercased() == "pdf" }
+        let ids = Set(waiting.map(\.id))
+        letterIDs = letterIDs.filter { ids.contains($0.key) }
+        firstSortKeys = firstSortKeys.filter { ids.contains($0.key) }
+        if firstSorts.keys.contains(where: { !ids.contains($0) }) { firstSorts = firstSorts.filter { ids.contains($0.key) } }
+        guard !waiting.isEmpty else { return }
+        let folders = library.folderPaths
+        if firstSortPlace?.folders != folders || firstSortPlace?.topics != topics {
+            firstSortKeys = [:]
+            firstSortPlace = (folders, topics)
+        }
+        let rules = rules, cards = cards, placement = placement
+        let letters = library.items.compactMap(\.details)
+        let numbers = await Task.detached { CardNumbers(cards: cards, letters: letters) }.value
+        let fingerprints = "\(rules.fingerprint)|\(numbers.fingerprint)"
+        // A letter's filing request is read with its ID: refresh once new IDs are known, before any slow read.
+        let knownIDs = Set(letterIDs.keys)
+        for item in waiting where item.details == nil { _ = await workOutID(of: item) }
+        if !Set(letterIDs.keys).isSubset(of: knownIDs) { Task { await refresh() } }
+        for item in waiting {
+            guard folder == self.library?.folder else { return }
+            guard let id = await workOutID(of: item) else { continue }
+            let key = "\(id.hex)|\(fingerprints)"
+            guard firstSortKeys[item.id] != key else { continue }
+            var saved = await Task.detached { DetailsStore(folder: folder).savedText(for: id) }.value
+            #if os(iOS)
+            if saved == .none, item.details == nil, heartbeat?.reading != id, !unreadableLetters.contains(item.id) {
+                saved = await readText(of: item, id: id, in: folder)
+            }
+            #endif
+            guard case .text(let text) = saved else { continue }
+            let sort = await Task.detached { FirstSort.find(text: text, rules: rules, numbers: numbers, cards: cards, placement: placement) }.value
+            guard folder == self.library?.folder else { return }
+            if firstSorts[item.id] != sort { firstSorts[item.id] = sort }
+            firstSortKeys[item.id] = key
+        }
+    }
+
+    /// The details' ID, else the hash of the file, worked out again only when its size changed.
+    private func workOutID(of item: LibraryItem) async -> DocumentID? {
+        if let id = item.details?.id { return id }
+        let url = item.url
+        let known = letterIDs[item.id]
+        let found = await Task.detached { () -> (size: Int, id: DocumentID)? in
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
+            if let known, known.size == size { return known }
+            return (try? DocumentID.of(fileAt: url)).map { (size, $0) }
+        }.value
+        letterIDs[item.id] = found
+        return found?.id
     }
 
     #if os(iOS)
-    /// Reads, one at a time off the main thread, the first page of each Inbox letter the Mac hasn't read yet.
-    /// A letter that can't be read keeps an empty head, so it isn't tried again.
-    private func readLetterHeads() async {
-        guard !isReadingHeads else { return }
-        isReadingHeads = true
-        defer { isReadingHeads = false }
-        let waiting = library?.inbox.filter { $0.status == .beingRead && !$0.isPlaceholder } ?? []
-        let ids = Set(waiting.map(\.id))
-        if letterHeads.keys.contains(where: { !ids.contains($0) }) {
-            letterHeads = letterHeads.filter { ids.contains($0.key) }
+    /// Reads the whole PDF (up to 30 pages) and saves its text when none is there yet, an empty one too, so it isn't
+    /// read again. Runs on in the background for a while if the app goes away meanwhile. A PDF that can't be read is
+    /// left until the next launch.
+    private func readText(of item: LibraryItem, id: DocumentID, in folder: DomFolder) async -> DetailsStore.SavedText {
+        let time = BackgroundTime(name: "Read a new letter")
+        defer { time.end() }
+        let url = item.url
+        let text = await Task.detached { () -> String? in
+            guard let read = try? await TextReader().read(coordinatedPDFAt: url) else { return nil }
+            _ = try? DetailsStore(folder: folder).addText(read.text, for: id)
+            return read.text
+        }.value
+        guard let text else {
+            unreadableLetters.insert(item.id)
+            return .none
         }
-        for item in waiting where letterHeads[item.id] == nil {
-            let url = item.url
-            letterHeads[item.id] = await Task.detached { await LetterHead.read(url) }.value ?? ""
-        }
+        return .text(text)
     }
     #endif
 
@@ -451,3 +529,21 @@ final class AppModel {
         await refresh()
     }
 }
+
+#if os(iOS)
+/// Background time for one piece of work, ended once: by the work, or by iOS when the time is up.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+#endif

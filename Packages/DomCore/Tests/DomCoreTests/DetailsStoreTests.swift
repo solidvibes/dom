@@ -242,6 +242,69 @@ struct DetailsStoreTests {
         #expect(try String(contentsOf: store.folder.textURL(for: id), encoding: .utf8) == "Sehr geehrte Damen und Herren")
     }
 
+    @Test func addTextWritesWhenMissing() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        #expect(try store.addText("First", for: id))
+        #expect(try String(contentsOf: store.folder.textURL(for: id), encoding: .utf8) == "First")
+    }
+
+    @Test func addTextNeverReplacesAText() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try store.writeText("Mac text", for: id)
+        #expect(try store.addText("iPhone text", for: id) == false)
+        #expect(try String(contentsOf: store.folder.textURL(for: id), encoding: .utf8) == "Mac text")
+    }
+
+    @Test func addTextWaitsForAPlaceholder() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try FileManager.default.createDirectory(at: store.folder.textFolder, withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: store.folder.textURL(for: id)))
+        #expect(try store.addText("iPhone text", for: id) == false)
+        #expect(!FileManager.default.fileExists(atPath: store.folder.textURL(for: id).path(percentEncoded: false)))
+    }
+
+    @Test func addTextWritesAnEmptyText() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        #expect(try store.addText("", for: id))
+        #expect(try store.addText("later", for: id) == false)
+    }
+
+    @Test func savedTextIsTheTextAPlaceholderOrNone() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        #expect(store.savedText(for: id) == .none)
+        try FileManager.default.createDirectory(at: store.folder.textFolder, withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: store.folder.textURL(for: id)))
+        #expect(store.savedText(for: id) == .downloading)
+        try store.writeText("", for: id)
+        #expect(store.savedText(for: id) == .text(""), "An empty text is a text: the letter isn't read again")
+        try store.writeText("Policy number 40-112-993", for: id)
+        #expect(store.savedText(for: id) == .text("Policy number 40-112-993"))
+    }
+
+    @Test func fileRequestDoneRoundTripsAndMergesPerKey() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        var details = sample()
+        details.fileRequestDone = Date(timeIntervalSince1970: 1_793_481_243)
+        try store.write(details)
+        #expect(try store.read(id)?.fileRequestDone == details.fileRequestDone)
+        let fields = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: store.folder.detailsURL(for: id)))
+        #expect(fields["fileRequestDone"] != nil)
+
+        var older = sample()
+        older.state = .filed
+        let merged = DetailsStore.merge([
+            (fields: try DetailsStore.fields(of: details), modified: Date(timeIntervalSince1970: 200)),
+            (fields: try DetailsStore.fields(of: older), modified: Date(timeIntervalSince1970: 100)),
+        ])
+        #expect(try DetailsStore.decode(merged).fileRequestDone == details.fileRequestDone)
+    }
+
     @Test func conflictMergeFieldByFieldNewestWins() throws {
         var older = sample()
         older.state = .filed

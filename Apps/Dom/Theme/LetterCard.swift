@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// One letter as a flat Surface card: its first page, the sender, one muted line, then up to two chips.
-/// At accessibility text sizes the page moves above the words.
-struct LetterCard<Chips: View>: View {
+/// One letter as a flat Surface card: its first page, the sender, one muted line, then up to two chips; below them,
+/// a footer with its own button or line (a Being read letter's File). At accessibility text sizes the page moves above
+/// the words.
+struct LetterCard<Chips: View, Footer: View>: View {
     enum Status {
         case normal
         /// Still with the Mac: "Reading on the Mac…" or "Waiting for the Mac", under a shimmering page; chips below
@@ -23,9 +24,33 @@ struct LetterCard<Chips: View>: View {
     var thumbnail = Thumbnail()
     var status = Status.normal
     @ViewBuilder var chips: Chips
+    /// Outside the card's one VoiceOver element, so its button stays a button.
+    @ViewBuilder var footer: Footer
 
     var body: some View {
-        layout
+        if Footer.self == EmptyView.self {
+            oneElement(surface(layout))
+        } else {
+            surface(
+                VStack(alignment: .leading, spacing: 12) {
+                    oneElement(layout)
+                    footer
+                }
+                .accessibilityElement(children: .contain)
+            )
+        }
+    }
+
+    /// The page, the words and the chips as one VoiceOver element.
+    private func oneElement(_ content: some View) -> some View {
+        content
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isCardSelected ? .isSelected : [])
+            .accessibilityIdentifier(showsPicture ? "letter-card-picture" : "letter-card-placeholder")
+    }
+
+    private func surface(_ content: some View) -> some View {
+        content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(isCardPressed ? DomTheme.line : DomTheme.surface)
@@ -36,9 +61,6 @@ struct LetterCard<Chips: View>: View {
             }
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
             .onPreferenceChange(ThumbnailShown.self) { showsPicture = $0 }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(isCardSelected ? .isSelected : [])
-            .accessibilityIdentifier(showsPicture ? "letter-card-picture" : "letter-card-placeholder")
     }
 
     @ViewBuilder
@@ -126,7 +148,13 @@ extension View {
     }
 }
 
-extension LetterCard where Chips == EmptyView {
+extension LetterCard where Footer == EmptyView {
+    init(title: String, line: String? = nil, thumbnail: Thumbnail = Thumbnail(), status: Status = .normal, @ViewBuilder chips: () -> Chips) {
+        self.init(title: title, line: line, thumbnail: thumbnail, status: status, chips: chips) { EmptyView() }
+    }
+}
+
+extension LetterCard where Chips == EmptyView, Footer == EmptyView {
     init(title: String, line: String? = nil, thumbnail: Thumbnail = Thumbnail(), status: Status = .normal) {
         self.init(title: title, line: line, thumbnail: thumbnail, status: status) { EmptyView() }
     }

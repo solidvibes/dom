@@ -14,6 +14,8 @@ struct UndoOffer: Identifiable {
     var cardEdit: CardEditor.Edit?
     /// An answer to a number question: Undo puts the card and the letters back, while nothing else changed them.
     var numberAnswer: NumberAnswerUndo?
+    /// A filing request for a letter the Mac hasn't named yet: Undo cancels it, unless the Mac already carried it out.
+    var fileRequest: FileRequestUndo?
 
     init(filings: [Filing], message: String? = nil) {
         self.filings = filings
@@ -35,6 +37,17 @@ struct UndoOffer: Identifiable {
         self.init(filings: [], message: message)
         self.numberAnswer = numberAnswer
     }
+
+    init(fileRequest: FileRequestUndo, message: String) {
+        self.init(filings: [], message: message)
+        self.fileRequest = fileRequest
+    }
+}
+
+/// The request Undo takes back: the letter and when it was asked.
+struct FileRequestUndo {
+    let id: DocumentID
+    let asked: Date
 }
 
 /// After filing a letter somewhere other than Dom's suggestion: "Always put letters from HKV in Car › Insurance?"
@@ -116,6 +129,46 @@ final class FilingModel {
         AccessibilityNotification.Announcement(offer.map { "\(filed). \(Self.ruleQuestion($0))" } ?? filed).post()
         await app.refresh()
         return true
+    }
+
+    // MARK: Filing request
+
+    /// File on the iPhone, before the Mac has read the letter: writes the filing request the Mac carries out after it
+    /// has named the letter. Undo cancels it.
+    func fileWhenNamed(_ item: LibraryItem, _ sort: FirstSort) async {
+        guard let folder = app.folder, let id = app.letterID(of: item) else { return }
+        let place = app.placement.place(sort.folder)
+        guard !place.isNew else { return }
+        let request = switch sort {
+        case .number(_, let slot, _): FileRequest(folder: place.path.path, card: slot.card, slot: slot.slot, asked: .now)
+        case .rule(let rule, _): FileRequest(folder: place.path.path, rule: rule.id, asked: .now)
+        }
+        do {
+            try FileRequestStore(folder: folder).write(request, for: id)
+        } catch {
+            app.notice = Notice(title: "Couldn't save that", message: "Check that iCloud Drive is on, then try again.")
+            return
+        }
+        app.filedCount += 1
+        offerUndo(UndoOffer(fileRequest: FileRequestUndo(id: id, asked: request.asked), message: "Filing in \(place.path.name)"))
+        await app.refresh()
+    }
+
+    /// Cancels the request, unless the Mac already filed the letter: then it says where, and changes nothing.
+    private func undoFileRequest(_ undo: FileRequestUndo, in folder: DomFolder) async {
+        let details = await Task.detached { try? DetailsStore(folder: folder).read(undo.id) }.value
+        if details?.fileRequestDone == undo.asked {
+            if let details, details.state == .filed {
+                app.notice = Notice(title: "Already filed", message: "Your Mac already filed it in \(FolderPath.display(of: details.folder)).")
+            }
+            return
+        }
+        do {
+            try FileRequestStore(folder: folder).cancel(undo.id)
+        } catch {
+            app.notice = Notice(title: "Couldn't undo", message: "Check that iCloud Drive is on, then try again.")
+        }
+        await app.refresh()
     }
 
     // MARK: Number question
@@ -318,6 +371,10 @@ final class FilingModel {
         }
         if let answer = offer.numberAnswer {
             await app.cardQuestions.undo(answer)
+            return
+        }
+        if let request = offer.fileRequest {
+            await undoFileRequest(request, in: folder)
             return
         }
         if let tidy = offer.tidy {

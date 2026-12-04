@@ -23,6 +23,19 @@ struct LibrarySnapshotTests {
         #expect(snapshot.heartbeat?.hostName == "Made-up Mac")
     }
 
+    @Test func readsTheFilingRequestsOfInboxLetters() throws {
+        let t = try TidyFixture()
+        let unread = try #require(DocumentID(hex: String(repeating: "ab", count: 32)))
+        let elsewhere = try #require(DocumentID(hex: String(repeating: "cd", count: 32)))
+        let asked = Date(timeIntervalSince1970: 1_793_481_243)
+        let store = FileRequestStore(folder: t.f.folder)
+        try store.write(FileRequest(folder: "Apartment/Insurance", asked: asked), for: unread)
+        try store.write(FileRequest(folder: "Car", asked: asked), for: elsewhere)
+
+        let snapshot = try #require(LibrarySnapshot.read(Library(folder: t.f.folder), index: SearchIndex(), letters: [unread]))
+        #expect(snapshot.fileRequests == [unread: FileRequest(folder: "Apartment/Insurance", asked: asked)])
+    }
+
     @Test func aFolderThatCantBeReadGivesNothing() throws {
         let temp = try TempFolder()
         let notAFolder = try temp.file("Dom")

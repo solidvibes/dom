@@ -2,7 +2,8 @@ import XCTest
 
 /// Runs the test app on a copy of `Fixture/Dom` (made-up letters): three ready (one suggesting `Work/Norvik GmbH/Payroll`,
 /// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed), one that needs a look,
-/// one being read, one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
+/// two being read (one of them a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
+/// `Apartment/Insurance`), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
 final class InboxFlowTests: XCTestCase {
     private var folder: URL!
     private var app: XCUIApplication!
@@ -38,7 +39,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(element("Needs a look, 1").exists)
         app.swipeUp()
         app.swipeUp()
-        XCTAssertTrue(element("Being read, 1").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Being read, 2").waitForExistence(timeout: 5))
         XCTAssertTrue(element("Dom couldn't read this one").exists)
         XCTAssertTrue(element("Waiting for the Mac").exists)
         screenshot("Inbox")
@@ -46,7 +47,7 @@ final class InboxFlowTests: XCTestCase {
 
     func testInboxSaysWhatTheMacReaderIsDoing() {
         XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("No Mac reads your letters yet.").exists, "The fixture has no sorter.json and one letter waits")
+        XCTAssertTrue(element("No Mac reads your letters yet.").exists, "The fixture has no sorter.json and two letters wait")
 
         relaunch(readerState: "reading")
         XCTAssertTrue(element("Reading 2 of 5 on MacBook Air").waitForExistence(timeout: 10))
@@ -102,16 +103,54 @@ final class InboxFlowTests: XCTestCase {
         let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
         try FileManager.default.copyItem(at: inbox.appending(path: Self.tax), to: inbox.appending(path: "Scan 2026-11-02 at 08.15.00.pdf"))
         app.launch()
-        app.swipeUp()
-        app.swipeUp()
-        XCTAssertTrue(element("Being read, 2").waitForExistence(timeout: 10))
+        let file = app.buttons["File in Bank & Tax"]
+        scrollTo(file)
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Scan 2026-11-02")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let suggestion = NSPredicate(format: "label CONTAINS %@", "Suggested folder: Bank & Tax. From your rule.")
         expectation(for: suggestion, evaluatedWith: card)
         waitForExpectations(timeout: 10)
+        XCTAssertTrue(file.isHittable)
         XCTAssertTrue(exists("Inbox", "Scan 2026-11-02 at 08.15.00.pdf"), "The iPhone only suggests; the letter stays as it is")
+        XCTAssertTrue(exists(".dom/text", "bbe9913a277e450e8f4a11337adb94568ebeb6f49a0573b374246c8cd0c59bbe.txt"), "The iPhone saved the letter's text")
         screenshot("Rule suggestion before reading")
+    }
+
+    func testFileANumberLetterBeforeTheMacNamesItThenUndo() throws {
+        let file = app.buttons["File in Insurance"]
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        scrollTo(file)
+        XCTAssertTrue(file.waitForExistence(timeout: 10))
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Scan 2026-11-03")).firstMatch
+        XCTAssertTrue(card.label.contains("Suggested folder: Apartment, Insurance."))
+        XCTAssertFalse(card.label.contains("From your rule"), "A known number decides; no rule")
+        screenshot("Number letter being read")
+
+        file.tap()
+        let waiting = element("Filing in Apartment › Insurance once your Mac names it")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        XCTAssertFalse(file.exists)
+        XCTAssertTrue(card.label.contains("Suggested folder: Apartment, Insurance."), "The chip stays")
+        XCTAssertTrue(exists("Inbox", "Scan 2026-11-03 at 08.30.00.pdf"), "Only the Mac moves it, after naming it")
+        let request = try fileRequest()
+        XCTAssertEqual(request["folder"] as? String, "Apartment/Insurance")
+        XCTAssertEqual(request["slot"] as? String, "homeContents")
+        XCTAssertNil(request["cancelled"])
+        screenshot("Filing once the Mac names it")
+
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(file.waitForExistence(timeout: 5))
+        XCTAssertFalse(waiting.exists)
+        XCTAssertEqual(try fileRequest()["cancelled"] as? Bool, true)
+    }
+
+    /// The one filing request in the fixture copy.
+    private func fileRequest() throws -> [String: Any] {
+        let requests = folder.appending(path: ".dom/file-to", directoryHint: .isDirectory)
+        let files = try FileManager.default.contentsOfDirectory(at: requests, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 1)
+        let file = try XCTUnwrap(files.first)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
     }
 
     func testEditThenFileOneLetter() throws {

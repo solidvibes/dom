@@ -58,6 +58,13 @@ public struct DomFolder: Sendable, Equatable {
         cardsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }
 
+    /// `.dom/file-to/`: the owner's filing requests, one per letter. Written only by the apps.
+    public var fileRequestsFolder: URL { dataFolder.appending(path: "file-to", directoryHint: .isDirectory) }
+
+    public func fileRequestURL(for id: DocumentID) -> URL {
+        fileRequestsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
+    }
+
     public func detailsURL(for id: DocumentID) -> URL {
         dataFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }

@@ -52,9 +52,9 @@ Minimum term until:
 Notice period:
 
 ## Home contents insurance
-Insurer:
+Insurer: Heimschutz
 Covers:
-Policy number:
+Policy number: 40-112-993
 Per year:
 Start:
 Runs until:
