@@ -62,3 +62,24 @@ public struct ReaderLine: Equatable, Sendable {
         }
     }
 }
+
+/// Settings › Reading on your Mac, "AI model answers": whether the reader's model answered when it last looked.
+public enum ModelAnswers: Equatable, Sendable {
+    case yes
+    /// Why not: `cannotReachModel`, `chooseModel`, `modelNotInstalled` or `onlineModel`.
+    case no(ReaderState)
+    case notKnown
+
+    /// Known only from a fresh file in a state that checked the model; paused, off and old files say nothing.
+    public static func make(heartbeat: ReaderHeartbeat?, now: Date) -> ModelAnswers {
+        guard let heartbeat, ReaderStatus(heartbeat, now: now).isOn else { return .notKnown }
+        switch heartbeat.state {
+        case .idle, .reading: return .yes
+        case .cannotReachModel?: return .no(.cannotReachModel)
+        case .chooseModel?: return .no(.chooseModel)
+        case .modelNotInstalled?: return .no(.modelNotInstalled)
+        case .onlineModel?: return .no(.onlineModel)
+        case .paused, .off, .cannotOpenFolder, nil: return .notKnown
+        }
+    }
+}

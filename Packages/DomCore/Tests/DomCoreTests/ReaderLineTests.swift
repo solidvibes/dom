@@ -90,3 +90,37 @@ struct ReaderLineTests {
         #expect(line(file(.paused), isReader: true)?.isThisMac == true)
     }
 }
+
+struct ModelAnswersTests {
+    private func file(_ state: ReaderState?, age: TimeInterval = 60) -> ReaderHeartbeat {
+        var heartbeat = ReaderHeartbeat(
+            hostName: "Old Mac", heartbeat: ReaderLineTests.now.addingTimeInterval(-age), lastReadAt: nil
+        )
+        heartbeat.state = state
+        return heartbeat
+    }
+
+    private func answers(_ heartbeat: ReaderHeartbeat?) -> ModelAnswers {
+        ModelAnswers.make(heartbeat: heartbeat, now: ReaderLineTests.now)
+    }
+
+    @Test func idleAndReadingAreYes() {
+        #expect(answers(file(.idle)) == .yes)
+        #expect(answers(file(.reading(current: 1, total: 2))) == .yes)
+    }
+
+    @Test func aStuckModelStateSaysWhy() {
+        #expect(answers(file(.cannotReachModel)) == .no(.cannotReachModel))
+        #expect(answers(file(.chooseModel)) == .no(.chooseModel))
+        #expect(answers(file(.modelNotInstalled)) == .no(.modelNotInstalled))
+        #expect(answers(file(.onlineModel)) == .no(.onlineModel))
+    }
+
+    @Test func staleFilesPausedOffAndNoStateAreNotKnown() {
+        #expect(answers(file(.idle, age: 31 * 60)) == .notKnown)
+        #expect(answers(file(.paused)) == .notKnown)
+        #expect(answers(file(.off)) == .notKnown)
+        #expect(answers(file(nil)) == .notKnown)
+        #expect(answers(nil) == .notKnown)
+    }
+}

@@ -38,7 +38,7 @@ public enum PauseReason: Equatable, Sendable {
 
 extension SorterActivity {
     /// What the reader writes into `sorter.json`. `nil` when this Mac isn't the reader (it writes nothing).
-    func readerState(pauseReason: PauseReason) -> ReaderState? {
+    public func readerState(pauseReason: PauseReason) -> ReaderState? {
         switch self {
         case .allSorted: .idle
         case .reading(let current, let total): .reading(current: current, total: total)

@@ -159,10 +159,31 @@ final class AppModel {
         #if DEBUG
         // Screenshots and UI tests open one first-run step: `-DomFirstRunStep dueDates`.
         if let step = UserDefaults.standard.string(forKey: "DomFirstRunStep").flatMap(FirstRun.init(rawValue:)) { firstRun = step }
+        writeReaderStateFixture()
         #endif
     }
 
     var folder: DomFolder? { library?.folder }
+
+    #if DEBUG
+    /// UI tests and screenshots: `-DomReaderState reading|idle|cannotReachModel|…` writes a fresh `sorter.json` as if a Mac
+    /// were reading. Only into the fixture folder given by `-DomFolderPath`, never the real one.
+    private func writeReaderStateFixture() {
+        let defaults = UserDefaults.standard
+        guard Flavor.current.isTest, let kind = defaults.string(forKey: "DomReaderState"),
+              let path = defaults.string(forKey: "DomFolderPath"), let folder = library?.folder,
+              folder.root.standardizedFileURL == URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL,
+              let state = kind == "reading"
+                ? ReaderState.reading(current: 2, total: 5)
+                : try? JSONDecoder().decode(ReaderState.self, from: Data(#"{"kind": "\#(kind)"}"#.utf8))
+        else { return }
+        var heartbeat = ReaderHeartbeat(hostName: "MacBook Air", heartbeat: .now, lastReadAt: nil)
+        heartbeat.readerID = "ui-test"
+        heartbeat.readerName = "MacBook Air"
+        heartbeat.state = state
+        try? heartbeat.write(in: folder)
+    }
+    #endif
 
     func choose(_ url: URL) {
         let previous = library?.folder.root
@@ -354,6 +375,22 @@ final class AppModel {
         #if os(macOS)
         reading.rescan()
         #endif
+    }
+
+    /// The quiet line at the top of Inbox: what the reader is doing, or why letters wait. On the reading Mac it follows
+    /// the live reader; elsewhere, the file (`heartbeat` changes with every refresh, so the 30 minutes are noticed).
+    var readerLine: ReaderLine? {
+        let waiting = library?.items.filter {
+            ($0.status == .beingRead && !$0.isPlaceholder && $0.folder == DomFolder.inboxName) || $0.details?.readAgain != nil
+        }.count ?? 0
+        #if os(macOS)
+        let live = reading.liveState
+        let isReader = reading.isNamedReader
+        #else
+        let live: ReaderState? = nil
+        let isReader = false
+        #endif
+        return ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
     }
 
     /// A folder home from the top folder's cards and the folder's letters.
