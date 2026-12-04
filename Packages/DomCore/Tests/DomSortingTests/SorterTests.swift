@@ -735,7 +735,7 @@ struct SorterTests {
         let h = try Harness()
         try h.inboxFile("Scan.pdf", "Made-up electricity bill")
         let sorter = h.sorter()
-        await sorter.pause()
+        await sorter.pause(.paused)
 
         await sorter.sortInbox()
         #expect(await sorter.status.activity == .paused)

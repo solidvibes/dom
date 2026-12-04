@@ -10,6 +10,8 @@ struct SorterHeartbeat {
     /// Dom on the Mac names itself as the reader; Dom Sorter names nobody.
     let reader: ReaderIdentity?
     private var written: ReaderHeartbeat?
+    /// What the last write said the reader was doing.
+    var state: ReaderState? { written?.state }
     private var lastReadAt: Date?
     private var cardsSince: Date?
     private var loaded = false
@@ -24,7 +26,7 @@ struct SorterHeartbeat {
     @discardableResult
     mutating func beat(
         in folder: DomFolder, now: Date, read: Bool = false, queue: [DocumentID] = [], reading: DocumentID? = nil,
-        unreadable: [String] = [], syncing: [DocumentID] = [], model: String? = nil
+        unreadable: [String] = [], syncing: [DocumentID] = [], model: String? = nil, state: ReaderState? = nil
     ) throws -> Bool {
         load(from: folder)
         if read { lastReadAt = now }
@@ -35,6 +37,7 @@ struct SorterHeartbeat {
         next.unreadable = unreadable.isEmpty ? nil : unreadable.sorted()
         next.syncing = syncing.isEmpty ? nil : syncing.sorted { $0.hex < $1.hex }
         next.model = model?.isEmpty == false ? model : nil
+        next.state = state
         next.readerID = reader?.id
         next.readerName = reader?.name
         if let written, now.timeIntervalSince(written.heartbeat) < Self.signOfLife {

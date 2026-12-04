@@ -83,7 +83,7 @@ struct FollowUpTests {
         await sorter.rescan()
         #expect(await delays(6) == [5, 10, 20, 40, 60, 60].map(Duration.seconds))
         #expect(await sorter.status.activity == .waitingForOllama)
-        await sorter.pause()
+        await sorter.pause(.paused)
     }
 
     @Test(.timeLimit(.minutes(1))) func filesStillArrivingAreLookedAtAgainAfterFiveSeconds() async throws {
@@ -91,7 +91,7 @@ struct FollowUpTests {
         let sorter = sorter()
         await sorter.rescan()
         #expect(await delays(3) == [5, 5, 5].map(Duration.seconds))
-        await sorter.pause()
+        await sorter.pause(.paused)
     }
 
     @Test(.timeLimit(.minutes(1))) func pauseEndsTheWait() async throws {
@@ -100,7 +100,7 @@ struct FollowUpTests {
         let sorter = sorter()
         await sorter.rescan()
         #expect(await delays(1) == [.seconds(5)])
-        await sorter.pause()
+        await sorter.pause(.paused)
         #expect(sleep.cancelled == 1)
         #expect(await sorter.status.activity == .paused)
     }
