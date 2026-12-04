@@ -10,12 +10,13 @@ struct FolderPlacementTests {
     }
 
     func item(folder: String = DomFolder.inboxName, state: DocumentState = .ready, suggested: String?, sender: String? = "HKV",
-              rule: String? = nil, reread: Bool = false) -> LibraryItem {
+              rule: String? = nil, reread: Bool = false, number: AccountNumber? = nil) -> LibraryItem {
         var details = FactsSample.letter(1, folder: folder, date: nil, facts: nil, sender: sender ?? "")
         details.state = state
         details.sender = sender
         details.suggestedFolder = suggested
         details.suggestedByRule = rule
+        details.accountNumber = number
         details.rereadAt = reread ? Date(timeIntervalSince1970: 1_793_481_243) : nil
         return FactsSample.item(details)
     }
@@ -57,6 +58,21 @@ struct FolderPlacementTests {
         #expect(placement.fileableAsSuggested(inbox).map(\.details?.suggestedFolder) == ["Car/Insurance", "Car/Fines"])
     }
 
+    @Test func fileAllSkipsLettersWithAnOpenNumberQuestion() {
+        func numbered(_ number: AccountNumber) -> LibraryItem {
+            item(suggested: "Car/Insurance", number: number)
+        }
+        let card = CardID(hex: "5f2c9e1a7b3d4e60")!
+        let inbox = [
+            numbered(AccountNumber(shown: "40-112-993", field: "policyNumber", guess: .init(card: card, slot: "insurance"))),
+            numbered(AccountNumber(shown: "40-112-993")),
+            numbered(AccountNumber(shown: "40-112-993", field: "policyNumber", card: card, slot: "insurance")),
+            numbered(AccountNumber(shown: "40-112-993", ignored: true)),
+        ]
+        #expect(placement.fileableAsSuggested(inbox).count == 2, "Linked and ignored letters are taken, open questions aren't")
+        #expect(placement.fileableAsSuggested(inbox).allSatisfy { $0.details?.accountNumber?.isOpen == false })
+    }
+
     @Test func moveSuggestionOnlyAfterAReadAgainThatPointsElsewhere() {
         #expect(placement.moveSuggestion(for: item(folder: "Apartment", state: .filed, suggested: "Car/Insurance", reread: true))?.path.path == "Car/Insurance")
         #expect(placement.moveSuggestion(for: item(folder: "Apartment", state: .filed, suggested: "Car/Insurance")) == nil)
@@ -69,6 +85,12 @@ struct FolderPlacementTests {
         let offer = placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("car/insurance"), rules: rules)
         #expect(offer == RuleOfferCheck(sender: "HKV", folder: path("Car/Insurance"), existing: "r1"))
         #expect(placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("Car"), rules: SortingRules())?.existing == nil)
+    }
+
+    @Test func noRuleOfferForALetterWithAnAccountNumber() {
+        #expect(placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("Car"), rules: SortingRules()) != nil)
+        let numbered = item(suggested: "Apartment", number: AccountNumber(shown: "40-112-993", ignored: true))
+        #expect(placement.ruleOffer(for: numbered, filedIn: path("Car"), rules: SortingRules()) == nil)
     }
 
     @Test func noRuleOfferForTheSuggestionAToRuleOrNoSender() {

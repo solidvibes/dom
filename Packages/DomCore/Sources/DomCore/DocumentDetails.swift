@@ -184,6 +184,9 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var readCardsAgain: Date?
     /// "New car: …?", waiting for the owner, or for a card that comes to match it.
     public var cardQuestion: CardQuestion?
+    /// The account number that decides where the letter goes: its link to a card section, the guess while the
+    /// owner is asked, or that he said none of the sections.
+    public var accountNumber: AccountNumber?
 
     public init(
         id: DocumentID,
@@ -272,6 +275,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         cardsRead = optional(.cardsRead)
         readCardsAgain = optional(.readCardsAgain)
         cardQuestion = optional(.cardQuestion)
+        accountNumber = optional(.accountNumber)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -286,7 +290,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              documentDate, amount, dueDate, toDo, suggestedFolder, reminder, calendarEvent, paperCopy, linkedEvents,
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
-             deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion
+             deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -296,5 +300,59 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         CodingKeys.facts.stringValue: Set(Facts.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.deadlineReminder.stringValue: Set(DeadlineReminder.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.cardQuestion.stringValue: Set(CardQuestion.CodingKeys.allCases.map(\.stringValue)),
+        CodingKeys.accountNumber.stringValue: Set(AccountNumber.CodingKeys.allCases.map(\.stringValue)),
     ]
+}
+
+/// `accountNumber` in the details: `shown` is the number as printed on the letter. A field that doesn't read counts
+/// as not set.
+public struct AccountNumber: Codable, Equatable, Sendable {
+    public var shown: String
+    /// The card's number field the link is for.
+    public var field: String?
+    /// The link, known or answered: the card and its section.
+    public var card: CardID?
+    public var slot: String?
+    /// Only while the owner is asked: the section Dom picked.
+    public var guess: Guess?
+    /// "None of these" or filed elsewhere: this number is never asked about again. Written only when true.
+    public var ignored: Bool?
+
+    public struct Guess: Codable, Equatable, Sendable {
+        public var card: CardID
+        public var slot: String
+
+        public init(card: CardID, slot: String) {
+            self.card = card
+            self.slot = slot
+        }
+    }
+
+    public init(shown: String, field: String? = nil, card: CardID? = nil, slot: String? = nil, guess: Guess? = nil, ignored: Bool? = nil) {
+        self.shown = shown
+        self.field = field
+        self.card = card
+        self.slot = slot
+        self.guess = guess
+        self.ignored = ignored
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case shown, field, card, slot, guess, ignored
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        shown = try container.decode(String.self, forKey: .shown)
+        field = try? container.decodeIfPresent(String.self, forKey: .field)
+        card = try? container.decodeIfPresent(CardID.self, forKey: .card)
+        slot = try? container.decodeIfPresent(String.self, forKey: .slot)
+        guess = try? container.decodeIfPresent(Guess.self, forKey: .guess)
+        ignored = try? container.decodeIfPresent(Bool.self, forKey: .ignored)
+    }
+
+    /// The owner has not answered yet: no link, not ignored.
+    public var isOpen: Bool { card == nil && ignored != true }
+
+    public var normalised: String { AccountNumbers.normalised(shown) }
 }

@@ -17,7 +17,8 @@ struct LabelRulesTests {
         #expect(LabelRules.clean(String(repeating: "x", count: 30), folders: folders) != nil)
         #expect(LabelRules.clean(String(repeating: "x", count: 31), folders: folders) == nil)
         #expect(LabelRules.clean("One two three", folders: folders) == "One two three")
-        #expect(LabelRules.clean("One two three four", folders: folders) == nil)
+        #expect(LabelRules.clean("Extra or dental insurance", folders: folders) == "Extra or dental insurance")
+        #expect(LabelRules.clean("One two three four five", folders: folders) == nil)
     }
 
     @Test func neverAFolderName() {

@@ -120,7 +120,7 @@ struct ModelAnswerTests {
     @Test func labelsAreCleanedAndNeverRepeatTheFolder() throws {
         let json = answer([
             "suggestedFolder": "\"Work/Norvik GmbH\"",
-            "labels": "[\"norvik gmbh\", \"payroll\", \"Work\", \"Inbox\", \"Payroll\", \"one two three four\", \"Pay\\nslip\", \"Tax\"]",
+            "labels": "[\"norvik gmbh\", \"payroll\", \"Work\", \"Inbox\", \"Payroll\", \"one two three four five\", \"Pay\\nslip\", \"Tax\"]",
         ])
         let result = try validate(json, folders: paths, labels: ["Payroll"])
         #expect(result.labels == ["Stadtwerke Musterstadt", "Payroll", "Pay slip"])
@@ -272,7 +272,7 @@ struct ModelAnswerTests {
             "labels": "[\"Payroll\", \"Norvik GmbH\", \"Anna\", \"Tax\"]",
         ])
         #expect(try validate(json, folders: topicPaths).labels == ["Norvik GmbH", "Payroll", "Anna"])
-        let long = answer(["sender": "\"One Two Three Four\"", "labels": "[\"Energy\"]"])
+        let long = answer(["sender": "\"One Two Three Four Five\"", "labels": "[\"Energy\"]"])
         #expect(try validate(long).labels == ["Energy"])
     }
 

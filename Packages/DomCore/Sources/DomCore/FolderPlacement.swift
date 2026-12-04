@@ -56,9 +56,10 @@ public struct FolderPlacement: Sendable {
         return place(path)
     }
 
-    /// Ready letters "File all as suggested" would move: their suggested folder exists or is a topic already on the list.
+    /// Ready letters "File all as suggested" would move: their suggested folder exists or is a topic already on the
+    /// list, and no number question is open on them.
     public func fileableAsSuggested(_ inbox: [LibraryItem]) -> [LibraryItem] {
-        inbox.filter { $0.status == .ready && suggestion(for: $0)?.isNew == false }
+        inbox.filter { $0.status == .ready && $0.details?.accountNumber?.isOpen != true && suggestion(for: $0)?.isNew == false }
     }
 
     /// The folder Dom Sorter suggested when it read a filed letter again, when that isn't where the letter is.
@@ -70,9 +71,9 @@ public struct FolderPlacement: Sendable {
     }
 
     /// Asked when the letter has a sender a rule can fit, the folder isn't the suggestion (as spelled on disk, ignoring
-    /// case), and no To rule made the suggestion.
+    /// case), no To rule made the suggestion, and no account number decided the letter.
     public func ruleOffer(for item: LibraryItem, filedIn path: FolderPath, rules: SortingRules) -> RuleOfferCheck? {
-        guard let details = item.details, let sender = details.sender else { return nil }
+        guard let details = item.details, details.accountNumber == nil, let sender = details.sender else { return nil }
         let chosen = place(path).path
         guard SortingRule(kind: .from, name: sender, folder: chosen).fits(sender),
               suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,

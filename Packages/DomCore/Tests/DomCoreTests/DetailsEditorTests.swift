@@ -496,3 +496,161 @@ struct DetailsEditorCardTests {
         #expect(CardStore(folder: f.folder).cards().isEmpty)
     }
 }
+
+struct DetailsEditorNumberTests {
+    let now = Date(timeIntervalSince1970: 1_795_000_000)
+    let today = Day(year: 2026, month: 12, day: 2)!
+
+    func flat(_ f: DomFixture) throws -> Card {
+        try CardStore(folder: f.folder).create(kind: .home, title: "Flat Lindenstraße", inTopFolder: "Apartment")
+    }
+
+    func asking(_ f: DomFixture, _ name: String, shown: String, day: Int = 9, folder: String = DomFolder.inboxName, linked: Card? = nil) throws -> DocumentDetails {
+        var details = try f.document(folder, name, state: folder == DomFolder.inboxName ? .ready : .filed, text: "Made-up policy \(name)")
+        details.sender = "Kestrel"
+        details.documentDate = Day(year: 2026, month: 11, day: day)
+        details.accountNumber = AccountNumber(shown: shown, field: "policyNumber", card: linked?.id, slot: linked == nil ? nil : "homeContents")
+        try f.store.write(details)
+        return details
+    }
+
+    func policy(_ f: DomFixture, _ card: Card) throws -> CardField? {
+        try CardStore(folder: f.folder).read(card.path)?.slot("homeContents")?.field("policyNumber")
+    }
+
+    @Test func anAnswerFillsTheLineAndLinksEveryLetterWithThatNumber() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        let a = try asking(f, "A.pdf", shown: "40-112-993", day: 9)
+        let b = try asking(f, "B.pdf", shown: "40 112 993", day: 20)
+        let other = try asking(f, "C.pdf", shown: "55-666-777")
+        let filed = try asking(f, "D.pdf", shown: "40-112-993", folder: "Car")
+
+        let undo = try DetailsEditor(folder: f.folder).answerNumber(
+            letters: [a.id, b.id, other.id, filed.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now
+        )
+        #expect(undo != nil)
+        #expect(try policy(f, card)?.text == "40 112 993", "The newest letter is the source")
+        #expect(try policy(f, card)?.origin == .letter(CardLetter(details: b)))
+
+        for id in [a.id, b.id] {
+            let stored = try #require(try f.store.read(id))
+            #expect(stored.accountNumber?.card == card.id && stored.accountNumber?.slot == "homeContents")
+            #expect(stored.accountNumber?.field == "policyNumber" && stored.accountNumber?.guess == nil)
+            #expect(stored.suggestedFolder == "Apartment/Insurance" && stored.suggestedByRule == nil)
+            #expect(stored.labels == ["Home contents insurance", "Flat Lindenstraße", "Kestrel"])
+        }
+        #expect(try f.store.read(other.id)?.accountNumber?.card == nil, "Another number")
+        #expect(try f.store.read(filed.id)?.accountNumber?.card == nil, "Not in Inbox")
+    }
+
+    @Test func aGuessAndARuleSuggestionAreReplaced() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        var letter = try asking(f, "A.pdf", shown: "40-112-993")
+        letter.accountNumber?.guess = AccountNumber.Guess(card: card.id, slot: "liability")
+        letter.suggestedByRule = "r1"
+        letter.suggestedFolder = "Bank & Tax"
+        try f.store.write(letter)
+
+        try DetailsEditor(folder: f.folder).answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now)
+        let stored = try #require(try f.store.read(letter.id))
+        #expect(stored.accountNumber?.guess == nil && stored.suggestedByRule == nil && stored.suggestedFolder == "Apartment/Insurance")
+    }
+
+    @Test func anOlderNumberOnTheLineGoesToHistory() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        try CardStore(folder: f.folder).update(card.id) {
+            CardFiller.fill($0, with: CardReading(letter: CardSample.letter(1, 2025), slot: "homeContents", values: ["policyNumber": "11-222-333"]), now: now)
+        }
+        let letter = try asking(f, "A.pdf", shown: "40-112-993")
+
+        try DetailsEditor(folder: f.folder).answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now)
+        #expect(try policy(f, card)?.text == "40-112-993")
+        let stored = try #require(try CardStore(folder: f.folder).read(card.path))
+        #expect(stored.slot("homeContents")?.sources?.history.first?.fields["policyNumber"] == "11-222-333")
+        let numbers = CardNumbers(cards: [stored], letters: [])
+        #expect(numbers.isKnown("11222333") && numbers.isKnown("40112993"))
+    }
+
+    @Test func aNumberTheOwnerTypedStaysAndTheLettersNumberGoesToLetterSays() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        try CardEditor(folder: f.folder).setValues(["policyNumber": "77-000-111"], slot: "homeContents", of: card.id, today: today, now: now)
+        let letter = try asking(f, "A.pdf", shown: "40-112-993")
+
+        try DetailsEditor(folder: f.folder).answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now)
+        #expect(try policy(f, card)?.text == "77-000-111")
+        #expect(try policy(f, card)?.origin == .owner)
+        let stored = try #require(try CardStore(folder: f.folder).read(card.path))
+        #expect(stored.slot("homeContents")?.sources?.letterSays["policyNumber"]?.value == "40-112-993")
+        #expect(CardNumbers(cards: [stored], letters: []).isKnown("40112993"), "Letter says still counts as known")
+        #expect(try f.store.read(letter.id)?.accountNumber?.card == card.id)
+    }
+
+    @Test func noneOfTheseIgnoresTheNumberAndTouchesNoCard() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        let before = try #require(try CardStore(folder: f.folder).read(card.path))
+        let a = try asking(f, "A.pdf", shown: "40-112-993")
+        let b = try asking(f, "B.pdf", shown: "40 112 993")
+
+        let undo = try #require(try DetailsEditor(folder: f.folder).answerNumber(letters: [a.id, b.id], number: "40112993", choice: .none, now: now))
+        for id in [a.id, b.id] {
+            let stored = try #require(try f.store.read(id))
+            #expect(stored.accountNumber?.ignored == true && stored.accountNumber?.card == nil)
+            #expect(stored.suggestedFolder == "Apartment")
+        }
+        #expect(try CardStore(folder: f.folder).read(card.path)?.file.text == before.file.text)
+        #expect(CardNumbers(cards: [], letters: [try #require(try f.store.read(a.id))]).isIgnored("40112993"))
+
+        #expect(try DetailsEditor(folder: f.folder).undoNumberAnswer(undo, now: now))
+        #expect(try f.store.read(a.id) == a && f.store.read(b.id) == b)
+    }
+
+    @Test func undoPutsTheCardAndTheLettersBack() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        let before = try #require(try CardStore(folder: f.folder).read(card.path))
+        let letter = try asking(f, "A.pdf", shown: "40-112-993")
+        let editor = DetailsEditor(folder: f.folder)
+
+        let undo = try #require(try editor.answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now))
+        #expect(try editor.undoNumberAnswer(undo, now: now))
+        #expect(try CardStore(folder: f.folder).read(card.path)?.file.text == before.file.text)
+        #expect(try f.store.read(letter.id) == letter)
+    }
+
+    @Test func undoIsRefusedWhereSomethingChangedSince() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        let a = try asking(f, "A.pdf", shown: "40-112-993", day: 9)
+        let b = try asking(f, "B.pdf", shown: "40-112-993", day: 20)
+        let editor = DetailsEditor(folder: f.folder)
+
+        let undo = try #require(try editor.answerNumber(letters: [a.id, b.id], number: "40112993", choice: .slot(card: card.id, slot: "homeContents"), now: now))
+        try CardEditor(folder: f.folder).setValues(["insurer": "Kestrel"], slot: "homeContents", of: card.id, today: today, now: now)
+        var changed = try #require(try f.store.read(b.id))
+        changed.labels = ["Mine"]
+        try f.store.write(changed)
+
+        #expect(try editor.undoNumberAnswer(undo, now: now) == false)
+        #expect(try policy(f, card)?.text == "40-112-993", "The card changed since: left alone")
+        #expect(try f.store.read(a.id) == a, "The untouched letter goes back")
+        #expect(try f.store.read(b.id)?.labels == ["Mine"], "The changed letter stays")
+        #expect(try f.store.read(b.id)?.accountNumber?.card == card.id)
+    }
+
+    @Test func aMissingCardOrSectionChangesNothing() throws {
+        let f = try DomFixture()
+        let card = try flat(f)
+        let letter = try asking(f, "A.pdf", shown: "40-112-993")
+        let editor = DetailsEditor(folder: f.folder)
+
+        #expect(try editor.answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: CardID(hex: "00000000000000aa")!, slot: "homeContents"), now: now) == nil)
+        #expect(try editor.answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "tax"), now: now) == nil)
+        #expect(try editor.answerNumber(letters: [letter.id], number: "99999999", choice: .none, now: now) == nil)
+        #expect(try f.store.read(letter.id) == letter)
+    }
+}

@@ -245,7 +245,7 @@ public struct CardEditor: Sendable {
         return undone
     }
 
-    private func edit(_ id: CardID, _ change: (Card) -> Card) throws -> Edit? {
+    func edit(_ id: CardID, _ change: (Card) -> Card) throws -> Edit? {
         var before: Card?
         guard let after = try store.update(id, { card in
             before = card

@@ -43,7 +43,7 @@ Documents/Dom/
   - A new subfolder is made only when you file a letter into it or tap New subfolder in a folder, by "File all as suggested" only for a topic already on the list, never by Dom Sorter; the top folder must exist. Making one fails when anything there already has that name, in any case. A folder that differs only in case is used as spelled on disk. Undo puts the letter back and leaves the folder, empty.
   - Renaming a top folder points every path below it at the new name.
   - If two devices make the same new folder before iCloud syncs, iCloud may keep both ("Norvik GmbH 2").
-  - `labels`: up to 3, from Dom Sorter, for finding letters across folders; you can remove one, it saves at once. A label is at most 30 characters and 3 words, never Inbox or a top folder name, never holds `›`.
+  - `labels`: up to 3, from Dom Sorter, for finding letters across folders; you can remove one, it saves at once. A label is at most 30 characters and 4 words, never Inbox or a top folder name, never holds `›`.
   - `readAgain`: when you asked Dom Sorter to read the letter again; cleared once it has. `rereadAt`: when it last did, so a filed letter can offer its new suggested folder (decision `2026-11-29-read-again-and-new-subfolders.md`). `readAgainFailed`: why the last read again didn't work (`noText`, `noAnswer`, `tooSlow`); cleared by a new request or a read that works.
   - `labelTags`: the labels the Mac wrote as Finder tags. Dom adds a tag only when the file doesn't have it yet and removes only the tags listed here, so your own tags are never touched. Dom Sorter's upkeep writes `labelTags` and the label tags.
 - Topic folders (plan `2026-11-29-topic-folders.md`, decision `2026-11-29-topic-folders.md`; built):
@@ -82,6 +82,14 @@ Documents/Dom/
   - Details (schema stays 1, all optional): `cardsRead` (when the reader read the filed letter for cards, also when nothing was found), `readCardsAgain` (when you asked, with Read folder again, for it to be read for cards; cleared by the reader), `cardQuestion` (`{kind, title, slot, identity, values, picked}`: "New car: …?" waiting for your answer or for a card that matches it). Older apps ignore them.
   - `sorter.json` gains `cardsSince`: written once by the reader that first fills cards and kept when another Mac takes the reader role; letters brought in from then on are read for cards once filed.
   - The companion's `reminders` per section: `{"<deadline field>":{"deadline":"2027-11-30","externalID":"…","completed":true}}` (`completed` only when ticked done); written by the reader only.
+
+### Planned: numbers decide where a letter goes
+**Status:** Planned (decision of 2026-12-04, "numbers decide"). All keys are optional and schema 1 stays; older apps and Dom Sorter builds ignore them and `DetailsStore` keeps them.
+- Details gain `accountNumber`: `{"shown":"40-112-993","field":"policyNumber","card":"<16 hex>","slot":"homeContents","guess":{"card":"…","slot":"…"},"ignored":true}`. One key for every state: `card` and `slot` are the link (known or answered), `guess` exists only while the owner is asked, `ignored` (written only when true) is "None of these" or filed elsewhere. A letter in Inbox with no `card` and no `ignored` has an open question. It is the only place a number is stored besides the cards; a part that doesn't read counts as not set and stays in the file.
+- Memory is the cards' number lines (policy, customer, member, contract or contribution number), their history and "Letter says". There is no number file. An answer writes the number line through `CardStore` and `CardFiller` with the letter as source, never as a value you typed.
+- `tidy.json` gains `numberGuesses` (Tidy up): `{"<id>":{"folder":"Bank & Tax/Insurance","to":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","numbers":"<fingerprint>"}}`, written only by Dom Sorter, holding no number.
+- Card files gain `dom-kind: company` for a company folder's card (no identity field).
+- `topics.json` gains `notes`: `{"<folder key>":{"text":"…","updated":"<ISO>"}}`; a Work topic's key is `Work/*/<topic>`. Conflict versions and copies merge per key by the newest `updated` (an empty text is a removal). Dom's own renames move notes along.
 
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash becomes " (2)".

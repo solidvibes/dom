@@ -26,6 +26,14 @@ One card per thing (decision `2026-12-01-folder-things.md`, which replaced facts
 - **Reminders:** made by the reader from card sections (`sorter.md`). An old letter reminder is ticked done only once a card reminder takes its place; any other stays open, so a reminder never vanishes.
 - **Empty:** "Nothing on cards yet" / "Dom fills a card for each car from the letters you file here." On the iPhone as a small card, only when the folder has letters.
 
+### Planned: numbers, company cards and folder notes
+**Status:** Planned (decision of 2026-12-04, "numbers decide"; reading: `sorter.md`).
+- **Cards after filing**: a filed letter with a number link fills that card's section directly (the question "which card and section" is skipped); the card's labels become section, thing and company.
+- **Insurances you hold** (liability, legal, health extras, health) sit on the Me card in Bank & Tax › Insurance; home contents on the home card; a car's on the car card. Each section's number line is what Dom knows, so a new policy asks once and every later letter with that number goes to its section's folder.
+- **Company cards**: a folder for a company you run gets a card with no identity, so Dom never asks "New company …?". It is made on the first fill, only for a folder a To rule points into when the letter is addressed to a name with a legal form (UG, GmbH, AG, e.K., GbR). A To rule for a person's folder never makes cards. Legal forms are ignored in To rule names ("Example Ventures UG" fits "Example Ventures"); From rules stay exact.
+- **Tidy up** offers "Move 3 letters to Apartment › Insurance" for filed letters whose known number belongs elsewhere (`folders-and-search.md`). Nothing moves without your tap; Not now hides the card on this device.
+- **Folder notes ("What's in here")**: one short note per folder (up to 150 characters, one line), typed only by you; Dom never drafts or changes one. On the folder home a row shows it with **Edit**, or a muted "Add a note". Settings › Topics has the same field for a top folder and a note under each topic. Dom reads the notes when it sorts, in its place list and its topic and card questions (at most 1,500 characters per prompt). A Work topic's note is shared by every employer. Notes never appear in logs.
+
 ## Do / Don't
 - Never cancel, pay or reply: a deadline only reminds.
 - Never move or delete a letter or a card; a card is made only by the reader or your tap. Removing a section keeps its lines and values in the companion.

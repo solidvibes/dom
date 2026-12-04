@@ -5,10 +5,10 @@ import Foundation
 public enum LabelRules {
     public static let maxCount = 3
     public static let maxLength = 30
-    public static let maxWords = 3
+    public static let maxWords = 4
 
     /// The label cleaned like a file name with `›` removed; `nil` when empty, longer than 30 characters,
-    /// more than 3 words, or equal to a name it may never take (`folders` are the folder paths in use).
+    /// more than 4 words, or equal to a name it may never take (`folders` are the folder paths in use).
     public static func clean(_ label: String, folders: [String]) -> String? {
         let cleaned = FileNamer.clean(label.replacingOccurrences(of: "›", with: "")).trimmingCharacters(in: .whitespaces)
         guard !cleaned.isEmpty, cleaned.count <= maxLength,
