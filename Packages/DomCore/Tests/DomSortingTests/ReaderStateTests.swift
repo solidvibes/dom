@@ -142,6 +142,10 @@ struct ReaderStateTests {
         clock.advance(minutes: 2)
         await sorter.sortInbox()
         #expect(written(h)?.heartbeat == Harness.today.addingTimeInterval(60))
+
+        clock.advance(minutes: 45)
+        await sorter.sortInbox()
+        #expect(written(h)?.heartbeat == Harness.today.addingTimeInterval(60), "No sign of life while paused")
     }
 
     @Test func aPausedLaunchWithAnotherReaderWritesNothing() async throws {

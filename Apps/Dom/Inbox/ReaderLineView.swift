@@ -4,6 +4,7 @@ import SwiftUI
 /// One quiet line under the Inbox greeting: what the Mac reader is doing, or why letters wait. No buttons; the fix is on the Mac.
 struct ReaderLineView: View {
     let line: ReaderLine
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -25,6 +26,7 @@ struct ReaderLineView: View {
 
     @ViewBuilder private var icon: some View {
         switch line.kind {
+        case .reading where reduceMotion: Image(systemName: "hourglass")
         case .reading: ProgressView().controlSize(.small)
         case .paused, .off: Image(systemName: "pause.circle")
         case .quiet, .neverSeen: Image(systemName: "moon.zzz")

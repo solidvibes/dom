@@ -368,12 +368,13 @@ public actor Sorter {
     }
 
     /// Pausing, stopping, or launching paused: one write, only when this Mac is already the named reader, never as
-    /// the first heartbeat.
+    /// the first heartbeat. No sign of life while paused.
     private func beatWhilePaused() {
-        guard let reader,
+        let state = SorterActivity.paused.readerState(pauseReason: pauseReason)
+        guard let reader, heartbeat.state != state,
               ReaderRole.verdict(ReaderHeartbeat.read(in: folder), me: reader, oldSorterRunning: false, now: now()) == .thisMac
         else { return }
-        beat(state: SorterActivity.paused.readerState(pauseReason: pauseReason))
+        beat(state: state)
     }
 
     /// Writes only when something changed, or as the 10-minute sign of life. Never over another Mac that took the role

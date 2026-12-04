@@ -59,6 +59,7 @@ final class InboxFlowTests: XCTestCase {
         relaunch(readerState: "idle")
         XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
         XCTAssertFalse(element("MacBook Air").exists, "Idle and fine: no line")
+        XCTAssertFalse(element("No Mac reads your letters yet.").exists, "The idle sorter.json was written")
     }
 
     func testAddOffersScanAndBrowse() {
@@ -421,13 +422,14 @@ final class InboxFlowTests: XCTestCase {
         }
     }
 
-    /// A letter card in a list, by its first words (the sender).
     private func relaunch(readerState: String) {
         app.terminate()
+        if let flag = app.launchArguments.firstIndex(of: "-DomReaderState") { app.launchArguments.removeSubrange(flag...flag + 1) }
         app.launchArguments += ["-DomReaderState", readerState]
         app.launch()
     }
 
+    /// A letter card in a list, by its first words (the sender).
     private func card(_ sender: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", sender)).firstMatch
     }

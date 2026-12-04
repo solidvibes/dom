@@ -45,7 +45,7 @@ final class ReaderModel {
         return verdict == .thisMac ? .off : nil
     }
 
-    var isNamedReader: Bool { isReadingOn || verdict == .thisMac }
+    var isNamedReader: Bool { liveState != nil }
 
     /// This Mac stopped reading because another one took the role: its name.
     private(set) var lostTo: String?
