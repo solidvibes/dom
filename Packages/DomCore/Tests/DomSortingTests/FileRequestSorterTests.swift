@@ -306,7 +306,7 @@ struct FileRequestSorterTests {
         #expect(details.labels == ["Home contents insurance", "Flat Lindenstraße", "Lichtwerke"])
     }
 
-    @Test func aNumberRequestWhoseCardIsGoneStillFilesIntoTheTappedFolderWithoutALink() async throws {
+    @Test func aNumberRequestWhoseCardIsGoneStaysReadyWithTheTappedFolderAsItsSuggestion() async throws {
         let id = try scan()
         try requests.write(
             FileRequest(folder: "Bank & Tax", card: CardID(hex: "0123456789abcdef")!, slot: "homeContents", asked: Self.asked), for: id
@@ -314,9 +314,39 @@ struct FileRequestSorterTests {
         await h.sorter().sortInbox()
 
         let details = try only()
-        #expect(details.folder == "Bank & Tax")
+        #expect(details.state == .ready)
+        #expect(details.suggestedFolder == "Bank & Tax")
         #expect(details.accountNumber?.card == nil)
         #expect(details.fileRequestDone == Self.asked)
+        #expect(try h.inboxNames() == [Harness.sortedName])
+        #expect(try names(in: "Bank & Tax").isEmpty)
+    }
+
+    @Test func aRequestWaitsInInboxUntilItsToDosAreSaved() async throws {
+        let id = try scan()
+        try requests.write(FileRequest(folder: "Bank & Tax", asked: Self.asked), for: id)
+        h.toDo.failing = true
+        let sorter = h.sorter()
+        await sorter.sortInbox()
+
+        let waiting = try only()
+        #expect(waiting.state == .ready)
+        #expect(waiting.done.renamed)
+        #expect(!waiting.done.reminder)
+        #expect(waiting.fileRequestDone == nil)
+        #expect(try h.inboxNames() == [Harness.sortedName])
+        #expect(try names(in: "Bank & Tax").isEmpty)
+
+        h.toDo.failing = false
+        await sorter.sortInbox()
+
+        let details = try only()
+        #expect(details.state == .filed)
+        #expect(details.folder == "Bank & Tax")
+        #expect(details.fileName == Harness.sortedName)
+        #expect(details.done == Done(renamed: true, tagged: true, reminder: true, event: true))
+        #expect(h.toDo.reminders.count == 1)
+        #expect(h.toDo.events.count == 1)
     }
 
     @Test func aRuleRequestIgnoresTheLettersNumberLinkedElsewhere() async throws {
