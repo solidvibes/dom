@@ -1,5 +1,5 @@
 import DomCore
-import DomSorting
+@testable import DomSorting
 import Foundation
 import Testing
 
@@ -93,7 +93,16 @@ struct ReadingRequestTests {
 
     @Test func textIsCapped() {
         let message = request.userMessage(text: String(repeating: "a", count: 20_000))
-        #expect(message.filter { $0 == "a" }.count == ReadingRequest.maxCharacters)
+        #expect(message.filter { $0 == "a" }.count == ReadingRequest.maxCharacters - ReadingRequest.gap.count)
+    }
+
+    @Test func aLongLetterKeepsItsEnd() {
+        let text = String(repeating: "a", count: 20_000) + "Rechtsbehelfsbelehrung"
+        let message = request.userMessage(text: text)
+        #expect(message.contains("left out"))
+        #expect(message.contains("aRechtsbehelfsbelehrung\n</document>"))
+        let letter = message.dropFirst("<document>\n".count).prefix { $0 != "<" }
+        #expect(letter.count <= ReadingRequest.maxCharacters + 1)
     }
 
     private func noted(_ notes: [String: String], folders: [String], at day: Date = Date(timeIntervalSince1970: 1_793_481_243)) -> ReadingRequest {

@@ -23,7 +23,7 @@ public enum LetterDates {
         return has("(?<![0-9a-z])(\(counts))\\s*-?\\s*(\(units))\\b", in: folded(text))
     }
 
-    private static func folded(_ text: String) -> String {
+    static func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "ß", with: "ss")
     }
 
@@ -37,14 +37,14 @@ public enum LetterDates {
         ["september", "sept", "sep"], ["october", "oktober", "oct", "okt"], ["november", "nov"], ["december", "dezember", "dec", "dez"],
     ]
 
-    private static let countWords: [Int: [String]] = [
-        1: ["one", "a", "an", "ein", "eine", "einem", "einer", "einen"], 2: ["two", "zwei"], 3: ["three", "drei"],
+    static let countWords: [Int: [String]] = [
+        1: ["one", "a", "an", "ein", "eine", "eines", "einem", "einer", "einen"], 2: ["two", "zwei"], 3: ["three", "drei"],
         4: ["four", "vier"], 5: ["five", "funf"], 6: ["six", "sechs"], 7: ["seven", "sieben"], 8: ["eight", "acht"],
         9: ["nine", "neun"], 10: ["ten", "zehn"], 12: ["twelve", "zwolf"], 14: ["fourteen", "vierzehn"],
         21: ["twenty-one", "einundzwanzig"], 28: ["twenty-eight", "achtundzwanzig"], 30: ["thirty", "dreissig"],
     ]
 
-    private static let unitWords: [FactPeriod.Unit: [String]] = [
+    static let unitWords: [FactPeriod.Unit: [String]] = [
         .day: ["days?", "calendar days?", "business days?", "working days?", "tagen?", "tage", "kalendertagen?", "werktagen?"],
         .week: ["weeks?", "wochen?"],
         .month: ["months?", "monaten?", "monate", "monats"],

@@ -334,7 +334,7 @@ final class Harness: Sendable {
 struct SorterTests {
     @Test func happyPath() async throws {
         let h = try Harness()
-        try h.inboxFile("Scan 31 Oct.pdf", "Made-up electricity bill, due 15.11.2026")
+        try h.inboxFile("Scan 31 Oct.pdf", "Made-up electricity bill, €84.20 due 15.11.2026")
         let sorter = h.sorter()
         await sorter.sortInbox()
 
@@ -400,7 +400,7 @@ struct SorterTests {
     @Test func aListTopicToPayGetsAToDoAndNoFolderIsMade() async throws {
         let h = try Harness()
         let before = try h.folder.folderPaths()
-        try h.inboxFile("Scan.pdf", "Made-up car insurance letter")
+        try h.inboxFile("Scan.pdf", "Made-up car insurance letter, €120.00 to pay")
         await h.sorter().sortInbox()
 
         let details = try #require(try h.details().first)
