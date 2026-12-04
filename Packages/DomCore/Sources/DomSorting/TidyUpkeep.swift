@@ -161,9 +161,10 @@ struct TidyUpkeep {
     ) -> (card: CardID, slot: String)? {
         if let card = letter.accountNumber?.card, let slot = letter.accountNumber?.slot { return (card, slot) }
         if let check = checked[letter.id], check.numbers == fingerprint { return check.link.map { ($0.card, $0.slot) } }
+        // A text not readable now (not downloaded yet) is tried again next run.
+        guard let text = text(letter.id) else { return nil }
         var link: NumberSlot?
-        if let text = text(letter.id),
-           case .known(_, let slot) = numbers.reading(text: text, companies: NumberReader.companies(sender: letter.sender, full: letter.senderFull)) {
+        if case .known(_, let slot) = numbers.reading(text: text, companies: NumberReader.companies(sender: letter.sender, full: letter.senderFull)) {
             link = slot
         }
         checked[letter.id] = NumberCheck(numbers: fingerprint, link: link)

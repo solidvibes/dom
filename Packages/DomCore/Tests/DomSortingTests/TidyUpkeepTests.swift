@@ -720,6 +720,20 @@ struct TidyUpkeepTests {
         #expect(outcome.pruned == 1)
     }
 
+    @Test func aTextNotReadableYetIsTriedAgain() async throws {
+        let flat = try flat()
+        let id = try numbered(1, in: "Bank & Tax/Insurance")
+        let text = try String(contentsOf: h.folder.textURL(for: id), encoding: .utf8)
+        try FileManager.default.removeItem(at: h.folder.textURL(for: id))
+        var checked: [DocumentID: TidyUpkeep.NumberCheck] = [:]
+        _ = try await run(checked: &checked)
+        #expect(checked[id] == nil)
+
+        try text.write(to: h.folder.textURL(for: id), atomically: true, encoding: .utf8)
+        _ = try await run(checked: &checked)
+        #expect(TidyGuesses.read(in: h.folder)[number: id]?.card == flat.id)
+    }
+
     @Test func theTextIsMatchedAgainOnlyWhenTheCardsNumbersChange() async throws {
         var flat = try flat()
         let id = try numbered(1, in: "Bank & Tax/Insurance")
@@ -735,7 +749,7 @@ struct TidyUpkeepTests {
         try CardStore(folder: h.folder).write(flat)
         _ = try await run(checked: &checked)
         #expect(TidyGuesses.read(in: h.folder)[number: id] == nil)
-        #expect(checked[id]?.link == nil)
+        #expect(checked[id]?.numbers != fingerprint, "The old link no longer counts")
     }
 }
 
