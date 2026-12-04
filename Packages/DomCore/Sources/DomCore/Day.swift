@@ -53,6 +53,16 @@ public struct Day: Hashable, Comparable, Sendable, Codable, CustomStringConverti
         return "\(day) \(months[month - 1]) \(year)"
     }
 
+    /// Months and years clamp to the month's end, like `adding(months:)`.
+    public func adding(_ period: FactPeriod) -> Day {
+        switch period.unit {
+        case .day: adding(days: period.count)
+        case .week: adding(days: 7 * period.count)
+        case .month: adding(months: period.count)
+        case .year: adding(years: period.count)
+        }
+    }
+
     public func adding(days: Int) -> Day {
         let date = Self.calendar.date(from: dateComponents)!
         return Day(date: Self.calendar.date(byAdding: .day, value: days, to: date)!, calendar: Self.calendar)

@@ -65,6 +65,27 @@ final class RuleIdeaTests: XCTestCase {
         XCTAssertEqual(try rules().last?["name"] as? String, "Kestrel")
     }
 
+    func testDeletedRuleIsNotOfferedAgain() throws {
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let gear = app.buttons["Settings"]
+        gear.tap()
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        app.buttons["Add From Kestrel"].tap()
+        let row = app.buttons["From Kestrel, Car"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        row.swipeLeft()
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
+        wait(for: [gone], timeout: 5)
+        XCTAssertEqual(try rules().count, 2)
+        // The refresh after the delete would bring it back as an idea.
+        XCTAssertFalse(header.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Add From Kestrel"].exists)
+    }
+
     // MARK: Helpers
 
     private func launch() {

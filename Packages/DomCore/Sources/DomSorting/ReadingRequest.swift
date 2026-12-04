@@ -81,8 +81,9 @@ public struct ReadingRequest: Sendable {
         - subject: what it is about, in English, 1 to 6 words.
         - documentDate: the date on the document as YYYY-MM-DD, or null.
         - amount: the main amount to pay or receive, as a number with an ISO 4217 currency code (EUR, USD), or null.
-        - dueDate: the date by which the owner must act, as YYYY-MM-DD, or null.
-        - toDo: what the owner has to do, in English, starting with a verb (for example "Pay Lichtwerke €84.20"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds.
+        - dueDate: the date by which the owner must act, as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one.
+        - dueWithin: when the document gives a time to act instead of a date ("within 30 days", "within 2 weeks"), that time as a count and a unit (day, week, month or year); null when the document states no time to act. Don't work out the date yourself: Dom counts it from the document's date.
+        - toDo: what the owner has to do, in English, starting with a verb, without a date (for example "Pay Lichtwerke €84.20"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds.
         - suggestedFolder: the best folder from this list (a "/" means a folder inside another):
         \(folderLines)
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
@@ -119,6 +120,17 @@ public struct ReadingRequest: Sendable {
             ]),
             .object(["type": .string("null")]),
         ])])
+        let dueWithin: JSONValue = .object(["anyOf": .array([
+            .object([
+                "type": .string("object"),
+                "properties": .object([
+                    "count": .object(["type": .string("integer")]),
+                    "unit": .object(["type": .string("string"), "enum": .array(FactPeriod.Unit.allCases.map { .string($0.rawValue) })]),
+                ]),
+                "required": .array([.string("count"), .string("unit")]),
+            ]),
+            .object(["type": .string("null")]),
+        ])])
         let folder: JSONValue = places.isEmpty
             ? string
             : .object(["type": .string("string"), "enum": .array(choices.map(JSONValue.string))])
@@ -137,6 +149,7 @@ public struct ReadingRequest: Sendable {
             "documentDate": nullableString,
             "amount": amount,
             "dueDate": nullableString,
+            "dueWithin": dueWithin,
             "toDo": nullableString,
             "suggestedFolder": folder,
             "newSubfolder": nullableString,
