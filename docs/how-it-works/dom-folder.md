@@ -104,5 +104,5 @@ Documents/Dom/
 - Known limits: a text saved for a letter that never reaches the reader stays in `.dom/text/` (small, Dom's own). So does a request for a letter taken out of Inbox, or filed some other way, before the Mac read it: it is never acted on and never deleted.
 
 ## Do / Don't
-- Never delete or overwrite a document. Moves never replace; a clash becomes " (2)".
+- Never delete or overwrite a document. Moves never replace; a clash, or an iCloud placeholder of a file not yet downloaded with that name, becomes " (2)".
 - Details hold no copy of reminders, events or contacts, only their IDs.
