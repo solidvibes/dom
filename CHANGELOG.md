@@ -5,6 +5,15 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A bill shows its IBAN, recipient, reference and amount with copy buttons, and a GiroCode your bank app can scan.
+- An official decision with an objection period gets a to-do to check it, due that period after the day you scanned it.
+- Objection to-dos remind you 7 days ahead and payments 3 days ahead, instead of the day before.
+- "Innerhalb eines Monats" is now read as a deadline, and long letters keep their last part, where the objection notice usually is.
+- An amount the letter doesn't print is no longer shown or put in a to-do.
+- Tax numbers, tax IDs, pension numbers and reference numbers are read, and the Immigration Office, Citizens' Office, Vehicle Registration Office and City Treasury are known senders.
+- A letter you tap to file waits in Inbox until its reminder is saved, so no to-do is lost; a request for a card that is gone no longer files.
+- Moving a letter never takes the name of a file iCloud hasn't downloaded yet, your card edits are no longer lost to a sync at the wrong moment, and filing no longer freezes the screen.
+
 - On the iPhone, letters a known number or one of your rules can sort show where they go right after you scan them, and one tap files them once Dom on your Mac has named them.
 - Account numbers on letters now decide where they go: Dom asks once per new number and remembers it on the card.
 - Filing a letter for your company offers a To rule.
