@@ -85,6 +85,12 @@ extension Coordinated {
 extension Coordinated {
     /// Writes to a scratch file first, then swaps it in, so a reader never sees half a file.
     static func replace(_ url: URL, with data: Data) throws {
+        try replace(url, with: data, ifOnDisk: { _ in })
+    }
+
+    /// `replace`, after `check` passed on what is on disk (`nil` when nothing is), inside the same coordinated write,
+    /// so no other coordinated write (an iCloud edit) lands between the check and the swap. `check` throws to stop.
+    static func replace(_ url: URL, with data: Data, ifOnDisk check: (Data?) throws -> Void) throws {
         let fileManager = FileManager.default
         let scratch = try fileManager.url(
             for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url.deletingLastPathComponent(), create: true
@@ -93,7 +99,9 @@ extension Coordinated {
         let temp = scratch.appending(path: url.lastPathComponent)
         try data.write(to: temp)
         try write(url) { target in
-            if fileManager.fileExists(atPath: target.path(percentEncoded: false)) {
+            let exists = fileManager.fileExists(atPath: target.path(percentEncoded: false))
+            try check(exists ? try Data(contentsOf: target) : nil)
+            if exists {
                 _ = try fileManager.replaceItemAt(target, withItemAt: temp)
             } else {
                 try fileManager.moveItem(at: temp, to: target)

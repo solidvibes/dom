@@ -142,11 +142,15 @@ public struct CardStore: Sendable {
         sources.file = card.path
         if sources != card.readSources {
             try FileManager.default.createDirectory(at: folder.cardsFolder, withIntermediateDirectories: true)
-            try Coordinated.replace(sourcesURL, with: try CardSources.encode(sources))
+            try Coordinated.replace(sourcesURL, with: try CardSources.encode(sources)) { onDisk in
+                guard onDisk.flatMap({ try? CardSources.decode($0) }) == card.readSources else { throw ChangedSinceRead(id: card.id) }
+            }
         }
         if stopAfterCompanion { return card }
         if card.file.text != card.readText {
-            try Coordinated.replace(url, with: Data(card.file.text.utf8))
+            try Coordinated.replace(url, with: Data(card.file.text.utf8)) { onDisk in
+                guard let onDisk, try Self.cardFile(onDisk).text == card.readText else { throw ChangedSinceRead(id: card.id) }
+            }
         }
         return Card(id: card.id, path: card.path, file: card.file, sources: sources)
     }
@@ -180,7 +184,7 @@ public struct CardStore: Sendable {
         for number in 1...999 {
             let name = number == 1 ? "\(base).md" : "\(base) (\(number)).md"
             let url = top.appending(path: name, directoryHint: .notDirectory)
-            guard !Self.isTaken(url) else { continue }
+            guard !FileMover.isTaken(url) else { continue }
             let path = topFolder + FolderPath.separator + name
             let sources = CardSources(id: id, file: path)
             try Coordinated.replace(folder.cardSourcesURL(for: id), with: try CardSources.encode(sources))
@@ -234,6 +238,32 @@ public struct CardStore: Sendable {
             let path = (prefix + [real.lastPathComponent]).joined(separator: FolderPath.separator)
             return [Found(path: path, url: real, isPlaceholder: placeholder)]
         }
+    }
+
+    /// What a card or companion file looked like on disk; `cards()` reads the same while these are the same.
+    struct Stamp: Equatable, Sendable {
+        let path: String
+        let isPlaceholder: Bool
+        let modified: Date?
+        let hasConflicts: Bool
+    }
+
+    /// Every card file (as `scan` finds it) and companion, sorted.
+    static func stamps(in folder: DomFolder) -> [Stamp] {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .ubiquitousItemHasUnresolvedConflictsKey]
+        func stamp(_ path: String, _ url: URL, isPlaceholder: Bool) -> Stamp {
+            let values = try? url.resourceValues(forKeys: keys)
+            return Stamp(
+                path: path, isPlaceholder: isPlaceholder, modified: values?.contentModificationDate,
+                hasConflicts: values?.ubiquitousItemHasUnresolvedConflicts == true
+            )
+        }
+        let cards = scan(folder).map { found in
+            stamp(found.path, found.isPlaceholder ? CloudPlaceholder.placeholderURL(for: found.url) : found.url, isPlaceholder: found.isPlaceholder)
+        }
+        let companionURLs = (try? FileManager.default.contentsOfDirectory(at: folder.cardsFolder, includingPropertiesForKeys: Array(keys))) ?? []
+        let companions = companionURLs.map { stamp(".dom/cards/" + $0.lastPathComponent, $0, isPlaceholder: false) }
+        return (cards + companions).sorted { $0.path < $1.path }
     }
 
     /// The card file for each ID. Of two files with one ID (a Finder duplicate, an iCloud " 2" copy) the one the
@@ -294,12 +324,6 @@ public struct CardStore: Sendable {
     private static func cardFile(_ data: Data) throws -> CardFile {
         guard let text = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
         return CardFile(text: text)
-    }
-
-    private static func isTaken(_ url: URL) -> Bool {
-        let fileManager = FileManager.default
-        return fileManager.fileExists(atPath: url.path(percentEncoded: false))
-            || fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false))
     }
 }
 

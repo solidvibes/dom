@@ -23,6 +23,15 @@ struct FileMoverTests {
         #expect(try String(contentsOf: result, encoding: .utf8) == "third")
     }
 
+    @Test func anICloudPlaceholderCountsAsTaken() throws {
+        let temp = try TempFolder()
+        try temp.file(".Bill.pdf.icloud", "placeholder")
+        let source = try temp.file("Scan.pdf", "scan")
+        let result = try FileMover.move(source, to: temp.url.appending(path: "Bill.pdf"))
+        #expect(result.lastPathComponent == "Bill (2).pdf")
+        #expect(try temp.names() == [".Bill.pdf.icloud", "Bill (2).pdf"])
+    }
+
     @Test func sameNameIsNoOp() throws {
         let temp = try TempFolder()
         let source = try temp.file("Bill.pdf")

@@ -103,6 +103,8 @@ final class AppModel {
     /// Goes up with each refresh that read the folder, so views can look again for files iCloud brought in meanwhile.
     private(set) var refreshes = 0
     private(set) var searchIndex = SearchIndex()
+    /// What the last refresh read and worked out, reused while the files behind it are unchanged.
+    @ObservationIgnored private var snapshotCache = SnapshotCache()
     var notice: Notice?
     /// Goes up with each filing, for the success haptic.
     var filedCount = 0
@@ -240,7 +242,8 @@ final class AppModel {
             guard let current = library else { return }
             let index = searchIndex
             let letters = letterIDs.values.map(\.id)
-            let snapshot = await Task.detached { LibrarySnapshot.read(current, index: index, letters: letters) }.value
+            let cache = snapshotCache
+            let snapshot = await Task.detached { LibrarySnapshot.read(current, index: index, letters: letters, cache: cache) }.value
             // The folder was chosen again meanwhile: read the new one.
             guard current.folder == library?.folder else {
                 refreshAgain = true
@@ -256,6 +259,7 @@ final class AppModel {
                 heartbeat = snapshot.heartbeat
                 reader = ReaderStatus(snapshot.heartbeat, now: .now)
                 searchIndex = snapshot.index
+                snapshotCache = snapshot.cache
                 if fileRequests != snapshot.fileRequests { fileRequests = snapshot.fileRequests }
                 load = .loaded
                 refreshes += 1
