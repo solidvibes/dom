@@ -306,6 +306,19 @@ struct FileRequestSorterTests {
         #expect(details.labels == ["Home contents insurance", "Flat Lindenstraße", "Lichtwerke"])
     }
 
+    @Test func aNumberRequestWhoseCardIsGoneStillFilesIntoTheTappedFolderWithoutALink() async throws {
+        let id = try scan()
+        try requests.write(
+            FileRequest(folder: "Bank & Tax", card: CardID(hex: "0123456789abcdef")!, slot: "homeContents", asked: Self.asked), for: id
+        )
+        await h.sorter().sortInbox()
+
+        let details = try only()
+        #expect(details.folder == "Bank & Tax")
+        #expect(details.accountNumber?.card == nil)
+        #expect(details.fileRequestDone == Self.asked)
+    }
+
     @Test func aRuleRequestIgnoresTheLettersNumberLinkedElsewhere() async throws {
         try flat()
         let id = try scan(FixtureLetters.Numbered.homeContents.text)
