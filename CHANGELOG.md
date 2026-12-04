@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter that says "pay within 30 days" now gets a due date 30 days after the letter's date, and Dom shows no due date the letter doesn't state.
 - On the iPhone Duo's big screen the tabs and + stand in a column on the right edge, like Mail, and Search is ready to type as soon as you open it.
 - On the Mac, Dom is in the Share menu of Mail, Preview, Finder, Safari and other apps: a shared PDF or photo lands in Inbox, the original stays where it was.
 - Dom spots senders whose letters always land in the same folder and offers to make them a rule, on a card in Inbox and under Suggested in Settings; No thanks means it never asks again.

@@ -11,7 +11,7 @@ struct ReadAgainTests {
     /// A letter Dom read earlier (wrongly, as a payslip), in `folderName`, with a request to read it again.
     @discardableResult
     func letter(
-        _ h: Harness, in folderName: String, state: DocumentState = .filed, text: String = "Made-up electricity bill",
+        _ h: Harness, in folderName: String, state: DocumentState = .filed, text: String = "Made-up electricity bill, due 15.11.2026",
         placeholder: Bool = false
     ) throws -> DocumentDetails {
         let directory = h.folder.root.appending(path: folderName, directoryHint: .isDirectory)
@@ -346,7 +346,7 @@ struct ReadCardsAgainTests {
         let h = try Harness()
         try SorterCardTests.car(h)
         try h.inboxFile("Scan.pdf", "Made-up electricity bill for October")
-        var full = try letter(h, in: "Apartment", text: "Made-up electricity bill")
+        var full = try letter(h, in: "Apartment", text: "Made-up electricity bill, due 15.11.2026")
         full.readCardsAgain = nil
         full.readAgain = Self.asked
         try DetailsStore(folder: h.folder).write(full)

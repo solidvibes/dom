@@ -26,12 +26,7 @@ public struct Deadline: Equatable, Sendable {
 
     static func lastDayToCancel(end: Day, notice: FactPeriod?) -> Day {
         guard let notice else { return end }
-        switch notice.unit {
-        case .day: return end.adding(days: -notice.count)
-        case .week: return end.adding(days: -7 * notice.count)
-        case .month: return end.adding(months: -notice.count)
-        case .year: return end.adding(years: -notice.count)
-        }
+        return end.adding(FactPeriod(count: -notice.count, unit: notice.unit))
     }
 
     private static func cancelTitle(_ provider: String?, _ what: String) -> String {
