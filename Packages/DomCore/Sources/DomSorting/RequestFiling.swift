@@ -7,7 +7,7 @@ import Foundation
 /// once; one that can't be leaves the letter Ready to file with the tapped folder as its suggestion.
 struct RequestFiling {
     enum Outcome: String, Sendable {
-        case filed, cancelled, notReady, badFolder, newFolder, moveFailed
+        case filed, cancelled, notReady, badFolder, newFolder, cardGone, moveFailed
     }
 
     enum Ended {
@@ -51,6 +51,7 @@ struct RequestFiling {
         }
         details.suggestedFolder = path.path
         details.suggestedByRule = request.rule.flatMap { id in RuleStore(folder: folder).read().rules.contains { $0.id == id } ? id : nil }
+        guard request.card == nil || link != nil else { return try written(.cardGone, details, before: before, at: url) }
         NumberReader.filedOnRequest(
             &details, link: link, into: path, numbers: CardNumbers(cards: allCards, letters: letters), cards: allCards,
             text: try? String(contentsOf: folder.textURL(for: id), encoding: .utf8), placement: placement
