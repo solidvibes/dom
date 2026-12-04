@@ -12,7 +12,7 @@ let package = Package(
         .target(name: "DomCore"),
         .target(name: "DomSorting", dependencies: ["DomCore"]),
         .testTarget(name: "DomCoreTests", dependencies: ["DomCore"]),
-        .testTarget(name: "DomSortingTests", dependencies: ["DomSorting"]),
+        .testTarget(name: "DomSortingTests", dependencies: ["DomSorting"], exclude: ["GoldenAnswers"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -1,0 +1,113 @@
+import DomCore
+@testable import DomSorting
+import Foundation
+import Testing
+
+/// The eval letters (`EvalLiveTests.letters`, made up) with a recorded model answer each, run through the answer
+/// check and the first step with no model. The recorded answers include wrong values the check must drop.
+struct GoldenLetterTests {
+    struct Expected: Sendable {
+        let id: String
+        var folder: String
+        var labels: [String]
+        var payment: PaymentMark?
+        var toDo: String?
+        var due: Day?
+        var amountMinor: Int64?
+        var numberKind: AccountNumberKind? = nil
+        /// What the recorded answer got wrong, and the check dropped.
+        var dropped = ""
+    }
+
+    static let scanDay = Day(year: 2026, month: 12, day: 2)!
+
+    static let table: [Expected] = [
+        Expected(
+            id: "02 Kestrel casco invoice", folder: "Car/Insurance", labels: ["Kestrel"], payment: .toPay, toDo: "Pay Kestrel €412.00",
+            due: Day(year: 2026, month: 12, day: 15)!, amountMinor: 41_200, numberKind: .policy, dropped: "the date inside the to-do"
+        ),
+        Expected(
+            id: "06 Kfz-Steuer", folder: "Car/Tax & Fees", labels: ["Hauptzollamt"], payment: nil, toDo: LetterObjection.toDo,
+            due: Day(year: 2027, month: 1, day: 2)!, amountMinor: 13_800, dropped: "the printed collection date as the due date"
+        ),
+        Expected(
+            id: "08 Norvik payslip", folder: "Work/Norvik GmbH/Payroll", labels: ["Norvik GmbH"], payment: nil, toDo: nil, due: nil,
+            amountMinor: 312_011, dropped: "to pay on a payslip"
+        ),
+        Expected(
+            id: "11 Lichtwerke bill", folder: "Apartment/Energy", labels: ["Lichtwerke"], payment: .toPay, toDo: "Pay Lichtwerke", due: nil,
+            amountMinor: nil, numberKind: .customer, dropped: "an invented due date and an amount not in the letter"
+        ),
+        Expected(
+            id: "12 Telekom paid", folder: "Apartment/Internet & Phone", labels: ["Telekom"], payment: .paid, toDo: nil, due: nil,
+            amountMinor: 4_495, numberKind: .customer, dropped: "the sender's long spelling; a to-do that says nothing"
+        ),
+        Expected(
+            id: "14 Steuerbescheid refund", folder: "Bank & Tax/Tax", labels: ["Finanzamt"], payment: nil, toDo: "Check assessment; object",
+            due: Day(year: 2026, month: 12, day: 10)!, amountMinor: 73_240, numberKind: .taxNumber, dropped: "the date inside the to-do"
+        ),
+        Expected(
+            id: "17 vet invoice", folder: "Other", labels: ["Hoffmann"], payment: .toPay, toDo: "Pay Hoffmann €95.00",
+            due: Day(year: 2026, month: 12, day: 7)!, amountMinor: 9_500, dropped: "a folder that does not exist"
+        ),
+    ]
+
+    static var folders: [String] {
+        var paths = ["Work", "Work/Norvik GmbH", "Other"]
+        for (area, topics) in TopicList.starter.topics { paths += [area] + topics.map { "\(area)/\($0)" } }
+        return paths
+    }
+
+    static func recordedAnswer(_ id: String) throws -> String {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "GoldenAnswers/\(id).json")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    static func letter(_ id: String) throws -> EvalLetter {
+        try #require(EvalLiveTests.letters.first { $0.id == id })
+    }
+
+    @Test(arguments: table) func recordedAnswerBecomesTheExpectedRead(expected: Expected) throws {
+        let letter = try Self.letter(expected.id)
+        let text = letter.lines.joined(separator: "\n")
+        let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: Self.scanDay)
+        let result = try ModelAnswer.validate(
+            try Self.recordedAnswer(expected.id), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: Self.scanDay, text: text, localCurrency: "EUR"
+        )
+        #expect(result.suggestedFolder == expected.folder, "\(expected.dropped)")
+        #expect(result.labels == expected.labels)
+        #expect(result.payment == expected.payment)
+        #expect(result.toDo == expected.toDo)
+        #expect(result.dueDate == expected.due)
+        #expect(result.amount?.minor == expected.amountMinor)
+        #expect(AccountNumbers.find(in: text).first?.kind == expected.numberKind)
+    }
+
+    @Test func aDecisionsTimeToObjectCountsFromTheScanDay() throws {
+        let later = Day(year: 2027, month: 1, day: 20)!
+        let letter = try Self.letter("06 Kfz-Steuer")
+        let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: later)
+        let result = try ModelAnswer.validate(
+            try Self.recordedAnswer("06 Kfz-Steuer"), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            labels: [], today: later, fallbackDate: later, scanDay: later, text: letter.lines.joined(separator: "\n"), localCurrency: "EUR"
+        )
+        #expect(result.dueDate == Day(year: 2027, month: 2, day: 20)!)
+    }
+
+    @Test func aRuleAtTheTopOfTheLetterFilesItWithNoModel() throws {
+        let placement = FolderPlacement(folderPaths: Self.folders, topics: .starter)
+        let rules = SortingRules(rules: [
+            SortingRule(id: "finanzamt", kind: .from, name: "Finanzamt", folder: FolderPath(path: "Bank & Tax/Tax")!),
+            SortingRule(id: "kestrel", kind: .from, name: "Kestrel", folder: FolderPath(path: "Car/Insurance")!),
+        ])
+        let numbers = CardNumbers(cards: [], letters: [])
+        for (id, rule) in [("14 Steuerbescheid refund", "finanzamt"), ("02 Kestrel casco invoice", "kestrel")] {
+            let text = try Self.letter(id).lines.joined(separator: "\n")
+            let sort = try #require(FirstSort.find(text: text, rules: rules, numbers: numbers, cards: [], placement: placement))
+            guard case .rule(let found, let folder) = sort else { Issue.record("\(id): not a rule"); continue }
+            #expect(found.id == rule)
+            #expect(folder == found.folder)
+        }
+    }
+}
