@@ -168,12 +168,29 @@ public enum LetterPayment {
 
     // MARK: Direct debit
 
-    private static let directDebit = expression("lastschrift|\\babgebucht\\b|\\bbankeinzug\\b|\\bdirect\\s+debit\\b")
+    /// Only a letter that says the amount is or was taken: an offer to pay by direct debit still gets the transfer details.
+    private static let directDebit = expression([
+        "\\b(wird|werden|wurde|wurden)\\b.{0,80}\\b(abgebucht|eingezogen)\\b",
+        // The separable verb ends its clause: "ein Mandat" is not "ziehen wir … ein."
+        "\\b(buchen\\s+wir|wir\\s+buchen)\\b.{0,80}\\bab\\s*([.,;]|$)",
+        "\\b(ziehen\\s+wir|wir\\s+ziehen)\\b.{0,80}\\bein\\s*([.,;]|$)",
+        "\\b(Abbuchung|Lastschrift|Einzug)\\s+(am|zum|erfolgt)\\b",
+        "\\b(will\\s+be|has\\s+been|was)\\s+(debited|collected)\\b",
+    ].joined(separator: "|"))
 
-    /// "wird … abgebucht", "Lastschrift", "SEPA-Lastschriftmandat", "direct debit".
+    /// "wird … abgebucht", "buchen wir … ab", "ziehen wir … ein", "Abbuchung am", "Lastschrift am", "will be debited".
+    /// A clause with "wenn", "falls", "können" or "if" only offers it.
     static func isDirectDebit(_ text: String) -> Bool {
-        matches(directDebit, text)
+        text.split(whereSeparator: \.isNewline).contains { line in
+            let line = String(line)
+            return directDebit.matches(in: line, range: NSRange(line.startIndex..., in: line)).contains { match in
+                guard let range = Range(match.range, in: line) else { return false }
+                return !matches(offer, String(line[range.lowerBound...]))
+            }
+        }
     }
+
+    private static let offer = expression("\\b(wenn|falls|sofern|k(ö|oe|o)nnen|m(ö|oe|o)chten|if|can)\\b")
 
     private static func matches(_ expression: NSRegularExpression, _ text: String) -> Bool {
         expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil

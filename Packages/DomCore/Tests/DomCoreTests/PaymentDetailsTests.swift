@@ -65,14 +65,26 @@ struct PaymentDetailsTests {
 
     @Test func directDebitMeansNothingToTransfer() {
         for text in [
-            "Der Betrag wird am 15.11. von Ihrem Konto abgebucht.", "Zahlung per SEPA-Lastschrift", "SEPA-Lastschriftmandat erteilt",
-            "Paid by direct debit",
+            "Der Betrag wird am 15.11. von Ihrem Konto abgebucht.", "Den Betrag buchen wir am 1. Dezember von Ihrem Konto ab.",
+            "Der Beitrag wird per Lastschrift eingezogen.", "Wir ziehen den Betrag zum Fälligkeitstag ein.",
+            "Abbuchung am 15.11.2026", "SEPA-Lastschrift am 01.12.2026", "The amount will be debited from your account.",
+            "Der Betrag wurde abgebucht.",
         ] {
             #expect(LetterPayment.find(in: text, sender: "Sender") == PaymentDetails(recipient: "Sender", directDebit: true), "\(text)")
         }
         let debit = LetterPayment.find(in: bill + "\nDer Betrag wird per Lastschrift eingezogen.", sender: nil)
         #expect(debit?.directDebit == true)
         #expect(LetterPayment.find(in: bill, sender: nil)?.directDebit == nil)
+    }
+
+    @Test func anOfferToPayByDirectDebitStillShowsTheTransfer() {
+        for offer in [
+            "Sie können uns ein SEPA-Lastschriftmandat erteilen.", "Bequem per Lastschrift zahlen: einfach das Formular ausfüllen.",
+            "Lastschriftverfahren möglich.", "Gerne ziehen wir den Betrag ein, wenn Sie uns ein Mandat erteilen.", "Zahlung per SEPA-Lastschrift", "Pay by direct debit in future.",
+        ] {
+            #expect(!LetterPayment.isDirectDebit(offer), "\(offer)")
+            #expect(LetterPayment.find(in: bill + "\n" + offer, sender: nil)?.directDebit == nil, "\(offer)")
+        }
     }
 
     @Test func groupsAnIBAN() {
