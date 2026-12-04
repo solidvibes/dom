@@ -343,6 +343,10 @@ final class AppModel {
         let letters = library.items.compactMap(\.details)
         let numbers = await Task.detached { CardNumbers(cards: cards, letters: letters) }.value
         let fingerprints = "\(rules.fingerprint)|\(numbers.fingerprint)"
+        // A letter's filing request is read with its ID: refresh once new IDs are known, before any slow read.
+        let knownIDs = Set(letterIDs.keys)
+        for item in waiting where item.details == nil { _ = await workOutID(of: item) }
+        if !Set(letterIDs.keys).isSubset(of: knownIDs) { Task { await refresh() } }
         for item in waiting {
             guard folder == self.library?.folder else { return }
             guard let id = await workOutID(of: item) else { continue }
