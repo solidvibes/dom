@@ -349,7 +349,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditSearch()
     }
 
-    /// The empty state, Suggestions while typing, a token with results, then Recent.
+    /// The empty state, Suggestions while typing, a token with results, Recent, then a Me suggestion and its token.
     private func auditSearch() throws {
         tab("Search").tap()
         let field = app.searchFields.firstMatch
@@ -372,6 +372,14 @@ final class AccessibilityAuditTests: XCTestCase {
             field.typeText(XCUIKeyboardKey.delete.rawValue)
         }
         XCTAssertTrue(app.buttons["Recent search, Insurance, topic"].waitForExistence(timeout: 5))
+        try audit()
+        field.tap()
+        field.typeText("Ausweis")
+        let me = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "ID papers, me")).firstMatch
+        XCTAssertTrue(me.waitForExistence(timeout: 5))
+        try audit()
+        me.tap()
+        XCTAssertTrue(app.buttons["search-me-entry"].firstMatch.waitForExistence(timeout: 5))
         try audit()
     }
 

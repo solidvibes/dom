@@ -144,4 +144,22 @@ struct SearchIndexTests {
         #expect(index.search("other", token: .sender("Kestrel")).isEmpty)
         #expect(index.search("").isEmpty)
     }
+
+    @Test func aMeTokenFindsTheLettersBehindItsEntries() throws {
+        let f = try DomFixture()
+        try f.makeFolder("Other")
+        let details = try f.document("Other", "Registration.pdf", state: .filed, text: "Made-up registration")
+        _ = try f.document("Other", "Unrelated.pdf", state: .filed, text: "Made-up other")
+        let typed = ProfileTests.other.file.text.replacingOccurrences(of: "Number: L01X00T47\n", with: "Number:\n")
+        var card = CardSample.card(typed, path: ProfileTests.other.path)
+        let letter = CardLetter(id: details.id, day: Day(year: 2026, month: 11, day: 9)!, added: CardSample.now)
+        card = CardFiller.fill(card, with: CardReading(letter: letter, slot: "idCard", values: ["number": "L01X00T00"]), now: CardSample.now)
+        let profile = Profile(cards: [card], today: ProfileTests.today)
+        let index = try index(f)
+
+        #expect(index.search("", token: .me(.idPaper), profile: profile).map(\.item.fileName) == ["Registration.pdf"])
+        #expect(index.search("", token: .me(.car), profile: profile).isEmpty)
+        #expect(index.search("registration", token: .me(.idPaper), profile: profile).count == 1)
+        #expect(index.search("unrelated", token: .me(.idPaper), profile: profile).isEmpty)
+    }
 }

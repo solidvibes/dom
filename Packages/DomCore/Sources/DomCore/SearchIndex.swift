@@ -59,9 +59,9 @@ public struct SearchIndex: Sendable {
     /// Every word must be found somewhere in the document; the match shown is the first place the first word is,
     /// in the order name, details, text. Name matches come first, then details, then text; newest first within each.
     /// A token first limits the letters; the words then narrow inside it, and with no words every letter of the token shows.
-    public func search(_ query: String, token: SearchToken? = nil, topics: TopicList = .starter) -> [SearchHit] {
+    public func search(_ query: String, token: SearchToken? = nil, topics: TopicList = .starter, profile: Profile? = nil) -> [SearchHit] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let scoped = token.map { $0.items(in: items, folderPaths: folderPaths, topics: topics) } ?? items
+        let scoped = token.map { $0.items(in: items, folderPaths: folderPaths, topics: topics, profile: profile) } ?? items
         guard let first = words.first else {
             return token == nil ? [] : sorted(scoped.map { SearchHit(item: $0, match: .scope) })
         }

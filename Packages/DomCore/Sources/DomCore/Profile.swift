@@ -3,7 +3,20 @@ import Foundation
 /// One thing Dom knows about the owner, read from a card section: an ID paper, an address, a car, a home, an
 /// insurance. Values stay on the card; this is only a view of them.
 public struct ProfileEntry: Identifiable, Equatable, Sendable {
-    public enum Kind: String, CaseIterable, Sendable { case idPaper, address, car, home, insurance }
+    public enum Kind: String, CaseIterable, Sendable {
+        case idPaper, address, car, home, insurance
+
+        /// The group's name on the Me page and in search.
+        public var groupName: String {
+            switch self {
+            case .idPaper: "ID papers"
+            case .address: "Where you live"
+            case .car: "Cars"
+            case .home: "Homes"
+            case .insurance: "Insurance"
+            }
+        }
+    }
 
     /// "<card hex>/<slot id>"; changes when the section's heading (its instance) changes.
     public let id: String
@@ -172,6 +185,14 @@ public struct Profile: Equatable, Sendable {
                 kind.contains(word) || word.count >= 3 && text.contains { $0.hasPrefix(word) }
             }
         }
+    }
+
+    /// A group's entries: all of them with no words, else the ones `entries(matching:)` finds.
+    public func entries(of kind: ProfileEntry.Kind, matching query: String) -> [ProfileEntry] {
+        let ofKind = entries.filter { $0.kind == kind }
+        guard !Self.words(query).isEmpty else { return ofKind }
+        let found = Set(entries(matching: query).map(\.id))
+        return ofKind.filter { found.contains($0.id) }
     }
 
     static func words(_ text: String) -> [String] {
