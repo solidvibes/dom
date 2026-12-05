@@ -111,7 +111,7 @@ final class ExplainTests: XCTestCase {
 
     private func launch(_ arguments: [String]) {
         app.launchArguments = [
-            "-DomFolderPath", folder.path(percentEncoded: false), "-DomCalendarFixture", "YES",
+            "-DomFolderPath", folder.path(percentEncoded: false), "-DomCalendarFixture", "YES", "-recentSearches", "()",
             "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB", "-DomExplainFake", "YES",
         ] + arguments
         app.launch()
@@ -126,7 +126,8 @@ final class ExplainTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Hausverwaltung")
-        let lease = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hausverwaltung Meier")).firstMatch
+        // The lease's card, not the "Hausverwaltung Meier, sender" suggestion above it.
+        let lease = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Hausverwaltung Meier", "Lease")).firstMatch
         XCTAssertTrue(lease.waitForExistence(timeout: 5))
         lease.tap()
         XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 10))
