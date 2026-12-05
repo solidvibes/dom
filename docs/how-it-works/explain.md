@@ -9,7 +9,7 @@ The local AI sorts letters but can't explain a hard German letter. This is the o
 
 ## How it works
 - **Off by default.** Settings › Explain letters (iPhone: the Settings sheet; Mac: the General tab): the switch "Explain with Claude", the owner's own Claude key, and "Explain in" English or Български. With the switch on, the letter screen shows "Explain this letter" under the summary card.
-- **The key** is pasted into a secure field and kept only in the Keychain, synced through iCloud Keychain to the owner's other devices, readable while the device is unlocked. It must start `sk-ant-`; an admin key (`sk-ant-admin…`) is refused. Never in the defaults, a file, the Dom folder or a log. "Remove key" asks first. Dom and Dom Test each keep their own.
+- **The key** is pasted into a secure field and kept only in the Keychain, synced through iCloud Keychain to the owner's other devices, readable while the device is unlocked. It must start `sk-ant-`; an admin key (`sk-ant-admin…`) is refused. Never in the defaults, a file, the Dom folder or a log. "Remove key" asks first and removes it from every device the Keychain syncs to. Dom and Dom Test each keep their own.
 - **The button's line:** no key "Add your Claude key in Settings to use this." (the button opens how to get one); no text yet "Dom hasn't read this letter's text yet." (button off); "Getting the text from iCloud…"; after an answer "Explained earlier today. Open it again." with "Show explanation".
 - **The sheet:** the cleaned text first ("Send to Claude (Anthropic)?", the hidden details drawn as ink chips, VoiceOver reads "hidden IBAN 1", and "Not sent: the scan, and the 9 details above (…)"), with "Send and explain" and "Cancel". Then "Claude is reading…" with Cancel (stops waiting; the request may already have arrived), then "What this letter says": plain text, selectable, no links or Markdown, "Explained by Claude from the cleaned text, 5 Dec 2026."
 - **What is sent.** Only the letter's own saved text (`.dom/text/<id>.txt`), cleaned. Never the scan or PDF, never the second reading (`.second.json`). One letter at a time, only after the owner taps Send on the preview.
@@ -18,14 +18,14 @@ The local AI sorts letters but can't explain a hard German letter. This is the o
   | In order | Hidden |
   |---|---|
   | Email | any email address |
-  | IBAN | country code, 2 digits, 11–30 letters or digits, whether or not the checksum holds |
+  | IBAN | country code, 2 digits, 11–30 letters or digits (groups split by up to two spaces, a tab or a hyphen), whether or not the checksum holds |
   | BIC | after `BIC` or `SWIFT` |
   | Birth date | a date after `Geburtsdatum`, `Geb.-Datum`, `geboren`, `Geburtstag`, `Date of birth`, `DOB`, `born`, or right after `*` |
-  | Labelled numbers | after a tax ID, tax number, customer, contract, insurance, member, case, invoice, account, meter, ID card, passport or plate label: the rest of the value, with no validity check, up to two spaces, a tab, `, `, `; `, the next label or the line end, without the words after it that hold no digit; the next line when the label ends its line; only a value holding a digit |
+  | Labelled numbers | after a tax ID, tax number, customer, contract, insurance, member, staff, patient, case, payment reference, invoice, account, card, meter, ID card, passport or plate label: the rest of the value, with no validity check, up to two spaces, a tab, `, `, `; `, the next label or the line end, without the words after it that hold no digit; the next line when the label ends its line; only a value holding a digit |
   | Shapes | car plate (`M-AB 1234`), health insurance number (`A123456789`), pension insurance number (`12 150385 M 123`), court case number (`2 C 123/24`, `123 Js 4567/24`) |
   | Phone | after `Tel`, `Telefon`, `Fax`, `Mobil`, `Handy`, `Phone`; or `+`, `00` or `0` followed by 7+ digits in all |
   | Known names and addresses | the owner's names (whole, each part of 3+ letters with its particles, each half of a double name; `ä`/`ae`, `ö`/`oe`, `ü`/`ue`, `ß`/`ss`) and addresses (whole, and each part with a digit; `straße`/`str.`) |
-  | Names by context | 1–3 capitalised words after `Frau`, `Herr(n)`, `Sehr geehrte(r)`, `Guten Tag`, `Hallo`, `Liebe(r)`, `Dear`, `Mr.`, `Ms.`, `z. Hd.`, `Dr.`, or after `Name:`, `Vorname:`, `Nachname:`, `Versicherungsnehmer:`, `Versicherte Person:`, `Kontoinhaber:`, `Patient:`, `Antragsteller:`, `Kind:`, `Account holder:`; never the sender, never "Damen", "Kunde", "Grüße" and the like |
+  | Names by context | 1–3 capitalised words after `Frau`, `Herr(n)`, `Sehr geehrte(r)`, `Guten Tag`, `Hallo`, `Liebe(r)`, `Hi`, `Hello`, `Dear`, `Mr.`, `Ms.`, `z. Hd.`, `Dr.`, or after `Name:`, `Vorname:`, `Nachname:`, `Versicherungsnehmer:`, `Versicherte Person:`, `Kontoinhaber:`, `Patient:`, `Antragsteller:`, `Kind:`, `Account holder:`; never the sender, never "Damen", "Kunde", "Grüße" and the like |
   | Addresses by shape | a street with a house number (`Musterstraße 12a`, `Am Example 12-14`, `Berliner Straße 5`), `Postfach 12 34 56`; a postcode line in the first 15 lines with the 1–3 lines above it, stopping at an empty line or the sender; elsewhere a postcode line joins the street right above it |
   | Catch-all | any remaining token holding 6+ digits that is not a date or an amount |
 

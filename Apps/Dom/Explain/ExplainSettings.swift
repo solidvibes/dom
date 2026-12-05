@@ -31,7 +31,7 @@ struct ExplainSettings: View {
                         .confirmationDialog("Remove your Claude key?", isPresented: $isRemoving, titleVisibility: .visible) {
                             Button("Remove Key", role: .destructive) { explain.removeKey() }
                         } message: {
-                            Text("You can paste it again any time.")
+                            Text("It's removed from all your devices. You can paste it again any time.")
                         }
                 } else {
                     keyField

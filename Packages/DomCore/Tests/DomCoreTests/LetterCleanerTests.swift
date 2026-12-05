@@ -150,4 +150,18 @@ struct LetterCleanerTests {
         #expect(Self.clean("Vorgang X-123456/7") == "Vorgang [NUMBER 1]")
         #expect(Self.clean("Vorgang 12345, Rate 123.456,78") == "Vorgang 12345, Rate 123.456,78")
     }
+
+    @Test func anIBANPrintedWithWideSpacesOrHyphensIsHidden() {
+        #expect(Self.clean("IBAN: DE89  3704  0044  0532  0130  00") == "IBAN: [IBAN 1]")
+        #expect(Self.clean("IBAN DE89-3704-0044-0532-0130-00") == "IBAN [IBAN 1]")
+        #expect(Self.clean("IBAN DE 89 3704 0044 0532 0130 00 BIC") == "IBAN [IBAN 1] BIC")
+    }
+
+    @Test func moreLabelsSalutationsAndStreets() {
+        #expect(Self.clean("Ihre Versicherungs-Nr.: AB 123/45") == "Ihre Versicherungs-Nr.: [NUMBER 1]")
+        #expect(Self.clean("Personalnummer: 12345") == "Personalnummer: [NUMBER 1]")
+        #expect(Self.clean("Hello Alex Example,") == "Hello [NAME 1],")
+        #expect(Self.clean("Hi Alex,") == "Hi [NAME 1],")
+        #expect(Self.clean("Musterstr.12") == "[ADDRESS 1]")
+    }
 }
