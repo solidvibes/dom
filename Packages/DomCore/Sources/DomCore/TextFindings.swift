@@ -93,20 +93,20 @@ public struct TextFindings: Equatable, Sendable {
         return nil
     }
 
-    /// The first amount after a total's label that has cents or a currency marker; its currency is the marker's,
+    /// The first amount after a total's label that has cents or a known currency marker; its currency is the marker's,
     /// else the one the text writes by that amount. `nil` when no currency is printed.
     static func total(in text: String) -> Amount? {
         labelled(totalLabel, in: text) { rest in
             let rest = rest as NSString
             for match in amount.matches(in: rest as String, range: NSRange(location: 0, length: rest.length)) {
                 let marker = [1, 4].lazy.map { match.range(at: $0) }.first { $0.location != NSNotFound }.map(rest.substring(with:))
+                    .flatMap { $0.lowercased() == "euro" ? "EUR" : LetterCurrency.currency($0) }
                 guard marker != nil || match.range(at: 3).location != NSNotFound else { continue }
                 let number = match.range(at: 2), cents = match.range(at: 3)
                 let end = NSMaxRange(cents.location == NSNotFound ? number : cents)
                 let written = rest.substring(with: NSRange(location: number.location, length: end - number.location))
                 guard let minor = LetterCurrency.minor(written.filter { !$0.isWhitespace }), minor > 0 else { return nil }
-                let currency = marker.flatMap { $0.lowercased() == "euro" ? "EUR" : LetterCurrency.currency($0) }
-                    ?? LetterCurrency.detect(in: text, minor: minor)
+                let currency = marker ?? LetterCurrency.detect(in: text, minor: minor)
                 return currency.map { Amount(minor: minor, currency: $0) }
             }
             return nil

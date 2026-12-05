@@ -66,8 +66,10 @@ public enum LetterPayment {
         let vision = Self.lines(of: second?.vision ?? "")
         let directDebit = isDirectDebit(text)
         let textIBAN = ibans(in: lines).first
-        let visionIBANs = ibans(in: vision)
-        let iban = textIBAN ?? visionIBANs.first ?? ibans(in: second?.runnerUps ?? []).first
+        // A misread label on the owner's own account line ("lhre IBAN") must not make it the account to pay.
+        let own = Set(lines.filter { matches(ownAccount, $0) }.flatMap(ibans(on:)))
+        let visionIBANs = ibans(in: vision).filter { !own.contains($0) }
+        let iban = textIBAN ?? visionIBANs.first ?? ibans(in: second?.runnerUps ?? []).first { !own.contains($0) }
         guard iban != nil || directDebit else { return nil }
         let readingsDiffer = textIBAN.map { !visionIBANs.isEmpty && !visionIBANs.contains($0) } ?? false
         return PaymentDetails(
@@ -102,16 +104,18 @@ public enum LetterPayment {
     /// The IBANs with a valid checksum, in reading order, printed with or without spaces, on lines that aren't the
     /// owner's account.
     static func ibans(in lines: [String]) -> [String] {
-        lines.filter { !matches(ownAccount, $0) }.flatMap { line in
-            ibanCandidate.matches(in: line, range: NSRange(line.startIndex..., in: line)).compactMap { match -> String? in
-                guard let range = Range(match.range, in: line) else { return nil }
-                let compact = line[range].filter { $0 != " " }
-                if let length = ibanLengths[String(compact.prefix(2))] {
-                    let iban = String(compact.prefix(length))
-                    return iban.count == length && isValidIBAN(iban) ? iban : nil
-                }
-                return stride(from: compact.count, through: 15, by: -1).lazy.map { String(compact.prefix($0)) }.first(where: isValidIBAN)
+        lines.filter { !matches(ownAccount, $0) }.flatMap(ibans(on:))
+    }
+
+    private static func ibans(on line: String) -> [String] {
+        ibanCandidate.matches(in: line, range: NSRange(line.startIndex..., in: line)).compactMap { match -> String? in
+            guard let range = Range(match.range, in: line) else { return nil }
+            let compact = line[range].filter { $0 != " " }
+            if let length = ibanLengths[String(compact.prefix(2))] {
+                let iban = String(compact.prefix(length))
+                return iban.count == length && isValidIBAN(iban) ? iban : nil
             }
+            return stride(from: compact.count, through: 15, by: -1).lazy.map { String(compact.prefix($0)) }.first(where: isValidIBAN)
         }
     }
 
