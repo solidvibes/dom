@@ -52,6 +52,14 @@ struct TextFindingsTests {
         #expect(found.payment?.iban == "DE89370400440532013000")
     }
 
+    @Test func theOwnersOwnIBANMisreadByARunnerUpOrVisionIsNotWhereToPay() {
+        let text = "Rechnungsbetrag: 84,20 €\nIhre IBAN: GB82 WEST 1234 5698 7654 32"
+        #expect(find(text, SecondReading(runnerUps: ["lhre IBAN: GB82 WEST 1234 5698 7654 32"])).payment == nil)
+        #expect(find(text, SecondReading(vision: "lhre IBAN: GB82 WEST 1234 5698 7654 32")).payment == nil)
+        let bill = text + "\nIBAN: DE89 3704 0044 0532 0130 00"
+        #expect(find(bill, SecondReading(vision: "lhre IBAN: GB82 WEST 1234 5698 7654 32\nIBAN: DE89 3704 0044 0532 0130 00")).payment?.readingsDiffer == nil)
+    }
+
     @Test func aRunnerUpNeverSetsADateATotalOrAReference() {
         let second = SecondReading(runnerUps: ["Rechnungsbetrag 84,20 EUR", "zahlbar bis 17.12.2026", "Kassenzeichen 5.1234.567890.1"])
         let found = find("IBAN: DE89 3704 0044 0532 0130 00\nVielen Dank.", second)
@@ -109,7 +117,7 @@ struct TextFindingsTests {
     @Test func noTotalOrDateWithoutALabelOrAClearValue() {
         for text in [
             "Bitte zahlen Sie 84,20 € bis zum 17.12.2026.", "Rechnungsbetrag 84", "Der Betrag ist bis 17.12.2026 zu zahlen.",
-            "Rechnungsbetrag: siehe Anlage", "Gesamtbetrag 0,00 €",
+            "Rechnungsbetrag: siehe Anlage", "Gesamtbetrag 0,00 €", "Amount due 15 DEC 2026\nTotal 99,00 EUR",
         ] {
             #expect(find(text).total == nil, "\(text)")
         }

@@ -249,6 +249,77 @@ struct FixtureLetters {
         try read(lease)
     }
 
+    /// Made-up bills the iPhone shows before the Mac reads them. `electricity` is in the fixture's Inbox; `water` (no
+    /// labelled recipient, so no GiroCode) and `serviceCharges` (its saved second reading holds another valid IBAN) are
+    /// in `DomUITests/Fixture/Bills`, which a UI test copies into the fixture copy. Published test IBANs only.
+    enum Bills {
+        static let electricity = NumberLetter(sender: "Lichtwerke", lines: [
+            "Lichtwerke GmbH (made up)", "Rechnung November 2026", "Rechnungsnummer RE-2026-11-5120", "Rechnungsbetrag 84,20 EUR",
+            "zahlbar bis 17.12.2026", "Empfänger: Lichtwerke GmbH", "IBAN DE89 3704 0044 0532 0130 00", "Made-up letter for Dom's tests.",
+        ])
+        static let water = NumberLetter(sender: "Wasserwerk Nordheim", lines: [
+            "Wasserwerk Nordheim (made up)", "Abrechnung Wasser 2026", "Gesamtbetrag 312,40 EUR", "IBAN DE02 1203 0000 0000 2020 51",
+            "Verwendungszweck: Kunde 55-1020", "Made-up letter for Dom's tests.",
+        ])
+        static let serviceCharges = NumberLetter(sender: "Hausverwaltung Example", lines: [
+            "Hausverwaltung Example (made up)", "Nebenkostenabrechnung 2025", "Zahlbetrag 145,00 EUR", "fällig am 15.01.2027",
+            "Kontoinhaber: Hausverwaltung Example", "IBAN DE89 3704 0044 0532 0130 00", "Made-up letter for Dom's tests.",
+        ])
+        /// The service charges as if Vision had read another valid IBAN.
+        static let serviceChargesVision = serviceCharges.text.replacingOccurrences(
+            of: "DE89 3704 0044 0532 0130 00", with: "DE02 1203 0000 0000 2020 51"
+        )
+    }
+
+    @Test func theBillsReadAsDesigned() throws {
+        let today = Self.day(2026, 11, 4)
+        let electricity = TextFindings.find(text: Bills.electricity.text, second: nil, scanDay: today, today: today)
+        #expect(electricity.total == Amount(minor: 8420, currency: "EUR"))
+        #expect(electricity.payBy == Self.day(2026, 12, 17))
+        #expect(electricity.payment?.iban == "DE89370400440532013000")
+        #expect(electricity.payment?.recipient == "Lichtwerke GmbH")
+        #expect(electricity.payment.flatMap { GiroCode.payload($0, amount: electricity.total) } != nil)
+
+        let water = TextFindings.find(text: Bills.water.text, second: nil, scanDay: today, today: today)
+        #expect(water.total == Amount(minor: 31240, currency: "EUR"))
+        #expect(water.payBy == nil)
+        #expect(water.payment?.iban == "DE02120300000000202051")
+        #expect(water.payment?.recipient == nil)
+        #expect(water.payment.flatMap { GiroCode.payload($0, amount: water.total) } == nil)
+
+        let second = SecondReading(vision: Bills.serviceChargesVision)
+        let charges = TextFindings.find(text: Bills.serviceCharges.text, second: second, scanDay: today, today: today)
+        #expect(charges.total == Amount(minor: 14500, currency: "EUR"))
+        #expect(charges.payBy == Self.day(2027, 1, 15))
+        #expect(charges.payment?.iban == "DE89370400440532013000", "The own text's IBAN is kept")
+        #expect(charges.payment?.readingsDiffer == true)
+    }
+
+    /// Run by hand after changing `Bills`:
+    /// `DOM_MAKE_FIXTURE_BILLS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_BILLS"] == "1"))
+    func writeBills() throws {
+        let fixture = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DomUITests/Fixture", directoryHint: .isDirectory)
+        func write(_ letter: NumberLetter, as name: String, in root: URL) throws -> DocumentID {
+            let inbox = root.appending(path: "Inbox", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+            let url = inbox.appending(path: name, directoryHint: .notDirectory)
+            try Self.pdf(lines: letter.lines).write(to: url)
+            return try DocumentID.of(fileAt: url)
+        }
+        _ = try write(Bills.electricity, as: "Scan 2026-11-04 at 10.00.00.pdf", in: fixture.appending(path: "Dom", directoryHint: .isDirectory))
+        let bills = fixture.appending(path: "Bills", directoryHint: .isDirectory)
+        _ = try write(Bills.water, as: "Scan 2026-11-05 at 10.00.00.pdf", in: bills)
+        let charges = try write(Bills.serviceCharges, as: "Scan 2026-11-06 at 10.00.00.pdf", in: bills)
+        let store = DetailsStore(folder: DomFolder(root: bills))
+        try store.writeText(Bills.serviceCharges.text, for: charges)
+        try? FileManager.default.removeItem(at: DomFolder(root: bills).secondTextURL(for: charges))
+        try store.addSecondText(SecondReading(vision: Bills.serviceChargesVision), for: charges)
+    }
+
     /// A one-page PDF with the lines in Helvetica (Windows Latin-1, for "Ü").
     static func pdf(lines: [String]) -> Data {
         let text = "BT /F1 14 Tf 72 760 Td 18 TL " + lines.map { "(\($0)) Tj T*" }.joined(separator: " ") + " ET"

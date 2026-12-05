@@ -1,0 +1,7 @@
+Hausverwaltung Example (made up)
+Nebenkostenabrechnung 2025
+Zahlbetrag 145,00 EUR
+fällig am 15.01.2027
+Kontoinhaber: Hausverwaltung Example
+IBAN DE89 3704 0044 0532 0130 00
+Made-up letter for Dom's tests.

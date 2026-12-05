@@ -120,7 +120,8 @@ struct InboxContent: View {
                     ForEach(beingRead) { item in
                         InboxRow(
                             item: item, reader: model.reader, detailsUnreadable: model.detailsUnreadable(item),
-                            waitsForICloud: model.waitsForICloud(item.details?.id), firstSort: model.firstSort(for: item)
+                            waitsForICloud: model.waitsForICloud(item.details?.id), firstSort: model.firstSort(for: item),
+                            findings: model.findings(for: item)
                         )
                             .cardRow()
                     }

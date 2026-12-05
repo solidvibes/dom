@@ -46,6 +46,22 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    func testPaymentDetailsBeforeTheMac() throws {
+        let details = app.buttons["payment-details"]
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(details.waitForExistence(timeout: 30), "The iPhone read the bill's text")
+        var tries = 0
+        while !details.isHittable && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        details.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["giro-code"].waitForExistence(timeout: 5))
+        app.buttons["Sheet Grabber"].swipeUp()
+        try audit()
+    }
+
     func testDocumentEditing() throws {
         card("Lichtwerke").tap()
         app.buttons["Edit"].tap()
