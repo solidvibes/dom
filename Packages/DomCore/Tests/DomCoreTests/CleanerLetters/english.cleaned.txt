@@ -1,0 +1,22 @@
+Sample Health Insurance Ltd
+1 Sample Road
+London
+
+Mr [NAME 1]
+[ADDRESS 1]
+
+Policy number: [NUMBER 1]
+Date of birth: [BIRTH DATE 1]
+
+5 December 2026
+
+Dear Mr [NAME 2],
+
+Your annual premium will rise to £42.50 a month from 1 February 2027. You can cancel before 31 January 2027 without a fee.
+
+We will collect the payment from account [IBAN 1] as before.
+
+Questions? Call us on [PHONE 1] or write to [EMAIL 1].
+
+Yours sincerely,
+Customer Service
