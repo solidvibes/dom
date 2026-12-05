@@ -1,0 +1,18 @@
+Beispiel Energie GmbH
+[ADDRESS 1]
+
+[NAME 1]
+[ADDRESS 2]
+
+Kundennummer: [NUMBER 1]
+Vertragskonto: [NUMBER 2]
+Zählernummer: [NUMBER 3]
+Zählpunkt: [NUMBER 4]
+
+Ihre Jahresabrechnung 2026
+
+Verbrauch: 2.345 kWh
+Rechnungsbetrag: 84,20 EUR
+Ihr monatlicher Abschlag ab 01.01.2027: 72,00 EUR
+
+Den Betrag buchen wir am 15.12.2026 von Ihrem Konto ab.

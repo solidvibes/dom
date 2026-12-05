@@ -11,7 +11,7 @@ let package = Package(
     targets: [
         .target(name: "DomCore"),
         .target(name: "DomSorting", dependencies: ["DomCore"]),
-        .testTarget(name: "DomCoreTests", dependencies: ["DomCore"]),
+        .testTarget(name: "DomCoreTests", dependencies: ["DomCore"], resources: [.copy("CleanerLetters")]),
         .testTarget(name: "DomSortingTests", dependencies: ["DomSorting"], exclude: ["GoldenAnswers"]),
     ],
     swiftLanguageModes: [.v6]
