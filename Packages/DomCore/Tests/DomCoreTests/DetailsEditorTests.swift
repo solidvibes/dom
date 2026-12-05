@@ -120,6 +120,7 @@ final class FakeToDoWriter: ToDoSyncing {
         var access = true
         var failing = false
         var calls: [String] = []
+        var items: [ToDoItem] = []
     }
 
     private let state = Mutex(State())
@@ -139,9 +140,13 @@ final class FakeToDoWriter: ToDoSyncing {
         set { state.withLock { $0.calls = newValue } }
     }
 
+    /// Every item given to an update, in order.
+    var items: [ToDoItem] { state.withLock { $0.items } }
+
     func updateReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem? {
         let (access, failing) = state.withLock {
             $0.calls.append("updateReminder \(item.title) \(item.dueDate.map(String.init(describing:)) ?? "-")")
+            $0.items.append(item)
             return ($0.access, $0.failing)
         }
         if failing { throw ToDoWriterError.noReminderAccount }
@@ -149,6 +154,7 @@ final class FakeToDoWriter: ToDoSyncing {
     }
 
     func updateEvent(_ item: ToDoItem) async throws -> ExternalItem? {
+        state.withLock { $0.items.append(item) }
         let access = record("updateEvent \(item.title)")
         return access ? ExternalItem(externalID: "evt-1") : nil
     }
@@ -737,5 +743,96 @@ struct DetailsEditorNumberTests {
         #expect(try editor.answerNumber(letters: [letter.id], number: "40112993", choice: .slot(card: card.id, slot: "tax"), now: now) == nil)
         #expect(try editor.answerNumber(letters: [letter.id], number: "99999999", choice: .none, now: now) == nil)
         #expect(try f.store.read(letter.id) == letter)
+    }
+}
+
+struct AppointmentEditTests {
+    /// 31 Oct 2026, before the made-up appointment.
+    let now = Date(timeIntervalSince1970: 1_793_481_243)
+    static let window = Appointment(start: TimeOfDay(hour: 8, minute: 0)!, end: TimeOfDay(hour: 12, minute: 0)!)!
+    static let day = Day(year: 2026, month: 11, day: 18)!
+
+    func appointment(_ f: DomFixture, toDo: String? = nil) throws -> LibraryItem {
+        var details = try #require(try DetailsEditorToDoSyncTests.item(f, toDo: toDo, dueDate: Self.day, reminder: true).details)
+        details.subject = "Chimney sweep visit"
+        details.appointment = Self.window
+        try f.store.write(details)
+        return try #require(try f.library().inbox.first)
+    }
+
+    @Test func editingTheDueDateClearsTheAppointmentAndTheEventTurnsAllDay() async throws {
+        let f = try DomFixture()
+        let item = try appointment(f, toDo: "Let the chimney sweep in")
+        var edit = DetailsEdit(try #require(item.details))
+        edit.dueDate = Day(year: 2026, month: 11, day: 19)
+        let writer = FakeToDoWriter()
+
+        let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer, now: now)
+        #expect(saved.details.appointment == nil)
+        #expect(try f.store.read(saved.details.id)?.appointment == nil)
+        #expect(writer.calls == ["updateReminder Let the chimney sweep in 2026-11-19", "updateEvent Let the chimney sweep in"])
+        #expect(writer.items.allSatisfy { $0.appointment == nil })
+    }
+
+    @Test func editingTheToDoKeepsTheAppointment() async throws {
+        let f = try DomFixture()
+        let item = try appointment(f, toDo: "Let the chimney sweep in")
+        var edit = DetailsEdit(try #require(item.details))
+        edit.toDo = "Let the sweep in"
+        let writer = FakeToDoWriter()
+
+        let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer, now: now)
+        #expect(saved.details.appointment == Self.window)
+        #expect(writer.items.map(\.appointment) == [Self.window, Self.window])
+    }
+
+    @Test func theSwitchesMakeTheAppointmentsReminderAndTimedEventWithoutAToDo() async throws {
+        let f = try DomFixture()
+        let id = try #require(try appointment(f).details?.id)
+        let editor = DetailsEditor(folder: f.folder)
+        let writer = FakeToDoWriter()
+
+        _ = try await editor.setReminder(true, for: id, syncing: writer, now: now)
+        _ = try await editor.setEvent(true, for: id, syncing: writer, now: now)
+        #expect(writer.calls == ["updateReminder Chimney sweep visit Wed 8:00–12:00 2026-11-18", "updateEvent Due: Electricity bill from Lichtwerke"])
+        #expect(writer.items.map(\.appointment) == [Self.window, Self.window])
+    }
+
+    @Test func itsForMeMakesTheAppointmentsToDosThroughTheSameBuilders() async throws {
+        let f = try DomFixture()
+        var details = try #require(try appointment(f).details)
+        details.forYou = .asking
+        details.reminder = nil
+        details.calendarEvent = nil
+        try f.store.write(details)
+        let writer = FakeToDoWriter()
+
+        let answered = try await DetailsEditor(folder: f.folder).setForYou(.yes, for: details.id, syncing: writer, now: now)
+        #expect(answered?.undo.madeReminder == true && answered?.undo.madeEvent == true)
+        #expect(writer.items.map(\.appointment) == [Self.window, Self.window])
+    }
+
+    @Test func afterTheStartTheSwitchMakesNoReminder() async throws {
+        let f = try DomFixture()
+        let id = try #require(try appointment(f).details?.id)
+        let writer = FakeToDoWriter()
+        let started = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: 9)))
+
+        _ = try await DetailsEditor(folder: f.folder).setReminder(true, for: id, syncing: writer, now: started)
+        #expect(writer.calls.isEmpty)
+    }
+
+    @Test func editingTheToDoAfterTheAppointmentKeepsItsReminderAndEvent() async throws {
+        let f = try DomFixture()
+        let item = try appointment(f, toDo: "Let the chimney sweep in")
+        var edit = DetailsEdit(try #require(item.details))
+        edit.toDo = "Let the sweep in"
+        let writer = FakeToDoWriter()
+        let ended = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: 14)))
+
+        let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer, now: ended)
+        #expect(writer.calls.isEmpty)
+        #expect(saved.details.reminder == ExternalItem(externalID: "rem-1"))
+        #expect(saved.details.calendarEvent == ExternalItem(externalID: "evt-1"))
     }
 }

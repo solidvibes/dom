@@ -56,6 +56,14 @@ final class FakeModel: DocumentReading {
     "suggestedFolder": "Work/Norvik GmbH/Payroll", "newSubfolder": null, "payment": "toPay", "labels": ["Payroll"]}
     """
 
+    /// A made-up chimney sweep notice to all residents: a day and a time window, nothing else to do.
+    static let chimney = """
+    {"sender": "Schornsteinfeger", "senderFull": null, "addressee": "An alle Bewohner", "type": "Notice", \
+    "subject": "Chimney inspection", "documentDate": "2026-10-28", "amount": null, "dueDate": "2026-11-18", "dueWithin": null, \
+    "toDo": null, "suggestedFolder": "Apartment", "newSubfolder": null, "payment": "none", \
+    "appointmentStart": "08:00", "appointmentEnd": "12:00"}
+    """
+
     private struct State {
         var reachable = true
         var installed = ["mistral:latest"]
@@ -153,6 +161,7 @@ final class FakeModel: DocumentReading {
         if letter.contains("slow") { throw OllamaError.timeout }
         if letter.contains("nonsense") { return "{}" }
         if letter.contains("Norvik") { return Self.norvik }
+        if letter.contains("chimney") { return Self.chimney }
         if letter.contains("company") { return Self.company }
         if letter.contains("payslip") { return Self.payslip }
         if letter.contains("policy") { return Self.policy }
@@ -344,6 +353,20 @@ final class Harness: Sendable {
 }
 
 struct SorterTests {
+    @Test func aDayWithBothTimesMakesATimedEventAndAReminderTheEveningBefore() async throws {
+        let h = try Harness()
+        try h.inboxFile("Scan.pdf", "A made-up chimney notice to all residents\nMi 18.11., 8–12 Uhr")
+        await h.sorter().sortInbox()
+
+        let window = Appointment(start: TimeOfDay(hour: 8, minute: 0)!, end: TimeOfDay(hour: 12, minute: 0)!)
+        let details = try #require(try h.details().first)
+        #expect(details.appointment == window)
+        #expect(details.forYou == nil)
+        #expect(h.toDo.reminders.map(\.title) == ["Chimney inspection Wed 8:00–12:00"])
+        #expect(h.toDo.reminders.map(\.appointment) == [window])
+        #expect(h.toDo.events.map(\.appointment) == [window])
+    }
+
     @Test func happyPath() async throws {
         let h = try Harness()
         try h.inboxFile("Scan 31 Oct.pdf", "Made-up electricity bill, €84.20 due 15.11.2026")

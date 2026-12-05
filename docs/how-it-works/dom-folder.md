@@ -113,6 +113,10 @@ Documents/Dom/
 - Details gain `forYou`: `asking` | `no` | `yes`; missing means yours. The reader writes `asking` (`sorter.md`); the apps write `yes` and `no` on your tap, and Undo of It's for me puts the earlier value back. An odd value reads as missing and stays in the file; older apps and builds ignore it.
 - `asking` and `no` letters are never read for cards (`cardsRead` stays unset, no `cardQuestion`), hold no card reminder back and are left out of Read folder again. A `yes` letter's addressee counts as one of your names (`Profile.names`), derived from the details each time; nothing else stores it.
 
+### Appointments
+**Status:** Built (decision of 2026-12-05, "Dom knows me", Phase 3). One new key; schema 1 stays.
+- Details gain `appointment`: `{"start":"08:00","end":"12:00"}`, the times printed next to the due date (`sorter.md`), on the day in `dueDate`. Written by the reader on every read (Read again replaces it); the apps clear it when you edit the due date, and never write it otherwise. An odd value (not `HH:mm`, or the end not after the start) reads as none and stays in the file; older apps and builds ignore it.
+
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash, or an iCloud placeholder of a file not yet downloaded with that name, becomes " (2)".
 - Details hold no copy of reminders, events or contacts, only their IDs.

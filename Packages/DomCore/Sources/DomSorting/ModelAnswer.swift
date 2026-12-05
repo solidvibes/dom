@@ -25,6 +25,8 @@ public struct ReadResult: Equatable, Sendable {
     public var accountNumber: AccountNumber? = nil
     /// IBAN, recipient and reference printed in the letter.
     public var paymentDetails: PaymentDetails? = nil
+    /// Both times printed next to the due date.
+    public var appointment: Appointment? = nil
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
@@ -40,6 +42,8 @@ public enum ModelAnswer {
         "sender", "senderFull", "addressee", "type", "subject", "documentDate", "amount", "dueDate", "dueWithin", "toDo", "suggestedFolder",
         "newSubfolder", "payment",
     ]
+    /// Asked for, but an answer without them still counts (`appointment`).
+    static let appointmentNames = ["appointmentStart", "appointmentEnd"]
     static let paymentValues = ["toPay", "paid", "none"]
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
     static let maxAmount = 10_000_000.0
@@ -161,7 +165,22 @@ public enum ModelAnswer {
                 result.toDo = LetterObjection.toDo
             }
         }
+        result.appointment = appointment(fields, on: result.dueDate, letter: letter, second: second)
         return result
+    }
+
+    /// Both times only when the letter prints them on the due date's line or sentence; anything else is no appointment,
+    /// never a reason to ask again.
+    private static func appointment(_ fields: [String: JSONValue], on day: Day?, letter: String, second: SecondReading?) -> Appointment? {
+        func time(_ name: String) -> TimeOfDay? {
+            guard case .string(let value) = fields[name] else { return nil }
+            return TimeOfDay(string: value.trimmingCharacters(in: .whitespaces))
+        }
+        guard let day, let start = time("appointmentStart"), let end = time("appointmentEnd"),
+              let appointment = Appointment(start: start, end: end),
+              TextFindings.mentions(start: start, end: end, near: day, in: letter, second: second)
+        else { return nil }
+        return appointment
     }
 
     /// The answer with another suggested folder (a rule's or a number's); the labels stay, and the payment rules are

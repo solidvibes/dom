@@ -105,8 +105,9 @@ public struct ReadingRequest: Sendable {
         - subject: what it is about, in English, 1 to 6 words.
         - documentDate: the date on the document as YYYY-MM-DD, or null.
         - amount: the main amount to pay or receive, as a number with an ISO 4217 currency code (EUR, USD), or null.
-        - dueDate: the date by which the owner must act, as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one.
+        - dueDate: the date by which the owner must act (for an appointment, its day), as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one.
         - dueWithin: when the document gives a time to act instead of a date ("within 30 days", "within 2 weeks"), that time as a count and a unit (day, week, month or year); null when the document states no time to act. Don't work out the date yourself: Dom counts it from the document's date.
+        - appointmentStart and appointmentEnd: when the document gives an appointment on the due date with both a start and an end time printed next to that date (for example "Mi 9.12., 8–12 Uhr"), those times as HH:mm in 24 hours; otherwise null. One time only, opening hours or service hours: null. Never guess a time.
         - toDo: what the owner has to do, in English, starting with a verb, without a date (for example "Pay Lichtwerke €84.20"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds.
         - suggestedFolder: the best folder from this list (a "/" means a folder inside another):
         \(folderLines)\(noteLine)
@@ -176,11 +177,13 @@ public struct ReadingRequest: Sendable {
             "suggestedFolder": folder,
             "newSubfolder": nullableString,
             "payment": payment,
+            "appointmentStart": nullableString,
+            "appointmentEnd": nullableString,
         ]
         return .object([
             "type": .string("object"),
             "properties": .object(properties),
-            "required": .array(ModelAnswer.fieldNames.map(JSONValue.string)),
+            "required": .array((ModelAnswer.fieldNames + ModelAnswer.appointmentNames).map(JSONValue.string)),
         ])
     }
 }

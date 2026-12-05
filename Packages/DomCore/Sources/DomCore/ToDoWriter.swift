@@ -18,7 +18,7 @@ public enum ToDoWriterError: Error, Equatable {
     case noCalendarAccount
 }
 
-/// One reminder or all-day event for a document.
+/// One reminder or event for a document: all-day on the due date, or timed for an appointment.
 public struct ToDoItem: Equatable, Sendable {
     public var id: DocumentID
     public var title: String
@@ -27,28 +27,77 @@ public struct ToDoItem: Equatable, Sendable {
     public var fileName: String
     /// Saved earlier; found again by this before anything is created.
     public var existing: ExternalItem?
+    /// On the due date: a timed event, and a reminder the evening before.
+    public var appointment: Appointment?
 
-    public init(id: DocumentID, title: String, dueDate: Day?, fileName: String, existing: ExternalItem?) {
+    public init(
+        id: DocumentID, title: String, dueDate: Day?, fileName: String, existing: ExternalItem?, appointment: Appointment? = nil
+    ) {
         self.id = id
         self.title = title
         self.dueDate = dueDate
         self.fileName = fileName
         self.existing = existing
+        self.appointment = appointment
     }
 
     public var notes: String { "\(fileName)\n\(DomLink.url(for: id).absoluteString)" }
 
-    /// Only when there is something to do.
-    public static func reminder(for details: DocumentDetails, fileName: String) -> ToDoItem? {
+    /// Only when there is something to do, or an appointment whose start is still ahead.
+    public static func reminder(for details: DocumentDetails, fileName: String, now: Date, calendar: Calendar = .current) -> ToDoItem? {
+        if let day = details.dueDate, let appointment = details.appointment {
+            guard let start = appointment.start.date(on: day, calendar: calendar), start > now else { return nil }
+            return ToDoItem(
+                id: details.id, title: details.toDo ?? title(details, day: day, appointment: appointment), dueDate: day,
+                fileName: fileName, existing: details.reminder, appointment: appointment
+            )
+        }
         guard let toDo = details.toDo else { return nil }
         return ToDoItem(id: details.id, title: toDo, dueDate: details.dueDate, fileName: fileName, existing: details.reminder)
     }
 
-    /// Only when there is a due date.
-    public static func event(for details: DocumentDetails, fileName: String) -> ToDoItem? {
+    /// Only when there is a due date; an appointment's only while its end is still ahead.
+    public static func event(for details: DocumentDetails, fileName: String, now: Date, calendar: Calendar = .current) -> ToDoItem? {
         guard let dueDate = details.dueDate else { return nil }
         let title = details.toDo ?? "Due: \(details.type ?? "Document") from \(details.sender ?? "Unknown")"
-        return ToDoItem(id: details.id, title: title, dueDate: dueDate, fileName: fileName, existing: details.calendarEvent)
+        let item = ToDoItem(
+            id: details.id, title: title, dueDate: dueDate, fileName: fileName, existing: details.calendarEvent,
+            appointment: details.appointment
+        )
+        if let times = item.eventTimes(calendar: calendar), times.end <= now { return nil }
+        return item
+    }
+
+    /// "Chimney sweep visit Wed 8:00–12:00": what it is, then the weekday (never "tomorrow", so it stays true when read late).
+    private static func title(_ details: DocumentDetails, day: Day, appointment: Appointment) -> String {
+        let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let gregorian = Calendar(identifier: .gregorian)
+        let weekday = gregorian.component(.weekday, from: gregorian.date(from: day.dateComponents)!)
+        return "\(details.subject ?? details.type ?? "Appointment") \(weekdays[weekday - 1]) \(appointment.text)"
+    }
+
+    /// The appointment's start and end on the due date, read in `calendar` (the device's): with the event in floating
+    /// time, 8:00 on the letter is 8:00 wherever the owner is.
+    public func eventTimes(calendar: Calendar = .current) -> (start: Date, end: Date)? {
+        guard let dueDate, let appointment,
+              let start = appointment.start.date(on: dueDate, calendar: calendar),
+              let end = appointment.end.date(on: dueDate, calendar: calendar)
+        else { return nil }
+        return (start, end)
+    }
+
+    /// 19:00 the evening before the day, from its date parts, so a clock change that night doesn't move it.
+    public static func eveningBefore(_ day: Day) -> DateComponents {
+        let evening = day.adding(days: -1)
+        return DateComponents(year: evening.year, month: evening.month, day: evening.day, hour: 19, minute: 0)
+    }
+
+    /// The evening before while it is ahead; after that an hour before the start, or now; none once the start has passed.
+    public static func appointmentAlarm(on day: Day, _ appointment: Appointment, now: Date, calendar: Calendar = .current) -> Date? {
+        guard let start = appointment.start.date(on: day, calendar: calendar), start > now else { return nil }
+        if let evening = calendar.date(from: eveningBefore(day)), evening > now { return evening }
+        if let hourBefore = calendar.date(byAdding: .hour, value: -1, to: start), hourBefore > now { return hourBefore }
+        return now
     }
 
     /// 09:00 a week before a time to object, 3 days before a payment, else the day before, only while that is still
@@ -114,7 +163,7 @@ public struct DeadlineItem: Equatable, Sendable {
 public protocol ToDoSyncing: Sendable {
     /// Finds Dom's reminder (else creates it) and sets its title, due date and notes.
     func updateReminder(_ item: ToDoItem, now: Date) async throws -> ExternalItem?
-    /// Finds Dom's event (else creates it) and sets its title, day and notes.
+    /// Finds Dom's event (else creates it) and sets its title, day or times, and notes.
     func updateEvent(_ item: ToDoItem) async throws -> ExternalItem?
     /// Removes Dom's own reminder if there is one. `false` when access is off: nothing was removed.
     func removeReminder(_ item: ToDoItem) async throws -> Bool
@@ -180,7 +229,7 @@ public final class ToDoWriter: Sendable {
         for alarm in found.alarms ?? [] {
             found.removeAlarm(alarm)
         }
-        Self.setDue(item.dueDate, title: item.title, on: found, now: now)
+        Self.setDue(item, on: found, now: now)
         try store.save(found, commit: true)
         return found.calendarItemExternalIdentifier.map(ExternalItem.init)
     }
@@ -235,7 +284,7 @@ public final class ToDoWriter: Sendable {
         return true
     }
 
-    /// Finds or creates the all-day event on the due date. `nil` when Calendar access is off.
+    /// Finds or creates the event on the due date: all-day, or the appointment's times. `nil` when Calendar access is off.
     public func saveEvent(_ item: ToDoItem) async throws -> ExternalItem? {
         guard access.calendar, let dueDate = item.dueDate else { return nil }
         let calendar = try domCalendar(for: .event)
@@ -248,19 +297,17 @@ public final class ToDoWriter: Sendable {
             matching: { DomLink.notes($0, contain: item.id) }
         )
         if let found { return ExternalItem(externalID: found.calendarItemExternalIdentifier) }
-        return try createEvent(item, on: day, in: calendar)
+        return try createEvent(item, in: calendar)
     }
 
     public func updateEvent(_ item: ToDoItem) async throws -> ExternalItem? {
-        guard access.calendar, let dueDate = item.dueDate else { return nil }
+        guard access.calendar, item.dueDate != nil else { return nil }
         let calendar = try domCalendar(for: .event)
-        let day = Self.date(of: dueDate)
-        guard let found = await findEvent(item, in: calendar) else { return try createEvent(item, on: day, in: calendar) }
+        guard let found = await findEvent(item, in: calendar) else { return try createEvent(item, in: calendar) }
         guard Self.isOwn(found.notes, id: item.id) else { return nil }
         found.title = item.title
         found.notes = item.notes
-        found.startDate = day
-        found.endDate = day
+        Self.setTimes(of: item, on: found)
         try store.save(found, span: .thisEvent, commit: true)
         return found.calendarItemExternalIdentifier.map(ExternalItem.init)
     }
@@ -283,13 +330,21 @@ public final class ToDoWriter: Sendable {
         Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
     }
 
-    private static func setDue(_ dueDate: Day?, title: String, on reminder: EKReminder, now: Date) {
-        guard let dueDate else {
+    /// An appointment's reminder is due at 19:00 the evening before, in floating time like its event.
+    private static func setDue(_ item: ToDoItem, on reminder: EKReminder, now: Date) {
+        guard let dueDate = item.dueDate else {
             reminder.dueDateComponents = nil
             return
         }
-        reminder.dueDateComponents = DateComponents(year: dueDate.year, month: dueDate.month, day: dueDate.day)
-        if let alarm = ToDoItem.alarmDate(title: title, dueDate: dueDate, now: now) {
+        let alarm: Date?
+        if let appointment = item.appointment {
+            reminder.dueDateComponents = ToDoItem.eveningBefore(dueDate)
+            alarm = ToDoItem.appointmentAlarm(on: dueDate, appointment, now: now)
+        } else {
+            reminder.dueDateComponents = DateComponents(year: dueDate.year, month: dueDate.month, day: dueDate.day)
+            alarm = ToDoItem.alarmDate(title: item.title, dueDate: dueDate, now: now)
+        }
+        if let alarm {
             reminder.addAlarm(EKAlarm(absoluteDate: alarm))
         }
     }
@@ -337,7 +392,7 @@ public final class ToDoWriter: Sendable {
         reminder.title = item.title
         reminder.notes = item.notes
         reminder.url = DomLink.url(for: item.id)
-        Self.setDue(item.dueDate, title: item.title, on: reminder, now: now)
+        Self.setDue(item, on: reminder, now: now)
         try store.save(reminder, commit: true)
         return reminder.calendarItemExternalIdentifier.map(ExternalItem.init)
     }
@@ -361,17 +416,30 @@ public final class ToDoWriter: Sendable {
         }
     }
 
-    private func createEvent(_ item: ToDoItem, on day: Date, in calendar: EKCalendar) throws -> ExternalItem? {
+    private func createEvent(_ item: ToDoItem, in calendar: EKCalendar) throws -> ExternalItem? {
         let event = EKEvent(eventStore: store)
         event.calendar = calendar
         event.title = item.title
         event.notes = item.notes
         event.url = DomLink.url(for: item.id)
-        event.isAllDay = true
-        event.startDate = day
-        event.endDate = day
+        Self.setTimes(of: item, on: event)
         try store.save(event, span: .thisEvent, commit: true)
         return event.calendarItemExternalIdentifier.map(ExternalItem.init)
+    }
+
+    /// An appointment from its start to its end in floating time (no time zone); else all day on the due date.
+    private static func setTimes(of item: ToDoItem, on event: EKEvent) {
+        if let times = item.eventTimes() {
+            event.isAllDay = false
+            event.startDate = times.start
+            event.endDate = times.end
+            event.timeZone = nil
+        } else if let dueDate = item.dueDate {
+            let day = date(of: dueDate)
+            event.isAllDay = true
+            event.startDate = day
+            event.endDate = day
+        }
     }
 
     private func item<Item: EKCalendarItem>(withExternalID externalID: String, in calendar: EKCalendar) -> Item? {

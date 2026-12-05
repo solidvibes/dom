@@ -15,6 +15,7 @@ struct GoldenLetterTests {
         var due: Day?
         var amountMinor: Int64?
         var numberKind: AccountNumberKind? = nil
+        var appointment: Appointment? = nil
         /// What the recorded answer got wrong, and the check dropped.
         var dropped = ""
     }
@@ -50,6 +51,15 @@ struct GoldenLetterTests {
             id: "17 vet invoice", folder: "Other", labels: ["Hoffmann"], payment: .toPay, toDo: "Pay Hoffmann €95.00",
             due: Day(year: 2026, month: 12, day: 7)!, amountMinor: 9_500, dropped: "a folder that does not exist"
         ),
+        Expected(
+            id: "20 Wasserwerke bill", folder: "Apartment/Energy", labels: ["Wasserwerke"], payment: .toPay, toDo: "Pay Wasserwerke €58.40",
+            due: Day(year: 2026, month: 12, day: 9)!, amountMinor: 5_840, numberKind: .customer, dropped: "the service hours as an appointment"
+        ),
+        Expected(
+            id: "21 chimney sweep notice", folder: "Apartment/Building", labels: ["Schornsteinfeger"], payment: nil,
+            toDo: "Let the chimney sweep in", due: Day(year: 2026, month: 12, day: 9)!, amountMinor: nil,
+            appointment: Appointment(start: TimeOfDay(hour: 8, minute: 0)!, end: TimeOfDay(hour: 12, minute: 0)!)
+        ),
     ]
 
     static var folders: [String] {
@@ -82,6 +92,14 @@ struct GoldenLetterTests {
         #expect(result.dueDate == expected.due)
         #expect(result.amount?.minor == expected.amountMinor)
         #expect(AccountNumbers.find(in: text).first?.kind == expected.numberKind)
+        #expect(result.appointment == expected.appointment, "\(expected.id)")
+    }
+
+    /// A residents' notice is the owner's: the chimney sweep's appointment is not held by "Not for you?".
+    @Test func theChimneySweepsNoticeToAllResidentsIsNotHeld() throws {
+        let result = try Self.validate("21 chimney sweep notice", text: try Self.letter("21 chimney sweep notice").lines.joined(separator: "\n"), second: nil)
+        #expect(!AddresseeCheck.isSomeoneElse(addressee: result.addressee, names: ["Alex Example"], rules: SortingRules()))
+        #expect(result.appointment != nil)
     }
 
     static func validate(_ id: String, text: String, second: SecondReading?) throws -> ReadResult {

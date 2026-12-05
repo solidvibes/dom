@@ -1025,7 +1025,7 @@ public actor Sorter {
         let makesToDos = !isPastDue && !details.isHeld
 
         if !details.done.reminder {
-            if makesToDos, let item = ToDoItem.reminder(for: details, fileName: finalName) {
+            if makesToDos, let item = ToDoItem.reminder(for: details, fileName: finalName, now: now()) {
                 if let saved = await saveToDo(details.id, \.noReminderAccount, { try await toDoWriter.saveReminder(item, now: now()) }) {
                     details.reminder = saved
                     details.done.reminder = true
@@ -1038,7 +1038,7 @@ public actor Sorter {
         }
 
         if !details.done.event {
-            if makesToDos, let item = ToDoItem.event(for: details, fileName: finalName) {
+            if makesToDos, let item = ToDoItem.event(for: details, fileName: finalName, now: now()) {
                 if let saved = await saveToDo(details.id, \.noCalendarAccount, { try await toDoWriter.saveEvent(item) }) {
                     details.calendarEvent = saved
                     details.done.event = true
@@ -1330,5 +1330,6 @@ extension DocumentDetails {
         payment = result.payment
         accountNumber = result.accountNumber
         paymentDetails = result.paymentDetails
+        appointment = result.appointment
     }
 }

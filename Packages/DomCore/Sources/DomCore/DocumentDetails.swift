@@ -46,6 +46,36 @@ public enum ForYou: String, Codable, Sendable {
     public var holds: Bool { self != .yes }
 }
 
+/// An appointment on the letter's due date, from its start to its end time as printed. Start is before end; a value
+/// that isn't reads as none.
+public struct Appointment: Codable, Equatable, Sendable {
+    public let start: TimeOfDay
+    public let end: TimeOfDay
+
+    public init?(start: TimeOfDay, end: TimeOfDay) {
+        guard start < end else { return nil }
+        self.start = start
+        self.end = end
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard let appointment = Appointment(
+            start: try container.decode(TimeOfDay.self, forKey: .start), end: try container.decode(TimeOfDay.self, forKey: .end)
+        ) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.end], debugDescription: "The end is not after the start"))
+        }
+        self = appointment
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case start, end
+    }
+
+    /// "8:00–12:00"
+    public var text: String { "\(start.shown)–\(end.shown)" }
+}
+
 /// Money in minor units (cents) and an ISO 4217 code.
 public struct Amount: Codable, Equatable, Sendable {
     public var minor: Int64
@@ -202,6 +232,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var paymentDetails: PaymentDetails?
     /// "Not for you?": set to `asking` by the reader for a letter addressed to someone else, answered in the apps.
     public var forYou: ForYou?
+    /// The start and end time printed next to the due date; written by the reader, cleared when the due date is edited.
+    public var appointment: Appointment?
 
     public init(
         id: DocumentID,
@@ -294,6 +326,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         fileRequestDone = optional(.fileRequestDone)
         paymentDetails = optional(.paymentDetails)
         forYou = optional(.forYou)
+        appointment = optional(.appointment)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -309,7 +342,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
              deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
-             fileRequestDone, paymentDetails, forYou
+             fileRequestDone, paymentDetails, forYou, appointment
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -321,6 +354,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         CodingKeys.cardQuestion.stringValue: Set(CardQuestion.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.accountNumber.stringValue: Set(AccountNumber.CodingKeys.allCases.map(\.stringValue)),
         CodingKeys.paymentDetails.stringValue: Set(PaymentDetails.CodingKeys.allCases.map(\.stringValue)),
+        CodingKeys.appointment.stringValue: Set(Appointment.CodingKeys.allCases.map(\.stringValue)),
     ]
 }
 

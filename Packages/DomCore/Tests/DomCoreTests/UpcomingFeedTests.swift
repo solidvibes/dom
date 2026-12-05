@@ -100,6 +100,17 @@ struct UpcomingFeedTests {
         #expect(Self.titles(eventOnly, .later) == ["Pay Lichtwerke"])
     }
 
+    @Test func aLettersTimedEventShowsNextToItsReminder() {
+        let notes = "Chimney.pdf\n\(DomLink.url(for: Self.id).absoluteString)"
+        let groups = Self.build(
+            events: [Self.event("Chimney sweep Wed 8:00–12:00", 11, hour: 8, notes: notes)],
+            reminders: [Self.reminder("Chimney sweep Wed 8:00–12:00", Day(year: 2026, month: 11, day: 10), list: "Dom", dom: true, notes: notes)]
+        )
+        #expect(Self.titles(groups, .later) == ["Chimney sweep Wed 8:00–12:00", "Chimney sweep Wed 8:00–12:00"])
+        let kinds = groups.flatMap(\.items).map { if case .event = $0.kind { "event" } else { "reminder" } }
+        #expect(kinds == ["reminder", "event"])
+    }
+
     @Test func aDeadlineReminderDoesntHideTheLettersEvent() {
         let notes = "Policy.pdf\n\(DomLink.url(for: Self.id).absoluteString)"
         var deadline = Self.reminder(

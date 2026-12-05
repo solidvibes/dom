@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.
 - A letter for someone else at your address asks "Not for you?" and makes no reminders until you answer.
 - Search remembers your last searches and suggests topics, folders, labels and senders as you type; picking a topic or sender finds all its letters, and typing ID or Ausweis suggests your ID papers from Me.
 - A Me page, one tap from Inbox, shows your ID papers, where you've lived, your cars, homes and insurances, filled from your letters.

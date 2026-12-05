@@ -188,6 +188,21 @@ struct EvalLiveTests {
             "Ausweisnummer / Document number: L01X00T47", "",
             "Anschrift / Address: LINDENSTR. 12, 10115 BERLIN", "Ausstellende Behörde: Stadt Musterstadt",
         ], newTopicIn: "Other"),
+        EvalLetter(id: "20 Wasserwerke bill", folders: ["Apartment/Energy", "Apartment/Building"], sender: "Wasserwerke", marks: ["toPay"], lines: [
+            "Wasserwerke Musterstadt GmbH", "Hafenweg 4 · 10115 Berlin", "", "Herrn Alex Example", "Lindenstr. 12",
+            "10115 Berlin", "", "Datum: 25.11.2026", "Kundennummer: 4 410 552 907", "",
+            "Abrechnung Wasser und Abwasser 2026", "Nachzahlung: 58,40 EUR",
+            "Bitte überweisen Sie den Betrag bis zum 09.12.2026.",
+            "Servicezeiten Mo–Fr 8–18 Uhr, Telefon 030 1234 5678", "Ihre Wasserwerke",
+        ], newTopicIn: "Apartment"),
+        EvalLetter(id: "21 chimney sweep notice", folders: ["Apartment/Building"], sender: "Schornsteinfeger", marks: ["none"], lines: [
+            "Bezirksschornsteinfegermeister Jamie Muster", "Kaminweg 3 · 10115 Berlin", "",
+            "An alle Bewohner", "Musterstraße 12", "10115 Berlin", "", "Berlin, 25.11.2026", "",
+            "Ankündigung der Feuerstättenschau", "Sehr geehrte Bewohner,",
+            "die gesetzlich vorgeschriebene Überprüfung Ihrer Feuerstätten findet statt am",
+            "Mi 9.12., 8–12 Uhr.", "Bitte sorgen Sie dafür, dass alle Wohnungen zugänglich sind.",
+            "Mit freundlichen Grüßen", "Jamie Muster",
+        ], newTopicIn: "Apartment"),
     ]
 
     @Test func evalLetters() async throws {

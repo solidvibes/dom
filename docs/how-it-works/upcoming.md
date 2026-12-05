@@ -17,7 +17,7 @@ Nothing you have to do gets forgotten. Apple's apps keep the data (decision `202
   - Saved in the Dom folder (`.dom/upcoming.json`), so the iPhone and the Mac show the same. A calendar is known by its account and name; renaming it brings back its default.
   - "What's new" in Siri reads the same choice; its next to-do comes from the Dom list, which always shows.
 - Tick a reminder here or in Reminders; it's the same reminder.
-- Each group (Today, This week, Later, No date) has a heading on paper and its rows on a Surface group. Reminders in the Dom list carry a blue dot next to their title; the tick circle is ink. Dom to-dos have a button that opens their letter. A Dom to-do with a due date shows once, not again as its calendar event.
+- Each group (Today, This week, Later, No date) has a heading on paper and its rows on a Surface group. Reminders in the Dom list carry a blue dot next to their title; the tick circle is ink. Dom to-dos have a button that opens their letter. A Dom to-do with a due date shows once, not again as its all-day calendar event. A letter's appointment shows both: its reminder on the evening before and its timed event on the day (`sorter.md`).
 - A source that is off (Calendar, Reminders, Contacts) shows a row. Never asked: an "Allow" button that asks. Said no: the System Settings place to switch it on, with "Open Settings".
 - A yes to the system question counts at once: iOS keeps reporting "not asked" until the app next comes to the front, so Dom remembers the yes for the rest of the run (`EventKitAccess`).
 - Dom checks access again every time it comes to the front, so switching Calendar or Reminders on in System Settings needs no restart.
