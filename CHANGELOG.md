@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.
 - A letter for someone else at your address asks "Not for you?" and makes no reminders until you answer.
 - A Me page, one tap from Inbox, shows your ID papers, where you've lived, your cars, homes and insurances, filled from your letters.
 - Right after a scan, the iPhone shows a bill's amount, pay-by date and payment details, and an official decision's last day to object; Dom also reads PDFs two ways to catch misread IBANs.

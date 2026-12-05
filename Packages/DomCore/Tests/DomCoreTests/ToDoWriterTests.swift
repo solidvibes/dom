@@ -5,6 +5,8 @@ import Testing
 struct ToDoWriterTests {
     static let id = DocumentID(hex: String(repeating: "ab", count: 32))!
     static let other = DocumentID(hex: String(repeating: "cd", count: 32))!
+    /// 31 Oct 2026.
+    static let now = Date(timeIntervalSince1970: 1_793_481_243)
 
     static func details(toDo: String?, dueDate: Day?) -> DocumentDetails {
         var details = DocumentDetails(
@@ -50,21 +52,21 @@ struct ToDoWriterTests {
     }
 
     @Test func reminderOnlyWithAToDo() {
-        #expect(ToDoItem.reminder(for: Self.details(toDo: nil, dueDate: nil), fileName: "a.pdf") == nil)
-        let item = ToDoItem.reminder(for: Self.details(toDo: "Pay Lichtwerke €84.20", dueDate: nil), fileName: "a.pdf")
+        #expect(ToDoItem.reminder(for: Self.details(toDo: nil, dueDate: nil), fileName: "a.pdf", now: Self.now) == nil)
+        let item = ToDoItem.reminder(for: Self.details(toDo: "Pay Lichtwerke €84.20", dueDate: nil), fileName: "a.pdf", now: Self.now)
         #expect(item?.title == "Pay Lichtwerke €84.20")
     }
 
     @Test func eventOnlyWithADueDateAndTitleFallsBack() {
         let due = Day(year: 2026, month: 11, day: 15)!
-        #expect(ToDoItem.event(for: Self.details(toDo: "Pay", dueDate: nil), fileName: "a.pdf") == nil)
-        #expect(ToDoItem.event(for: Self.details(toDo: "Pay", dueDate: due), fileName: "a.pdf")?.title == "Pay")
-        #expect(ToDoItem.event(for: Self.details(toDo: nil, dueDate: due), fileName: "a.pdf")?.title
+        #expect(ToDoItem.event(for: Self.details(toDo: "Pay", dueDate: nil), fileName: "a.pdf", now: Self.now) == nil)
+        #expect(ToDoItem.event(for: Self.details(toDo: "Pay", dueDate: due), fileName: "a.pdf", now: Self.now)?.title == "Pay")
+        #expect(ToDoItem.event(for: Self.details(toDo: nil, dueDate: due), fileName: "a.pdf", now: Self.now)?.title
             == "Due: Electricity bill from Lichtwerke")
     }
 
     @Test func notesCarryNameAndLink() {
-        let item = ToDoItem.reminder(for: Self.details(toDo: "Pay", dueDate: nil), fileName: "2026-10-28 · Lichtwerke.pdf")!
+        let item = ToDoItem.reminder(for: Self.details(toDo: "Pay", dueDate: nil), fileName: "2026-10-28 · Lichtwerke.pdf", now: Self.now)!
         #expect(item.notes == "2026-10-28 · Lichtwerke.pdf\ndom://document/\(Self.id.hex)")
         #expect(DomLink.notes(item.notes, contain: Self.id))
     }

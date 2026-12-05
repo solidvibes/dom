@@ -117,6 +117,18 @@ struct UpcomingDaysTests {
         guard case .reminder = days.items(on: Self.day(16)).first?.kind else { Issue.record("the reminder should show"); return }
     }
 
+    @Test func aLettersTimedEventShowsNextToItsReminder() {
+        let id = DocumentID(hex: String(repeating: "ab", count: 32))!
+        let notes = "Chimney.pdf\n\(DomLink.url(for: id).absoluteString)"
+        let days = Self.build(
+            events: [Self.event("Chimney sweep", from: Self.date(17, 8), to: Self.date(17, 12), notes: notes)],
+            reminders: [Self.reminder("Chimney sweep", Self.day(16), dom: true, notes: notes)]
+        )
+        #expect(Self.titles(days, 16) == ["Chimney sweep"])
+        #expect(Self.titles(days, 17) == ["Chimney sweep"])
+        guard case .event = days.items(on: Self.day(17)).first?.kind else { Issue.record("the event should show"); return }
+    }
+
     @Test func overdueReminderOnItsOwnDayAndInOverdue() {
         let days = Self.build(
             reminders: [Self.reminder("Car service", Self.day(14)), Self.reminder("Old", Self.day(1)), Self.reminder("Undated", nil, dom: true)]

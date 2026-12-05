@@ -49,6 +49,43 @@ struct ModelAnswerTests {
         ))
     }
 
+    // MARK: Appointments
+
+    static let sweep = "Der Schornsteinfeger kommt am 15.11.2026 zwischen 8 und 12 Uhr."
+    static let window = Appointment(start: TimeOfDay(hour: 8, minute: 0)!, end: TimeOfDay(hour: 12, minute: 0)!)!
+
+    func appointment(start: String = "\"08:00\"", end: String = "\"12:00\"", text: String = sweep) throws -> Appointment? {
+        try validate(answer(["appointmentStart": start, "appointmentEnd": end, "toDo": "null", "payment": "\"none\""]), text: text).appointment
+    }
+
+    @Test func bothPrintedTimesOnTheDueDateMakeAnAppointment() throws {
+        #expect(try appointment() == Self.window)
+        #expect(try validate(answer(), text: Self.sweep).appointment == nil, "An answer without the fields is still valid")
+    }
+
+    @Test func oneTimeOnlyIsNoAppointment() throws {
+        #expect(try appointment(end: "null") == nil)
+        #expect(try appointment(start: "null") == nil)
+    }
+
+    @Test func timesTheLetterDoesNotPrintAreDropped() throws {
+        #expect(try appointment(text: "Der Schornsteinfeger kommt am 15.11.2026.") == nil)
+        #expect(try appointment(end: "\"11:00\"") == nil)
+    }
+
+    @Test func aDueDateThatIsNotTheAppointmentsDayKeepsNoAppointment() throws {
+        let text = "Termin am 20.11.2026, 8–12 Uhr.\nBitte zahlen Sie bis 15.11.2026."
+        let result = try validate(answer(["appointmentStart": "\"08:00\"", "appointmentEnd": "\"12:00\""]), text: text)
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 15))
+        #expect(result.appointment == nil)
+    }
+
+    @Test func oddTimesAreDroppedWithoutAskingAgain() throws {
+        #expect(try appointment(start: "\"12:00\"", end: "\"08:00\"") == nil)
+        #expect(try appointment(start: "\"8 Uhr\"") == nil)
+        #expect(try appointment(start: "8") == nil)
+    }
+
     @Test func readsPaymentDetailsFromTheLetter() throws {
         let text = "Please pay €84.20 by 15.11.2026.\nIBAN DE89 3704 0044 0532 0130 00\nVerwendungszweck: RE-2026-1234"
         let result = try validate(answer(), text: text)

@@ -62,6 +62,12 @@ public struct TextFindings: Equatable, Sendable {
         LetterDates.mentions(day, in: text) || second.map { LetterDates.mentions(day, in: $0.vision) } == true
     }
 
+    /// Whether the own text or Vision's reading prints both times next to the day (`LetterTimes`). Never the runner-ups.
+    public static func mentions(start: TimeOfDay, end: TimeOfDay, near day: Day, in text: String, second: SecondReading?) -> Bool {
+        LetterTimes.mentions(start: start, end: end, near: day, in: text)
+            || second.map { LetterTimes.mentions(start: start, end: end, near: day, in: $0.vision) } == true
+    }
+
     // MARK: Labelled values
 
     // The patterns are literals in this file, so these never fail.

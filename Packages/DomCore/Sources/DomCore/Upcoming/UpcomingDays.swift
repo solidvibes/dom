@@ -67,7 +67,8 @@ public struct UpcomingDays: Equatable, Sendable {
         }
 
         for event in events {
-            if let id = event.documentID, shownDocuments.contains(id) { continue }
+            // A letter's all-day event repeats its reminder; an appointment's timed event doesn't (its reminder is the evening before).
+            if event.isAllDay, let id = event.documentID, shownDocuments.contains(id) { continue }
             let covered = coveredDays(of: event, calendar: calendar)
             let first = covered.lowerBound
             var day = max(first, range.lowerBound)

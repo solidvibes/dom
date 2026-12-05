@@ -102,6 +102,16 @@ struct SummaryCard: View {
                     .font(.headline)
                     .foregroundStyle(DomTheme.ink)
                     .accessibilityAddTraits(.isHeader)
+            }
+            if let appointment = details.appointment, let due = details.dueDate {
+                Label("Appointment · \(DomFormat.weekday(due)), \(appointment.text)", systemImage: "clock")
+                    .font(details.toDo == nil ? .headline : .body)
+                    .monospacedDigit()
+                    .foregroundStyle(DomTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("appointment-line")
+            }
+            if details.toDo != nil || (details.appointment != nil && details.dueDate != nil) {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Reminder in \(Flavor.current.toDoLabel) list", isOn: Binding(
                         get: { details.reminder != nil },

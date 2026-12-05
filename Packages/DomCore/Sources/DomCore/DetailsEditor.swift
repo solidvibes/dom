@@ -27,6 +27,10 @@ public struct DetailsEdit: Equatable, Sendable {
         details.subject = Self.clean(subject)
         details.documentDate = documentDate
         details.amount = amount
+        if dueDate != details.dueDate {
+            // The times belonged to the old day; the letter falls back to an all-day event.
+            details.appointment = nil
+        }
         details.dueDate = dueDate
         details.toDo = Self.clean(toDo)
         return details
@@ -76,7 +80,7 @@ public struct DetailsEditor {
         var failed = false
         // A switch the owner turned off stays off: its item was removed already.
         if saved.reminderOff != true { do {
-            if let reminder = ToDoItem.reminder(for: saved, fileName: saved.fileName) {
+            if let reminder = ToDoItem.reminder(for: saved, fileName: saved.fileName, now: now) {
                 if let external = try await writer.updateReminder(reminder, now: now) {
                     updated.reminder = external
                     updated.done.reminder = true
@@ -89,7 +93,7 @@ public struct DetailsEditor {
             failed = true
         } }
         if saved.eventOff != true { do {
-            if let event = ToDoItem.event(for: saved, fileName: saved.fileName) {
+            if let event = ToDoItem.event(for: saved, fileName: saved.fileName, now: now) {
                 if let external = try await writer.updateEvent(event) {
                     updated.calendarEvent = external
                     updated.done.event = true
@@ -118,7 +122,7 @@ public struct DetailsEditor {
         guard let details = try store.read(id) else { return nil }
         var external: ExternalItem?
         if on {
-            guard let item = ToDoItem.reminder(for: details, fileName: details.fileName) else { return details }
+            guard let item = ToDoItem.reminder(for: details, fileName: details.fileName, now: now) else { return details }
             guard let made = try await writer.updateReminder(item, now: now) else { return nil }
             external = made
         } else {
@@ -183,11 +187,11 @@ public struct DetailsEditor {
     }
 
     /// The same as `setReminder` for the calendar event on the due date. `nil` when Calendar access is off.
-    public func setEvent(_ on: Bool, for id: DocumentID, syncing writer: some ToDoSyncing) async throws -> DocumentDetails? {
+    public func setEvent(_ on: Bool, for id: DocumentID, syncing writer: some ToDoSyncing, now: Date = .now) async throws -> DocumentDetails? {
         guard let details = try store.read(id) else { return nil }
         var external: ExternalItem?
         if on {
-            guard let item = ToDoItem.event(for: details, fileName: details.fileName) else { return details }
+            guard let item = ToDoItem.event(for: details, fileName: details.fileName, now: now) else { return details }
             guard let made = try await writer.updateEvent(item) else { return nil }
             external = made
         } else {
@@ -210,16 +214,16 @@ public struct DetailsEditor {
         let isPastDue = saved.dueDate.map { $0 < Day(date: now) } ?? false
         guard answer == .yes, !isPastDue else { return (undo, false) }
         var failed = false
-        if saved.reminder == nil, saved.reminderOff != true, ToDoItem.reminder(for: saved, fileName: saved.fileName) != nil {
+        if saved.reminder == nil, saved.reminderOff != true, ToDoItem.reminder(for: saved, fileName: saved.fileName, now: now) != nil {
             do {
                 undo.madeReminder = try await setReminder(true, for: id, syncing: writer, now: now)?.reminder != nil
             } catch {
                 failed = true
             }
         }
-        if saved.calendarEvent == nil, saved.eventOff != true, ToDoItem.event(for: saved, fileName: saved.fileName) != nil {
+        if saved.calendarEvent == nil, saved.eventOff != true, ToDoItem.event(for: saved, fileName: saved.fileName, now: now) != nil {
             do {
-                undo.madeEvent = try await setEvent(true, for: id, syncing: writer)?.calendarEvent != nil
+                undo.madeEvent = try await setEvent(true, for: id, syncing: writer, now: now)?.calendarEvent != nil
             } catch {
                 failed = true
             }

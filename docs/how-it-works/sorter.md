@@ -182,6 +182,13 @@ Dom Sorter asks for Reminders and Calendar access when it opens, and macOS asks 
 - While it asks, or after Not mine, the letter gets no reminder and no event (both count as done, so a filing request still files it), is never read for cards and saves no card question, holds no card reminder back, and Read folder again leaves it out of its count. After It's for me it is read for cards once it is filed.
 - The log says only `forYou: asking` with the short ID, never the addressee or a name.
 
+### Appointments
+**Status:** Built (decision of 2026-12-05, "Dom knows me", Phase 3; plan `2026-12-05-dom-knows-me.md`).
+- A letter that prints a day and both a start and an end time (a chimney sweep's "Mi 9.12., 8–12 Uhr") gets a timed event and a reminder at 19:00 the evening before. The model gives the two times (`appointmentStart`, `appointmentEnd`, `HH:mm`); they are kept only when both read, the start is before the end, the letter has a due date it prints, and the letter prints both times on that date's line or in its sentence. Lines about opening, office or service hours ("Sprechzeiten", "Öffnungszeiten", "Servicezeiten", "erreichbar", "opening hours", "office hours") never count. The check reads the own text and Vision's lines, never the runner-ups. Forms: 8:00, 08:00, 8.00 Uhr, 8 Uhr, 8–12 Uhr, 8 bis 12 Uhr, zwischen 8 und 12 Uhr, 8am, 8:00 am, 2 pm; a bare "8" is no time. A letter with one time or none, or whose due date isn't the appointment's day, keeps today's all-day event and reminder.
+- The event runs from start to end on the due date in the Dom calendar, in floating time: 8:00 on the letter is 8:00 wherever you are, on every device. None when its end has passed.
+- The reminder is made even without a to-do. Its title is the to-do, else what it is and when ("Chimney inspection Wed 8:00–12:00": the subject, else the type, and the short weekday, never "tomorrow"). It is due at 19:00 the evening before, alert then; when that has passed, an hour before the start, or at once when that has passed too. None once the start has passed. A past appointment day makes neither, like any past due date.
+- Read again writes the times again; editing the due date on the letter clears them, so it falls back to an all-day event. A residents' notice ("An alle Bewohner") counts as yours, so "Not for you?" never holds it.
+
 ### Do / Don't
 - Never sends a document anywhere. The only connection is to Ollama on the same Mac.
 - Never deletes, never overwrites. Only renames inside Inbox; reading a letter again never renames or moves it. Moves a letter only to carry out your tap on File on the iPhone, after its rename.

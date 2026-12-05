@@ -81,7 +81,8 @@ public struct UpcomingFeed: Sendable {
         }
 
         for event in events {
-            if let id = event.documentID, shownDocuments.contains(id) { continue }
+            // A letter's all-day event repeats its reminder; an appointment's timed event doesn't (its reminder is the evening before).
+            if event.isAllDay, let id = event.documentID, shownDocuments.contains(id) { continue }
             // An event that began earlier and is still going counts as today.
             let day = max(Day(date: event.start, calendar: calendar), today)
             guard day <= last, event.end > calendar.startOfDay(for: now) else { continue }
