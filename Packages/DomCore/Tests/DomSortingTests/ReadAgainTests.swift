@@ -82,6 +82,44 @@ struct ReadAgainTests {
         #expect(try DetailsStore(folder: h.folder).read(before.id)?.sender == "Musterfirma")
     }
 
+    @Test func keptTextIsCheckedWithItsSavedSecondReading() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Work")
+        let store = DetailsStore(folder: h.folder)
+        try store.writeText("Made-up electricity bill, due 15.11.2026", for: before.id)
+        try store.addSecondText(SecondReading(vision: "Rechnung 84,20 €"), for: before.id)
+        await h.sorter().sortInbox()
+
+        #expect(try store.read(before.id)?.amount == Amount(minor: 8_420, currency: "EUR"))
+    }
+
+    @Test func aTextReadAgainFromThePDFSavesItsSecondReading() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Work")
+        let second = SecondReading(vision: "Made-up electricity bill")
+        await h.sorter(textReader: FakeTextReader(second: second)).sortInbox()
+
+        #expect(DetailsStore(folder: h.folder).savedSecondText(for: before.id) == .reading(second))
+    }
+
+    /// A made-up decision (`FakeModel.company`, dated 28 Oct 2026) whose file was made on 29 Oct, first seen on 30 Oct.
+    @Test func readAgainCountsTheTimeToObjectFromTheFilesCreationDay() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Work", text: """
+            Finanzamt Köln, 28.10.2026. Bescheid für 2025 über Umsatzsteuer, company Example Ventures GmbH.
+            Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden.
+            """)
+        var url = h.folder.root.appending(path: "Work/\(Self.statement)")
+        var values = URLResourceValues()
+        values.creationDate = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 29, hour: 9))
+        try url.setResourceValues(values)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(details.dueDate == Day(year: 2026, month: 11, day: 29))
+        #expect(details.toDo == LetterObjection.toDo)
+    }
+
     @Test func placeholderWaitsUntilDownloaded() async throws {
         let h = try Harness()
         let before = try letter(h, in: "Work", placeholder: true)

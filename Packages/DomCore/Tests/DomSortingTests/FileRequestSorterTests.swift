@@ -7,12 +7,17 @@ import Testing
 /// Reads the saved text's layout as three pages, one needing recognition, and counts the PDFs it reads.
 final class CountingTextReader: TextReading {
     private let count = Mutex(0)
+    private let second: SecondReading
+
+    init(second: SecondReading = SecondReading()) {
+        self.second = second
+    }
 
     var reads: Int { count.withLock { $0 } }
 
     func read(pdfAt url: URL) async throws -> ReadText {
         count.withLock { $0 += 1 }
-        return try await FakeTextReader().read(pdfAt: url)
+        return try await FakeTextReader(second: second).read(pdfAt: url)
     }
 
     func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {
@@ -110,6 +115,72 @@ struct FileRequestSorterTests {
         #expect(reader.reads == 1)
         #expect(store.savedText(for: id) == .text(Self.bill))
         #expect(try only().pageCount == 1)
+    }
+
+    @Test func aLetterTheMacReadsGetsItsTextAndSecondReadingFromTheSameRead() async throws {
+        let id = try scan()
+        let vision = SecondReading(vision: "Made-up electricity bill, 84,20 € due 15.11.2026", runnerUps: ["DE89 3704 0044 0532 0130 00"])
+        await h.sorter(textReader: CountingTextReader(second: vision)).sortInbox()
+
+        #expect(store.savedText(for: id) == .text(Self.bill))
+        #expect(store.savedSecondText(for: id) == .reading(vision))
+        #expect(try only().amount == Amount(minor: 8_420, currency: "EUR"), "Vision's lines confirm the amount")
+        #expect(h.model.calls.first?[1].content.contains("84,20") == false, "The model gets only the text")
+    }
+
+    @Test func aSavedTextWithoutASecondReadingNeverGetsOne() async throws {
+        let id = try scan()
+        try store.addText(Self.bill, for: id)
+        await h.sorter(textReader: CountingTextReader(second: SecondReading(vision: "Made-up"))).sortInbox()
+
+        #expect(try only().state == .ready)
+        #expect(store.savedSecondText(for: id) == .none)
+        #expect(try only().amount == nil, "The amount is not in the text")
+    }
+
+    @Test func aSavedSecondReadingIsUsedWithTheSavedText() async throws {
+        let id = try scan()
+        try store.addText(Self.bill, for: id)
+        try store.addSecondText(SecondReading(vision: "Rechnung 84,20 €"), for: id)
+        await h.sorter(textReader: CountingTextReader()).sortInbox()
+
+        #expect(try only().amount == Amount(minor: 8_420, currency: "EUR"))
+        #expect(h.model.calls.first?[1].content.contains("84,20") == false)
+    }
+
+    @Test func aSecondReadingStillInICloudWaitsAPass() async throws {
+        let id = try scan()
+        try store.addText(Self.bill, for: id)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: h.folder.secondTextURL(for: id)))
+        let reader = CountingTextReader()
+        await h.sorter(textReader: reader).sortInbox()
+
+        #expect(reader.reads == 0)
+        #expect(h.model.calls.isEmpty)
+        #expect(try h.details().isEmpty)
+    }
+
+    // MARK: Scan day
+
+    /// A made-up tax decision to a company (`FakeModel.company`, dated 28 Oct 2026), read on 31 Oct (`Harness.today`):
+    /// a month to object, from the file's creation day only when it is recent and not before the letter's date.
+    @Test(arguments: [
+        (Day(year: 2026, month: 10, day: 29)!, Day(year: 2026, month: 11, day: 29)!),
+        (Day(year: 2026, month: 10, day: 27)!, Day(year: 2026, month: 11, day: 30)!),
+        (Day(year: 2026, month: 1, day: 5)!, Day(year: 2026, month: 11, day: 30)!),
+    ])
+    func theScanDayIsTheFilesCreationDayWhenItIsRecentAndNotBeforeTheLetter(created: Day, due: Day) async throws {
+        var url = try h.inboxFile("Scan.pdf", """
+            Finanzamt Köln, 28.10.2026. Bescheid für 2025 über Umsatzsteuer, company Example Ventures GmbH.
+            Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden.
+            """)
+        var values = URLResourceValues()
+        values.creationDate = Calendar.current.date(from: DateComponents(year: created.year, month: created.month, day: created.day, hour: 9))
+        try url.setResourceValues(values)
+        await h.sorter().sortInbox()
+
+        #expect(try only().dueDate == due)
+        #expect(try only().toDo == LetterObjection.toDo)
     }
 
     // MARK: First step

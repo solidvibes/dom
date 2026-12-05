@@ -28,12 +28,13 @@ struct ModelAnswerTests {
         return "{" + fields.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
     }
 
-    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay €84.20 by 15.11.2026.", scanDay: Day? = nil, localCurrency: String = "EUR", isRetry: Bool = false) throws -> ReadResult {
+    func validate(_ json: String, folders: [String]? = nil, labels: [String] = [], text: String = "Please pay €84.20 by 15.11.2026.", second: SecondReading? = nil, scanDay: Day? = nil, localCurrency: String = "EUR", isRetry: Bool = false) throws -> ReadResult {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
             json, places: request.places, employerArea: request.employerArea, folders: folders, labels: labels,
-            today: today, fallbackDate: fileDay, scanDay: scanDay ?? fileDay, text: text, localCurrency: localCurrency, isRetry: isRetry
+            today: today, fallbackDate: fileDay, scanDay: { _ in scanDay ?? fileDay }, text: text, second: second,
+            localCurrency: localCurrency, isRetry: isRetry
         )
     }
 
@@ -260,6 +261,73 @@ struct ModelAnswerTests {
         #expect(old.toDo == "Review tax assessment", "A time to object already past makes no to-do")
         let toPay = try validate(answer(fields.merging(["payment": "\"toPay\"", "toDo": "\"Pay Finanzamt\""]) { $1 }), text: decision)
         #expect(toPay.toDo == "Pay Finanzamt", "A bill to pay keeps its to-do")
+    }
+
+    // MARK: Second reading
+
+    @Test func anAmountOrDueDateOnlyInVisionsLinesCountsButOnlyInRunnerUpsDoesNot() throws {
+        let vision = try validate(answer(), text: "Stadtwerke Musterstadt", second: SecondReading(vision: "Bitte zahlen Sie 84,20 € bis 15.11.2026."))
+        #expect(vision.amount == Amount(minor: 8_420, currency: "EUR"))
+        #expect(vision.dueDate == Day(year: 2026, month: 11, day: 15))
+        let runnerUps = try validate(answer(), text: "Stadtwerke Musterstadt", second: SecondReading(runnerUps: ["84,20 € bis 15.11.2026"]))
+        #expect(runnerUps.amount == nil, "A runner-up never confirms the model's value")
+        #expect(runnerUps.dueDate == nil)
+    }
+
+    @Test(arguments: [
+        "Rechnungsbetrag: 90,00 €\nzahlbar bis 17.11.2026",
+        "Amount due: €90.00\nPlease pay by November 17, 2026",
+    ])
+    func aBillToPayTakesTheLabelledTotalAndPayByDayTheModelLeftOut(letter: String) throws {
+        let result = try validate(answer(["amount": "null", "dueDate": "null", "toDo": "\"Pay Stadtwerke\""]), text: letter)
+        #expect(result.amount == Amount(minor: 9_000, currency: "EUR"))
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 17))
+        #expect(result.toDo == "Pay Stadtwerke Musterstadt €90.00")
+        let dropped = try validate(answer(["amount": "{\"value\": 99.99, \"currency\": \"EUR\"}", "dueDate": "\"2026-11-30\""]), text: letter)
+        #expect(dropped.amount == Amount(minor: 9_000, currency: "EUR"), "A made-up amount is dropped, then filled")
+        #expect(dropped.dueDate == Day(year: 2026, month: 11, day: 17))
+        #expect(dropped.toDo == "Pay Stadtwerke Musterstadt €90.00")
+    }
+
+    @Test func theModelsCheckedValueWinsOverTheLabelledOne() throws {
+        let letter = "Please pay €84.20 by 15.11.2026.\nRechnungsbetrag: 90,00 €\nZahlungsziel: 20.11.2026"
+        let result = try validate(answer(), text: letter)
+        #expect(result.amount?.minor == 8_420)
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 15))
+        #expect(result.toDo == "Pay Stadtwerke €84.20")
+    }
+
+    @Test func onlyABillToPayIsFilled() throws {
+        let letter = "Rechnungsbetrag: 90,00 €\nzahlbar bis 17.11.2026"
+        let result = try validate(answer(["amount": "null", "dueDate": "null", "toDo": "null", "payment": "\"paid\""]), text: letter)
+        #expect(result.amount == nil)
+        #expect(result.dueDate == nil)
+        let farAway = try validate(answer(["amount": "null", "dueDate": "null"]), text: "Rechnungsbetrag: 90,00 €\nzahlbar bis 17.11.2099")
+        #expect(farAway.dueDate == nil, "A pay-by day past five years is no due date")
+    }
+
+    @Test func twoDifferentValidIBANsAreMarkedAndTheTextsIsKept() throws {
+        let text = "Please pay €84.20 by 15.11.2026.\nIBAN DE89 3704 0044 0532 0130 00"
+        let differ = try validate(answer(), text: text, second: SecondReading(vision: "IBAN GB82 WEST 1234 5698 7654 32"))
+        #expect(differ.paymentDetails?.iban == "DE89370400440532013000")
+        #expect(differ.paymentDetails?.readingsDiffer == true)
+        let spacing = try validate(answer(), text: text, second: SecondReading(vision: "IBAN DE8937040044 0532013000"))
+        #expect(spacing.paymentDetails?.readingsDiffer == nil)
+    }
+
+    @Test func aTimeToObjectOnlyInVisionsLinesCountsFromTheScanDayOfTheLettersDate() throws {
+        let decision = "Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden."
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today)
+        var asked: Day?
+        let result = try ModelAnswer.validate(
+            answer(["documentDate": "\"2026-10-20\"", "amount": "null", "dueDate": "null", "toDo": "null", "payment": "\"none\""]),
+            places: request.places, employerArea: request.employerArea, folders: folders, today: today, fallbackDate: fileDay,
+            scanDay: { asked = $0; return Day(year: 2026, month: 10, day: 22)! }, text: "Finanzamt Musterstadt",
+            second: SecondReading(vision: decision), localCurrency: "EUR"
+        )
+        #expect(asked == Day(year: 2026, month: 10, day: 20), "The scan day is asked for the letter's checked date")
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 22))
+        #expect(result.toDo == LetterObjection.toDo)
     }
 
     @Test func amountsInLetterText() {

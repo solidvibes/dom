@@ -3,7 +3,8 @@ import DomCore
 import SwiftUI
 
 /// How to pay a letter marked To pay, as Dom read it from the text: recipient, IBAN, BIC, reference and amount, each
-/// with a copy button, and the GiroCode a banking app scans. A letter paid by direct debit only says so. Dom never pays.
+/// with a copy button, and the GiroCode a banking app scans. When its two readings hold different IBANs, no GiroCode:
+/// it says to check the letter. A letter paid by direct debit only says so. Dom never pays.
 struct PaymentSection: View {
     let details: DocumentDetails
 
@@ -29,7 +30,13 @@ struct PaymentSection: View {
                     if let amount = details.amount {
                         CopyRow(title: "Amount", value: DomFormat.amount(amount), copied: Self.plain(amount))
                     }
-                    if let payload = GiroCode.payload(payment, amount: details.amount) {
+                    if payment.readingsDiffer == true {
+                        Label("Dom read two different IBANs on this letter. Check it against the letter.", systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(DomTheme.ink)
+                            .padding(.vertical, 4)
+                            .accessibilityIdentifier("readings-differ")
+                    } else if let payload = GiroCode.payload(payment, amount: details.amount) {
                         GiroCodeView(payload: payload)
                     }
                 }

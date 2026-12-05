@@ -51,14 +51,16 @@ public enum ModelAnswer {
     ///   - folders: folder paths from disk, without Inbox.
     ///   - labels: labels already in use; the company's label takes their spelling.
     ///   - fallbackDate: used when the document has no date (the file's creation date).
-    ///   - scanDay: the day the letter came into Dom; a time to object counts from it.
+    ///   - scanDay: the day the letter came into Dom for its checked date (`TextFindings.scanDay`); a time to object
+    ///     counts from it.
     ///   - text: the letter's text; the currency printed by the amount wins over the model's.
+    ///   - second: the letter's second reading; its Vision lines also confirm a value, its runner-ups only fix an IBAN.
     ///   - localCurrency: used when neither the text nor the model names a currency.
     ///   - isRetry: the model was already asked again; a type that is a folder's name then takes the subject's place.
     public static func validate(
         _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
-        today: Day, fallbackDate: Day, scanDay: Day, text letter: String, localCurrency: String = Locale.current.currency?.identifier ?? "USD",
-        isRetry: Bool = false
+        today: Day, fallbackDate: Day, scanDay: (_ letterDate: Day) -> Day, text letter: String, second: SecondReading? = nil,
+        localCurrency: String = Locale.current.currency?.identifier ?? "USD", isRetry: Bool = false
     ) throws -> ReadResult {
         guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
             throw ModelAnswerError(problem: "the answer is not a JSON object")
@@ -107,11 +109,12 @@ public enum ModelAnswer {
             try text("suggestedFolder", cap: 200), newSubfolder: try text("newSubfolder", cap: 200),
             senders: [sender, senderFull].compactMap { $0 }, places: places, employerArea: employerArea, folders: folders
         )
-        let amount = try amount(fields["amount"], letter: letter, localCurrency: localCurrency)
+        let amount = try amount(fields["amount"], letter: letter, second: second, localCurrency: localCurrency)
         let documentDate = try day("documentDate") ?? fallbackDate
         // A due date only when the letter prints it, or prints a time to act counted from its date.
-        var dueDate = try day("dueDate").flatMap { LetterDates.mentions($0, in: letter) ? $0 : nil }
-        if let period = try period(fields["dueWithin"]), LetterDates.mentions(period, in: letter) {
+        var dueDate = try day("dueDate").flatMap { TextFindings.mentions($0, in: letter, second: second) ? $0 : nil }
+        if let period = try period(fields["dueWithin"]),
+           LetterDates.mentions(period, in: letter) || second.map({ LetterDates.mentions(period, in: $0.vision) }) == true {
             let due = documentDate.adding(period)
             guard due <= latestDay else { throw ModelAnswerError(problem: "dueWithin must end by \(latestDay)") }
             dueDate = due
@@ -129,16 +132,30 @@ public enum ModelAnswer {
             suggestedFolder: suggestedFolder,
             labels: LabelRules.cleaned([KnownCompanies.match(sender: sender, full: senderFull)?.short ?? sender], folders: folders, inUse: inUse),
             payment: try payment(fields["payment"]),
-            paymentDetails: LetterPayment.find(in: letter, sender: senderFull ?? sender)
+            paymentDetails: LetterPayment.find(in: letter, second: second, sender: senderFull ?? sender)
         )
         let amountDropped = amount == nil && fields["amount"] != .null
         if amount?.corrected == true || amountDropped, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
             result.toDo = PaymentMark.toDo(sender: sender, amount: result.amount)
         }
         applyPaymentRules(&result, employerArea: employerArea)
+        // A bill to pay without a checked due date or amount takes the letter's labelled one; the model's checked value wins.
+        if result.payment == .toPay {
+            let findings = TextFindings.find(text: letter, second: second, scanDay: nil, today: today)
+            if result.dueDate == nil, let payBy = findings.payBy, payBy >= earliestDay {
+                result.dueDate = payBy
+            }
+            if result.amount == nil, let total = findings.total {
+                result.amount = total
+                if let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
+                    result.toDo = PaymentMark.toDo(sender: sender, amount: total)
+                }
+            }
+        }
         // A decision's time to object counts from the scan day, not the letter's date; a bill to pay keeps its to-do.
-        if result.payment != .toPay, let period = LetterObjection.period(in: letter) {
-            let deadline = scanDay.adding(period)
+        if result.payment != .toPay,
+           let period = LetterObjection.period(in: letter) ?? second.flatMap({ LetterObjection.period(in: $0.vision) }) {
+            let deadline = scanDay(documentDate).adding(period)
             if deadline >= today, deadline <= latestDay {
                 result.dueDate = deadline
                 result.toDo = LetterObjection.toDo
@@ -233,10 +250,10 @@ public enum ModelAnswer {
     }
 
     /// The model's value with the currency printed by it in the letter, else the model's, else the local one; `nil`
-    /// when the letter doesn't print the value. `corrected` when the letter overrules the model, so a "Pay …" to-do
-    /// the model wrote with its currency is written again.
+    /// when neither the letter's text nor its Vision lines print the value. `corrected` when the letter overrules the
+    /// model, so a "Pay …" to-do the model wrote with its currency is written again.
     private static func amount(
-        _ value: JSONValue?, letter: String, localCurrency: String
+        _ value: JSONValue?, letter: String, second: SecondReading?, localCurrency: String
     ) throws -> (value: Amount, corrected: Bool)? {
         guard case .object(let fields) = value else {
             if value == .null { return nil }
@@ -252,13 +269,13 @@ public enum ModelAnswer {
             throw ModelAnswerError(problem: "amount.value must be at least 0 and below 10000000")
         }
         let minor = Int64((number * 100).rounded())
-        guard LetterAmounts.mentions(minor: minor, in: letter) else { return nil }
+        guard TextFindings.mentions(minor: minor, in: letter, second: second) else { return nil }
         var model: String?
         if case .string(let raw) = fields["currency"] {
             let trimmed = raw.trimmingCharacters(in: .whitespaces)
             model = LetterCurrency.currency(trimmed.uppercased()) ?? LetterCurrency.currency(trimmed)
         }
-        let printed = LetterCurrency.detect(in: letter, minor: minor)
+        let printed = LetterCurrency.detect(in: letter, minor: minor) ?? second.flatMap { LetterCurrency.detect(in: $0.vision, minor: minor) }
         let currency = printed ?? model ?? localCurrency
         return (Amount(minor: minor, currency: currency), printed != nil && model != nil && printed != model)
     }

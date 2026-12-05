@@ -248,11 +248,14 @@ final class FakeToDo: ToDoWriting {
     }
 }
 
-/// Returns the file's own bytes as the letter's text, so each made-up letter steers the fake model.
+/// Returns the file's own bytes as the letter's text, so each made-up letter steers the fake model, and `second` as
+/// its second reading (empty, as `TextReader` writes for a letter with nothing to add).
 struct FakeTextReader: TextReading {
+    var second = SecondReading()
+
     func read(pdfAt url: URL) async throws -> ReadText {
         let text = String(data: try Data(contentsOf: url), encoding: .utf8) ?? "A made-up photographed letter"
-        return ReadText(text: text, pageCount: 1, usedOCR: false)
+        return ReadText(text: text, pageCount: 1, usedOCR: false, second: second)
     }
 
     func layout(pdfAt url: URL) throws -> (pageCount: Int, needsOCR: Bool) {
