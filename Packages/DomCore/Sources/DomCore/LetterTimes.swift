@@ -113,6 +113,7 @@ public enum LetterTimes {
     private static let uhr = try! NSRegularExpression(pattern: start + time + #"\s*uhr(?![a-z])"#)
     private static let colon = try! NSRegularExpression(pattern: start + #"(\d{1,2}):(\d{2})(?![\d:])(?!\s*[ap]\.?m(?![a-z]))"#)
     private static let twelveHour = try! NSRegularExpression(pattern: start + #"(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?![a-z])"#)
-    /// A full stop, question or exclamation mark after a letter, not a digit, so "9.12." and "8.00" stay whole.
-    private static let sentenceEnd = try! NSRegularExpression(pattern: #"(?<=[\p{L})][.!?])\s+"#)
+    /// A full stop, question or exclamation mark after a letter or a year, not a short number, so "9.12." and "8.00"
+    /// stay whole.
+    private static let sentenceEnd = try! NSRegularExpression(pattern: #"(?<=(?:[\p{L})]|(?<!\d)\d{4})[.!?])\s+"#)
 }

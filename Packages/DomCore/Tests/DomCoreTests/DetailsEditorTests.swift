@@ -821,4 +821,18 @@ struct AppointmentEditTests {
         _ = try await DetailsEditor(folder: f.folder).setReminder(true, for: id, syncing: writer, now: started)
         #expect(writer.calls.isEmpty)
     }
+
+    @Test func editingTheToDoAfterTheAppointmentKeepsItsReminderAndEvent() async throws {
+        let f = try DomFixture()
+        let item = try appointment(f, toDo: "Let the chimney sweep in")
+        var edit = DetailsEdit(try #require(item.details))
+        edit.toDo = "Let the sweep in"
+        let writer = FakeToDoWriter()
+        let ended = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: 14)))
+
+        let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer, now: ended)
+        #expect(writer.calls.isEmpty)
+        #expect(saved.details.reminder == ExternalItem(externalID: "rem-1"))
+        #expect(saved.details.calendarEvent == ExternalItem(externalID: "evt-1"))
+    }
 }

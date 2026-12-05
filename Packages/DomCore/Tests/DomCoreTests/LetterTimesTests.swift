@@ -53,6 +53,8 @@ struct LetterTimesTests {
     @Test func aSentenceAcrossLinesCounts() {
         #expect(Self.mentions("Der Schornsteinfeger kommt am Mittwoch, 9.12.2026,\nzwischen 8 und 12 Uhr."))
         #expect(!Self.mentions("Der Schornsteinfeger kommt am Mittwoch, 9.12.2026. Bitte lüften Sie.\nWir sind von 8 bis 12 Uhr da."))
+        #expect(!Self.mentions("Der Schornsteinfeger kommt am 9.12.2026.\nWir sind von 8 bis 12 Uhr im Haus."))
+        #expect(Self.mentions("Mi 9.12. zwischen 8 und 12 Uhr"))
     }
 
     @Test(arguments: [

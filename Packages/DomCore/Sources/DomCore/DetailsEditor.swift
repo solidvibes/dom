@@ -78,14 +78,15 @@ public struct DetailsEditor {
 
         var updated = saved
         var failed = false
-        // A switch the owner turned off stays off: its item was removed already.
+        // A switch the owner turned off stays off: its item was removed already. An appointment that has begun or ended
+        // keeps the items already made; only a cleared to-do or due date removes them.
         if saved.reminderOff != true { do {
             if let reminder = ToDoItem.reminder(for: saved, fileName: saved.fileName, now: now) {
                 if let external = try await writer.updateReminder(reminder, now: now) {
                     updated.reminder = external
                     updated.done.reminder = true
                 }
-            } else if previous.reminder != nil || previous.toDo != nil,
+            } else if saved.appointment == nil || saved.dueDate == nil, previous.reminder != nil || previous.toDo != nil,
                       try await writer.removeReminder(Self.old(previous, existing: previous.reminder, fileName: saved.fileName)) {
                 updated.reminder = nil
             }
@@ -98,7 +99,7 @@ public struct DetailsEditor {
                     updated.calendarEvent = external
                     updated.done.event = true
                 }
-            } else if previous.calendarEvent != nil || previous.dueDate != nil,
+            } else if saved.dueDate == nil, previous.calendarEvent != nil || previous.dueDate != nil,
                       try await writer.removeEvent(Self.old(previous, existing: previous.calendarEvent, fileName: saved.fileName)) {
                 updated.calendarEvent = nil
             }
