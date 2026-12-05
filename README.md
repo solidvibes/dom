@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Snap a letter. Dom names it, files it, and reminds you what to do.</b><br>
-  A home organiser for iPhone and Mac. Your documents never leave your own devices and iCloud.
+  A home organiser for iPhone and Mac. Your documents never leave your own devices and iCloud, unless you ask Claude to explain one.
 </p>
 
 <p align="center">

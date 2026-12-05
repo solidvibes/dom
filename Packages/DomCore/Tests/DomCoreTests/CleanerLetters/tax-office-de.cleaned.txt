@@ -1,0 +1,22 @@
+Finanzamt Beispielstadt
+[ADDRESS 1]
+
+Herrn
+[NAME 1]
+[ADDRESS 2]
+
+Steuernummer: [TAX NUMBER 1]
+Identifikationsnummer: [TAX ID 1]
+Datum: 25.11.2026
+
+Bescheid für 2025 über Einkommensteuer
+
+Festgesetzt werden: Einkommensteuer 1.234,00 EUR
+Bereits gezahlt: 1.500,00 EUR
+Erstattung: 266,00 EUR
+
+Der Betrag wird auf Ihr Konto [IBAN 1] überwiesen.
+
+Rechtsbehelfsbelehrung: Gegen diesen Bescheid ist der Einspruch zulässig. Er ist binnen eines Monats nach Bekanntgabe beim Finanzamt Beispielstadt schriftlich einzulegen.
+
+Ihr Finanzamt Beispielstadt

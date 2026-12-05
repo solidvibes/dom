@@ -1,0 +1,12 @@
+Beispielbank eG
+Kontoauszug Nr. 12/2026
+
+Kontoinhaber: [NAME 1]
+IBAN: [IBAN 1]
+BIC: [BIC 1]
+
+Lastschrift Beispiel Energie GmbH, Mandatsreferenz [NUMBER 1], 84,20 EUR
+Gutschrift Beispiel Versand GmbH, IBAN [IBAN 2], 120,00 EUR
+
+Ihre neue Bankkarte senden wir an [ADDRESS 1].
+Bei Fragen: [EMAIL 1] oder Telefon [PHONE 1].

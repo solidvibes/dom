@@ -1,0 +1,12 @@
+Beispielbank eG
+Kontoauszug Nr. 12/2026
+
+Kontoinhaber: Alex Example
+IBAN: DE89 3704 0044 0532 0130 00
+BIC: EXMPDEFF
+
+Lastschrift Beispiel Energie GmbH, Mandatsreferenz M-0042-77, 84,20 EUR
+Gutschrift Beispiel Versand GmbH, IBAN DE89 3704 0044 0532 0130 01, 120,00 EUR
+
+Ihre neue Bankkarte senden wir an Lindenweg 7, 20095 Hamburg.
+Bei Fragen: service@beispielbank.example oder Telefon 0800 1234567.
