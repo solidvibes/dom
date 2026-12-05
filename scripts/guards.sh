@@ -1,8 +1,10 @@
 #!/bin/sh
 # Grep guards for rules the compiler can't check. Run from anywhere; exits 1 and lists the lines on a hit.
 #   1. Files are moved, replaced or deleted only in the allowlisted files (everything else goes through Coordinated).
-#   2. A log call never interpolates a file name, text, amount, IBAN, number, path, payment detail or addressee (log short IDs, counts and enums only).
+#   2. A log call never interpolates a file name, text, amount, IBAN, number, path, payment detail, addressee, key or answer (log short IDs,
+#      counts and enums only).
 #   3. The sorting layer never reads the clock itself; `now` comes in as an injected default.
+#   4. Network calls only in the allowlisted files; the Claude address and key header only in the Claude client.
 # Tests and DomUITests are not scanned. Add to an allowlist only with a reason next to it.
 cd "$(dirname "$0")/.." || exit 1
 failed=0
@@ -27,13 +29,21 @@ report "moveItem/removeItem/replaceItemAt/trashItem outside the allowlist in scr
 
 # 2. Sensitive values in a log call (single-line calls only).
 hits=$(swift_sources '(log|logger|Logger)[A-Za-z]*(\.[a-z]+)?\(.*\\\(' \
-    | grep -E '\\\([^)]*\b(fileName|originalFileName|text|amount|iban|number|shown|url\.path|path|second|reference|recipient|bic|total|payBy|addressee|names)\b')
-report "a log call interpolates a file name, text, amount, IBAN, number, path, payment detail or addressee" "$hits"
+    | grep -E '\\\([^)]*\b(fileName|originalFileName|text|amount|iban|number|shown|url\.path|path|second|reference|recipient|bic|total|payBy|addressee|names|key|apiKey|cleaned|answer)\b')
+report "a log call interpolates a file name, text, amount, IBAN, number, path, payment detail, addressee, key or answer" "$hits"
 
 # 3. The clock in the sorting layer: only as an injected default, `now: ... = { Date() }`.
 hits=$(grep -rnE --include='*.swift' 'Date\(\)|Date\.now|[^A-Za-z0-9_]\.now\b' Packages/DomCore/Sources/DomSorting \
     | grep -Ev '@escaping.*=[[:space:]]*\{[[:space:]]*(Date\(\)|\.now)[[:space:]]*\}')
 report "Date() or .now in DomSorting outside an injected default" "$hits"
+
+# 4. Network calls. Allowed: Ollama on this Mac, the built-in model's download (model files come down, nothing is sent),
+# and the Claude client, which sends only a cleaned letter the owner confirmed.
+allowed='^(Packages/DomCore/Sources/DomSorting/(OllamaClient|ModelFiles)\.swift|Apps/Dom/Explain/ClaudeClient\.swift):'
+hits=$(swift_sources '\b(URLSession|URLRequest|NWConnection)\b' | grep -Ev "$allowed")
+report "URLSession/URLRequest/NWConnection outside the allowlist in scripts/guards.sh" "$hits"
+hits=$(swift_sources 'api\.anthropic\.com|x-api-key' | grep -Ev '^Apps/Dom/Explain/ClaudeClient\.swift:')
+report "api.anthropic.com or x-api-key outside Apps/Dom/Explain/ClaudeClient.swift" "$hits"
 
 [ "$failed" -eq 0 ] && echo "guards passed"
 exit "$failed"

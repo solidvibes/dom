@@ -1,0 +1,24 @@
+Beispiel Inkasso GmbH · Hafenstraße 1 · 28195 Bremen
+
+Herrn
+Jonas Example-Muster
+Birkenring 4
+04109 Leipzig
+
+Unser Zeichen: INK-2026-445566
+Ihre Kundennummer bei der Beispiel Versand GmbH: 7788990
+
+Bremen, 01.12.2026
+
+Zahlungserinnerung
+
+Sehr geehrter Herr Example-Muster,
+
+leider haben wir bis heute keinen Zahlungseingang für die Rechnung Nr. 2026-1188 vom 15.10.2026 festgestellt. Offener Betrag: 89,90 EUR zuzüglich Mahngebühr 5,00 EUR.
+
+Bitte überweisen Sie 94,90 EUR bis zum 15.12.2026 auf das Konto IBAN DE89 3704 0044 0532 0130 00, BIC EXMPDEFFXXX, Verwendungszweck INK-2026-445566.
+
+Erfolgt keine Zahlung, geben wir die Forderung an unseren Rechtsanwalt ab.
+
+Mit freundlichen Grüßen
+Beispiel Inkasso GmbH

@@ -105,4 +105,43 @@ struct SearchIndexTests {
         #expect(snippet.hasSuffix("…"))
         #expect(snippet.contains("needle in the"))
     }
+
+    private func letter(_ folder: String, _ name: String, sender: String, _ day: Int, in f: DomFixture) throws {
+        try f.makeFolder(folder)
+        var details = try f.document(folder, name, state: .filed, text: "Made-up letter \(name)")
+        details.sender = sender
+        details.documentDate = Day(year: 2026, month: 11, day: day)
+        try f.store.write(details)
+    }
+
+    @Test func aTopicTokenFindsItInEveryAreaAtTopicDepthOnly() throws {
+        let f = try DomFixture()
+        try letter("Car/Insurance", "A.pdf", sender: "Kestrel", 2, in: f)
+        try letter("Car/Insurance/Old", "B.pdf", sender: "Kestrel", 1, in: f)
+        try letter("Apartment/Insurance", "C.pdf", sender: "Heimschutz", 3, in: f)
+        try letter("Car/Kestrel/Insurance", "D.pdf", sender: "Kestrel", 4, in: f)
+        try letter("Work/Insurance", "E.pdf", sender: "Kestrel", 5, in: f)
+        try letter("Work/Norvik GmbH/Payroll", "F.pdf", sender: "Norvik", 6, in: f)
+        try letter("Work/Payroll", "G.pdf", sender: "Norvik", 7, in: f)
+        let index = try index(f)
+
+        let insurance = index.search("", token: .topic("insurance"))
+        #expect(insurance.map(\.item.fileName) == ["C.pdf", "A.pdf", "B.pdf"])
+        #expect(insurance.allSatisfy { $0.match == .scope })
+        #expect(index.search("", token: .topic("Payroll")).map(\.item.fileName) == ["F.pdf"])
+    }
+
+    @Test func aSenderTokenIgnoresCaseAndWordsNarrowInsideAToken() throws {
+        let f = try DomFixture()
+        try letter("Car/Insurance", "Policy one.pdf", sender: "Kestrel", 2, in: f)
+        try letter("Apartment/Insurance", "Policy two.pdf", sender: "kestrel", 3, in: f)
+        try letter("Apartment/Insurance", "Other.pdf", sender: "Heimschutz", 4, in: f)
+        let index = try index(f)
+
+        #expect(index.search("", token: .sender("KESTREL")).map(\.item.fileName) == ["Policy two.pdf", "Policy one.pdf"])
+        #expect(index.search("two", token: .sender("Kestrel")).map(\.item.fileName) == ["Policy two.pdf"])
+        #expect(index.search("other", token: .topic("Insurance"), topics: .starter).map(\.item.fileName) == ["Other.pdf"])
+        #expect(index.search("other", token: .sender("Kestrel")).isEmpty)
+        #expect(index.search("").isEmpty)
+    }
 }

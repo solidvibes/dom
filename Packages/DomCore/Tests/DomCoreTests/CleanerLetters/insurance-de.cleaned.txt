@@ -1,0 +1,23 @@
+Beispiel Versicherung AG · [ADDRESS 1] · 50667 Köln
+
+Frau
+[NAME 1]
+[ADDRESS 2]
+
+Versicherungsnummer: [NUMBER 1]
+Geburtsdatum: [BIRTH DATE 1]
+
+Köln, 02.12.2026
+
+Beitragsanpassung Ihrer Hausratversicherung
+
+Sehr geehrte Frau [NAME 2],
+
+Ihr Beitrag zur Hausratversicherung steigt ab dem 01.03.2027 auf 14,90 € monatlich. Sie können den Vertrag mit einer Frist von einem Monat zum 28.02.2027 kündigen.
+
+Der Beitrag wird weiter von Ihrem Konto [IBAN 1] abgebucht. Für die Steuer: Steuer-ID [TAX ID 1], Steuernummer [TAX NUMBER 1].
+
+Fragen? [PHONE 1] oder [EMAIL 1]
+
+Mit freundlichen Grüßen
+Beispiel Versicherung AG

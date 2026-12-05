@@ -1,0 +1,22 @@
+Beispiel Krankenkasse
+Kundenservice
+
+[NAME 1]
+[ADDRESS 1]
+
+Versichertennummer: [NUMBER 1]
+Rentenversicherungsnummer: [NUMBER 2]
+Geb.-Datum: [BIRTH DATE 1]
+
+Hamburg, 20.11.2026
+
+Ihre Kostenübernahme für Physiotherapie
+
+Guten Tag [NAME 1],
+
+wir übernehmen die Kosten für 6 Behandlungen Physiotherapie bis zum 31.03.2027. Ihr Eigenanteil beträgt 10,00 € je Verordnung.
+
+Ihre Ansprechpartnerin ist Frau [NAME 2], Tel. [PHONE 1].
+
+Freundliche Grüße
+Ihre Beispiel Krankenkasse
