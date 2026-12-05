@@ -76,8 +76,18 @@ struct AddresseeCheckTests {
         #expect(!Self.someoneElse("Alex Example", names: ["Alexander Example"]))
     }
 
-    @Test func aLastNameAloneIsNotYours() {
-        #expect(Self.someoneElse("Herrn Example"))
+    @Test func aLastNameAloneOrATitleAloneIsYours() {
+        #expect(!Self.someoneElse("Herrn Example"))
+        #expect(!Self.someoneElse("Frau Dr. Example"))
+        #expect(!Self.someoneElse("Herrn"))
+        #expect(Self.someoneElse("Herrn J. Example"))
+        #expect(Self.someoneElse("Muster"))
+    }
+
+    @Test func aCardNameWrittenLastFirstFits() {
+        #expect(!Self.someoneElse("Herrn A. Example", names: ["Example, Alex"]))
+        #expect(!Self.someoneElse("Alex Example", names: ["Example, Alex"]))
+        #expect(Self.someoneElse("Jamie Example", names: ["Example, Alex"]))
     }
 
     @Test func aOneWordNameFitsAsAWholeWord() {

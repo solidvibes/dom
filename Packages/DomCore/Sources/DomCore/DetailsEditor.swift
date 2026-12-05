@@ -436,7 +436,6 @@ public struct DetailsEditor {
     }
 }
 
-/// The owner's answer to "New car: …?".
 /// What It's for me changed, for its Undo.
 public struct ForYouUndo: Equatable, Sendable {
     public let id: DocumentID
@@ -445,6 +444,7 @@ public struct ForYouUndo: Equatable, Sendable {
     public internal(set) var madeEvent: Bool
 }
 
+/// The owner's answer to "New car: …?".
 public enum CardChoice: Equatable, Sendable {
     case add
     /// "It's the VW Golf".

@@ -64,7 +64,7 @@ final class NotForYouTests: XCTestCase {
         screenshot("It's for me")
 
         undo.tap()
-        XCTAssertTrue(app.buttons["not-for-you-line"].waitForExistence(timeout: 10))
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Asks again where it was; the Inbox line may be scrolled away")
         XCTAssertEqual(try forYou(), "asking")
     }
 
