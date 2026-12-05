@@ -3,8 +3,7 @@ import DomCore
 import SwiftUI
 
 /// How to pay a letter marked To pay, as Dom read it from the text: recipient, IBAN, BIC, reference and amount, each
-/// with a copy button, and the GiroCode a banking app scans. When its two readings hold different IBANs, no GiroCode:
-/// it says to check the letter. A letter paid by direct debit only says so. Dom never pays.
+/// with a copy button, and the GiroCode a banking app scans. A letter paid by direct debit only says so. Dom never pays.
 struct PaymentSection: View {
     let details: DocumentDetails
 
@@ -16,35 +15,54 @@ struct PaymentSection: View {
                         .font(.subheadline)
                         .foregroundStyle(DomTheme.muted)
                         .frame(minHeight: 44)
-                } else if let iban = payment.iban {
-                    if let recipient = payment.recipient ?? details.senderFull ?? details.sender {
-                        CopyRow(title: "Recipient", value: recipient)
-                    }
-                    CopyRow(title: "IBAN", value: PaymentDetails.grouped(iban), copied: iban, monospaced: true)
-                    if let bic = payment.bic {
-                        CopyRow(title: "BIC", value: bic, monospaced: true)
-                    }
-                    if let reference = payment.reference {
-                        CopyRow(title: "Reference", value: reference)
-                    }
-                    if let amount = details.amount {
-                        CopyRow(title: "Amount", value: DomFormat.amount(amount), copied: Self.plain(amount))
-                    }
-                    if payment.readingsDiffer == true {
-                        Label("Dom read two different IBANs on this letter. Check it against the letter.", systemImage: "exclamationmark.triangle")
-                            .font(.subheadline)
-                            .foregroundStyle(DomTheme.ink)
-                            .padding(.vertical, 4)
-                            .accessibilityIdentifier("readings-differ")
-                    } else if let payload = GiroCode.payload(payment, amount: details.amount) {
-                        GiroCodeView(payload: payload)
-                    }
+                } else {
+                    PaymentRows(payment: payment, amount: details.amount, recipient: payment.recipient ?? details.senderFull ?? details.sender)
                 }
             } header: {
                 SectionHeader(title: "Payment")
             }
             .domRows()
         }
+    }
+}
+
+/// The rows of a payment with an IBAN, each with a copy button, then the GiroCode when there is a recipient. When the
+/// letter's two readings hold different IBANs, no GiroCode: it says to check the letter.
+struct PaymentRows: View {
+    let payment: PaymentDetails
+    let amount: Amount?
+    let recipient: String?
+
+    var body: some View {
+        if let iban = payment.iban {
+            if let recipient {
+                CopyRow(title: "Recipient", value: recipient)
+            }
+            CopyRow(title: "IBAN", value: PaymentDetails.grouped(iban), copied: iban, monospaced: true)
+            if let bic = payment.bic {
+                CopyRow(title: "BIC", value: bic, monospaced: true)
+            }
+            if let reference = payment.reference {
+                CopyRow(title: "Reference", value: reference)
+            }
+            if let amount {
+                CopyRow(title: "Amount", value: DomFormat.amount(amount), copied: Self.plain(amount))
+            }
+            if payment.readingsDiffer == true {
+                Label("Dom read two different IBANs on this letter. Check it against the letter.", systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(DomTheme.ink)
+                    .padding(.vertical, 4)
+                    .accessibilityIdentifier("readings-differ")
+            } else if let payload = GiroCode.payload(payment, amount: amount) {
+                GiroCodeView(payload: payload)
+            }
+        }
+    }
+
+    /// Whether the rows end with a GiroCode.
+    static func hasGiroCode(_ payment: PaymentDetails, amount: Amount?) -> Bool {
+        payment.readingsDiffer != true && GiroCode.payload(payment, amount: amount) != nil
     }
 
     /// "84,20" in a German region, "84.20" in a British one: what a banking app's amount field takes.

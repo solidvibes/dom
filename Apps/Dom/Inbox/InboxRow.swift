@@ -16,6 +16,9 @@ struct InboxRow: View {
     /// Before the Mac reads it: where it goes judging by its text (a known number, or one of the owner's rules), and
     /// whether the owner already asked for it to be filed there (`AppModel.firstSort(for:)`).
     var firstSort: (path: FolderPath, isNew: Bool, byRule: Bool, requested: Bool)?
+    /// Before the Mac reads it: what its saved texts say about paying or objecting (`AppModel.findings(for:)`).
+    var findings: TextFindings?
+    @State private var showsPayment = false
 
     var body: some View {
         switch item.status {
@@ -43,13 +46,22 @@ struct InboxRow: View {
         case .beingRead where detailsUnreadable:
             LetterCard(title: item.fileName, thumbnail: Thumbnail(), status: .needsLook("Dom couldn't read this letter's details"))
         case .beingRead, .filed, .ownFile:
-            if let sort = firstSort {
-                let suggestion = (path: sort.path, isNew: sort.isNew)
+            if firstSort != nil || Self.payChip(findings) != nil || findings?.objectBy != nil {
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords)) {
-                    Chip.folder(sort.path.display, isNew: sort.isNew, byRule: sort.byRule)
-                        .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: sort.path), byRule: sort.byRule))
+                    if let sort = firstSort {
+                        let suggestion = (path: sort.path, isNew: sort.isNew)
+                        Chip.folder(sort.path.display, isNew: sort.isNew, byRule: sort.byRule)
+                            .accessibilityLabel(Self.suggestionLabel(suggestion, kind: model.placement.newKind(of: sort.path), byRule: sort.byRule))
+                    }
+                    if let pay = Self.payChip(findings) {
+                        Chip(text: pay.text)
+                            .accessibilityLabel(pay.spoken)
+                    } else if let objectBy = findings?.objectBy {
+                        Chip.toDo("Object by \(DomFormat.day(objectBy))")
+                            .accessibilityLabel("Object by \(Self.spokenDay(objectBy)) if needed.")
+                    }
                 } footer: {
-                    fileWhenNamed(sort)
+                    beingReadFooter
                 }
             } else {
                 LetterCard(title: item.fileName, thumbnail: Thumbnail(id: item.details?.id), status: .beingRead(beingReadWords))
@@ -57,22 +69,68 @@ struct InboxRow: View {
         }
     }
 
-    /// iPhone only: File, or once tapped, that the Mac files it after naming it. None for a folder filing would make.
+    /// iPhone only: File, or once tapped, that the Mac files it after naming it (none for a folder filing would make);
+    /// and Payment details when the letter prints an IBAN and a total or pay-by day.
     @ViewBuilder
-    private func fileWhenNamed(_ sort: (path: FolderPath, isNew: Bool, byRule: Bool, requested: Bool)) -> some View {
+    private var beingReadFooter: some View {
         #if os(iOS)
-        if sort.requested {
+        let payment = Self.paymentToShow(findings)
+        if let sort = firstSort, sort.requested {
             Text("Filing in \(sort.path.display) once your Mac names it")
                 .font(.subheadline)
                 .foregroundStyle(DomTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
-        } else if !sort.isNew, let found = model.firstSorts[item.id] {
-            Button("File in \(sort.path.name)") { Task { await model.filing.fileWhenNamed(item, found) } }
-                .buttonStyle(SecondaryButtonStyle(onCard: true))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHint("Your Mac files it there once it has named it.")
+        }
+        let fileable = firstSort.flatMap { sort in
+            !sort.requested && !sort.isNew ? model.firstSorts[item.id].map { (path: sort.path, found: $0) } : nil
+        }
+        if fileable != nil || payment != nil {
+            FlowLayout {
+                if let fileable {
+                    Button("File in \(fileable.path.name)") { Task { await model.filing.fileWhenNamed(item, fileable.found) } }
+                        .buttonStyle(SecondaryButtonStyle(onCard: true))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHint("Your Mac files it there once it has named it.")
+                }
+                if let payment {
+                    Button("Payment details") { showsPayment = true }
+                        .buttonStyle(SecondaryButtonStyle(onCard: true))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("payment-details")
+                        .sheet(isPresented: $showsPayment) { PaymentSheet(payment: payment, amount: findings?.total) }
+                }
+            }
         }
         #endif
+    }
+
+    /// "€84.20 · pay by 17 Dec", "€84.20" or "Pay by 17 Dec", with its spoken words; none for a direct debit.
+    static func payChip(_ findings: TextFindings?) -> (text: String, spoken: String)? {
+        guard let findings, findings.payment?.directDebit != true else { return nil }
+        switch (findings.total, findings.payBy) {
+        case let (total?, payBy?):
+            return ("\(DomFormat.amount(total)) · pay by \(DomFormat.day(payBy))",
+                    "Amount due \(DomFormat.amount(total)), pay by \(spokenDay(payBy)).")
+        case let (total?, nil):
+            return (DomFormat.amount(total), "Amount due \(DomFormat.amount(total)).")
+        case let (nil, payBy?):
+            return ("Pay by \(DomFormat.day(payBy))", "Pay by \(spokenDay(payBy)).")
+        case (nil, nil):
+            return nil
+        }
+    }
+
+    /// The payment details to show before the Mac reads the letter: an IBAN with a total or pay-by day, no direct debit.
+    static func paymentToShow(_ findings: TextFindings?) -> PaymentDetails? {
+        guard let findings, findings.total != nil || findings.payBy != nil,
+              let payment = findings.payment, payment.iban != nil, payment.directDebit != true else { return nil }
+        return payment
+    }
+
+    /// "17 December"
+    static func spokenDay(_ day: Day) -> String {
+        let date = Calendar.current.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) ?? .now
+        return date.formatted(.dateTime.day().month(.wide))
     }
 
     private var beingReadWords: String {

@@ -123,6 +123,11 @@ final class AppModel {
     private(set) var firstRun: FirstRun?
     /// Where each Being read letter goes judging by its saved text alone, by item ID. Worked out, never stored.
     private(set) var firstSorts: [String: FirstSort] = [:]
+    /// What each Being read letter's saved texts say before the Mac reads it (amount, pay-by day, payment details, last
+    /// day to object), by item ID. Worked out, never stored.
+    private(set) var findings: [String: TextFindings] = [:]
+    /// What each findings was worked out from: the letter's ID, whether its second reading is here, and today.
+    @ObservationIgnored private var findingsKeys: [String: String] = [:]
     /// The owner's filing requests for Inbox letters, by letter ID.
     private(set) var fileRequests: [DocumentID: FileRequest] = [:]
     /// What each first sort was worked out from: the letter's ID and the fingerprints of the rules and the cards' numbers.
@@ -319,14 +324,19 @@ final class AppModel {
         return (place.path, place.isNew, false, false)
     }
 
+    /// Before the Mac reads it: what the letter's saved texts say about paying or objecting.
+    func findings(for item: LibraryItem) -> TextFindings? {
+        item.status == .beingRead ? findings[item.id] : nil
+    }
+
     /// The letter's ID: from its details, else worked out from its file while it waits for the Mac.
     func letterID(of item: LibraryItem) -> DocumentID? {
         item.details?.id ?? letterIDs[item.id]?.id
     }
 
     /// For each Inbox letter the Mac hasn't read yet, one at a time off the main thread: its saved text, else on the
-    /// iPhone the PDF's own text (saved only when no text is there), then where it goes (`firstSorts`). The Mac app
-    /// never reads a PDF here: its reader reads the letter at once.
+    /// iPhone the PDF read two ways (saved only when no text is there), then where it goes (`firstSorts`) and what its
+    /// texts say (`findings`). The Mac app never reads a PDF here: its reader reads the letter at once.
     private func readNewLetters() async {
         guard !isReadingLetters, let library else { return }
         isReadingLetters = true
@@ -336,7 +346,9 @@ final class AppModel {
         let ids = Set(waiting.map(\.id))
         letterIDs = letterIDs.filter { ids.contains($0.key) }
         firstSortKeys = firstSortKeys.filter { ids.contains($0.key) }
+        findingsKeys = findingsKeys.filter { ids.contains($0.key) }
         if firstSorts.keys.contains(where: { !ids.contains($0) }) { firstSorts = firstSorts.filter { ids.contains($0.key) } }
+        if findings.keys.contains(where: { !ids.contains($0) }) { findings = findings.filter { ids.contains($0.key) } }
         guard !waiting.isEmpty else { return }
         let folders = library.folderPaths
         if firstSortPlace?.folders != folders || firstSortPlace?.topics != topics {
@@ -355,19 +367,43 @@ final class AppModel {
             guard folder == self.library?.folder else { return }
             guard let id = await workOutID(of: item) else { continue }
             let key = "\(id.hex)|\(fingerprints)"
-            guard firstSortKeys[item.id] != key else { continue }
+            let today = Day(date: .now)
+            var findingsKey = await findingsKey(id, in: folder, today: today)
+            guard firstSortKeys[item.id] != key || findingsKeys[item.id] != findingsKey else { continue }
             var saved = await Task.detached { DetailsStore(folder: folder).savedText(for: id) }.value
             #if os(iOS)
             if saved == .none, item.details == nil, heartbeat?.reading != id, !unreadableLetters.contains(item.id) {
                 saved = await readText(of: item, id: id, in: folder)
+                findingsKey = await self.findingsKey(id, in: folder, today: today)
             }
             #endif
             guard case .text(let text) = saved else { continue }
-            let sort = await Task.detached { FirstSort.find(text: text, rules: rules, numbers: numbers, cards: cards, placement: placement) }.value
-            guard folder == self.library?.folder else { return }
-            if firstSorts[item.id] != sort { firstSorts[item.id] = sort }
-            firstSortKeys[item.id] = key
+            if firstSortKeys[item.id] != key {
+                let sort = await Task.detached { FirstSort.find(text: text, rules: rules, numbers: numbers, cards: cards, placement: placement) }.value
+                guard folder == self.library?.folder else { return }
+                if firstSorts[item.id] != sort { firstSorts[item.id] = sort }
+                firstSortKeys[item.id] = key
+            }
+            if findingsKeys[item.id] != findingsKey {
+                let url = item.url
+                let found = await Task.detached { () -> TextFindings in
+                    let second: SecondReading? = if case .reading(let reading) = DetailsStore(folder: folder).savedSecondText(for: id) { reading } else { nil }
+                    let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
+                    let scanDay = TextFindings.scanDay(fileCreated: created, today: today)
+                    return TextFindings.find(text: text, second: second, scanDay: scanDay, today: today)
+                }.value
+                guard folder == self.library?.folder else { return }
+                if findings[item.id] != found { findings[item.id] = found }
+                findingsKeys[item.id] = findingsKey
+            }
         }
+    }
+
+    /// "<letter ID>|<second reading here>|<today>": findings are worked out again when one of them changes.
+    private func findingsKey(_ id: DocumentID, in folder: DomFolder, today: Day) async -> String {
+        let url = folder.secondTextURL(for: id)
+        let hasSecond = await Task.detached { FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) }.value
+        return "\(id.hex)|\(hasSecond)|\(today)"
     }
 
     /// The details' ID, else the hash of the file, worked out again only when its size changed.
@@ -385,16 +421,19 @@ final class AppModel {
     }
 
     #if os(iOS)
-    /// Reads the whole PDF (up to 30 pages) and saves its text when none is there yet, an empty one too, so it isn't
-    /// read again. Runs on in the background for a while if the app goes away meanwhile. A PDF that can't be read is
-    /// left until the next launch.
+    /// Reads the whole PDF (up to 30 pages) two ways and saves its text when none is there yet, an empty one too, so it
+    /// isn't read again; then the second reading from the same read, only when this device just wrote the text. Runs on
+    /// in the background for a while if the app goes away meanwhile. A PDF that can't be read is left until the next launch.
     private func readText(of item: LibraryItem, id: DocumentID, in folder: DomFolder) async -> DetailsStore.SavedText {
         let time = BackgroundTime(name: "Read a new letter")
         defer { time.end() }
         let url = item.url
         let text = await Task.detached { () -> String? in
             guard let read = try? await TextReader().read(coordinatedPDFAt: url) else { return nil }
-            _ = try? DetailsStore(folder: folder).addText(read.text, for: id)
+            let store = DetailsStore(folder: folder)
+            if (try? store.addText(read.text, for: id)) == true, let second = read.second {
+                _ = try? store.addSecondText(second, for: id)
+            }
             return read.text
         }.value
         guard let text else {

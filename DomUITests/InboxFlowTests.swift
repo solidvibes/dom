@@ -2,8 +2,9 @@ import XCTest
 
 /// Runs the test app on a copy of `Fixture/Dom` (made-up letters): three ready (one suggesting `Work/Norvik GmbH/Payroll`,
 /// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed and payment details to copy), one that needs a look,
-/// two being read (one of them a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
-/// `Apartment/Insurance`), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
+/// three being read (one a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
+/// `Apartment/Insurance`; one a Lichtwerke bill with a labelled total, pay-by day, recipient and IBAN, whose payment
+/// details the iPhone shows before the Mac reads it; `Fixture/Bills` holds two more bills a test copies in), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
 final class InboxFlowTests: XCTestCase {
     private var folder: URL!
     private var app: XCUIApplication!
@@ -39,7 +40,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(element("Needs a look, 1").exists)
         app.swipeUp()
         app.swipeUp()
-        XCTAssertTrue(element("Being read, 2").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Being read, 3").waitForExistence(timeout: 5))
         XCTAssertTrue(element("Dom couldn't read this one").exists)
         XCTAssertTrue(element("Waiting for the Mac").exists)
         screenshot("Inbox")
@@ -142,6 +143,83 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(file.waitForExistence(timeout: 5))
         XCTAssertFalse(waiting.exists)
         XCTAssertEqual(try fileRequest()["cancelled"] as? Bool, true)
+    }
+
+    func testBillBeingReadShowsWhatToPay() {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        let details = app.buttons["payment-details"]
+        scrollTo(details)
+        XCTAssertTrue(details.waitForExistence(timeout: 30))
+        scrollTo(details)
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Scan 2026-11-04")).firstMatch
+        XCTAssertTrue(card.label.contains("Amount due €84.20, pay by 17 December."))
+        app.swipeUp()
+        screenshot("Bill being read")
+
+        details.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["payment-sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Recipient").exists)
+        XCTAssertTrue(element("Lichtwerke GmbH").exists)
+        XCTAssertTrue(element("DE89 3704 0044 0532 0130 00").exists)
+        let copy = app.buttons["copy-iban"]
+        copy.tap()
+        XCTAssertTrue(copy.staticTexts["Copied"].exists, "Shown for 1.5 seconds after the tap")
+        screenshot("Payment details before the Mac")
+        let code = app.descendants(matching: .any)["giro-code"]
+        scrollTo(code)
+        XCTAssertTrue(code.exists)
+        let line = element("Found on your iPhone. Your Mac adds the rest when it reads the letter.")
+        scrollTo(line)
+        XCTAssertTrue(line.exists)
+        screenshot("GiroCode before the Mac")
+    }
+
+    func testBillsWithoutARecipientOrWithTwoIBANs() throws {
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        app.terminate()
+        try useBill("Scan 2026-11-05 at 10.00.00.pdf")
+        app.launch()
+        let details = app.buttons["payment-details"]
+        scrollTo(details)
+        XCTAssertTrue(details.waitForExistence(timeout: 30))
+        XCTAssertTrue(element("Amount due €312.40.").exists)
+        details.tap()
+        XCTAssertTrue(element("DE02 1203 0000 0000 2020 51").waitForExistence(timeout: 5))
+        XCTAssertFalse(element("Recipient").exists, "No labelled recipient")
+        XCTAssertFalse(app.descendants(matching: .any)["giro-code"].exists)
+        XCTAssertTrue(element("Your Mac adds the recipient and the GiroCode when it reads the letter.").exists)
+        screenshot("Payment details without a GiroCode")
+
+        app.terminate()
+        try useBill("Scan 2026-11-06 at 10.00.00.pdf")
+        app.launch()
+        scrollTo(details)
+        XCTAssertTrue(details.waitForExistence(timeout: 30))
+        XCTAssertTrue(element("Amount due €145.00, pay by 15 January.").exists)
+        details.tap()
+        let differ = app.descendants(matching: .any)["readings-differ"]
+        XCTAssertTrue(differ.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("DE89 3704 0044 0532 0130 00").exists, "The own text's IBAN is kept")
+        XCTAssertFalse(app.descendants(matching: .any)["giro-code"].exists)
+        XCTAssertFalse(element("Your Mac adds").exists)
+        screenshot("Payment details, two IBANs")
+    }
+
+    /// Only this bill from `Fixture/Bills` waits in Inbox with payment details, with any saved texts it comes with.
+    private func useBill(_ name: String) throws {
+        let manager = FileManager.default
+        let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
+        for other in ["Scan 2026-11-04 at 10.00.00.pdf", "Scan 2026-11-05 at 10.00.00.pdf", "Scan 2026-11-06 at 10.00.00.pdf"] {
+            try? manager.removeItem(at: inbox.appending(path: other))
+        }
+        let bills = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/Bills", directoryHint: .isDirectory)
+        try manager.copyItem(at: bills.appending(path: "Inbox").appending(path: name), to: inbox.appending(path: name))
+        let text = folder.appending(path: ".dom/text", directoryHint: .isDirectory)
+        try manager.createDirectory(at: text, withIntermediateDirectories: true)
+        for file in try manager.contentsOfDirectory(at: bills.appending(path: ".dom/text"), includingPropertiesForKeys: nil)
+        where !manager.fileExists(atPath: text.appending(path: file.lastPathComponent).path(percentEncoded: false)) {
+            try manager.copyItem(at: file, to: text.appending(path: file.lastPathComponent))
+        }
     }
 
     /// The one filing request in the fixture copy.
