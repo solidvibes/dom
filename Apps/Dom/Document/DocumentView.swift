@@ -89,6 +89,19 @@ struct DocumentView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(DomTheme.paper)
                 }
+                if details.forYou == .asking {
+                    Section { AddresseeCard(details: details).padding(.vertical, 8) }
+                        .domRows()
+                } else if let line = AddresseeCard.forLine(details) {
+                    Section {
+                        Text(line)
+                            .font(.subheadline)
+                            .foregroundStyle(DomTheme.muted)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .accessibilityIdentifier("for-line")
+                    }
+                    .domRows()
+                }
                 if let question = NumberQuestion(details: details, cards: model.cards) {
                     Section { NumberQuestionCard(question: question) }
                         .domRows()
@@ -150,6 +163,11 @@ struct DocumentView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Read again", systemImage: "arrow.clockwise") { readAgain(details.id) }
                         .disabled(!Self.canReadAgain(details) || isAsking)
+                    if details.forYou == .no {
+                        Button("It's for me", systemImage: "person.crop.circle.badge.checkmark") {
+                            Task { await model.details.answerForYou(.yes, for: details.id) }
+                        }
+                    }
                 }
             }
             #if os(macOS)

@@ -59,9 +59,12 @@ public struct FolderPlacement: Sendable {
     }
 
     /// Ready letters "File all as suggested" would move: their suggested folder exists or is a topic already on the
-    /// list, and no number question is open on them.
+    /// list, no number question is open on them, and they don't ask "Not for you?".
     public func fileableAsSuggested(_ inbox: [LibraryItem]) -> [LibraryItem] {
-        inbox.filter { $0.status == .ready && $0.details?.accountNumber?.isOpen != true && suggestion(for: $0)?.isNew == false }
+        inbox.filter {
+            $0.status == .ready && $0.details?.accountNumber?.isOpen != true && $0.details?.forYou != .asking
+                && suggestion(for: $0)?.isNew == false
+        }
     }
 
     /// The folder Dom Sorter suggested when it read a filed letter again, when that isn't where the letter is.

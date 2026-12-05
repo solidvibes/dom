@@ -1,7 +1,8 @@
 import XCTest
 
-/// Runs the test app on a copy of `Fixture/Dom` (made-up letters): three ready (one suggesting `Work/Norvik GmbH/Payroll`,
-/// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed and payment details to copy), one that needs a look,
+/// Runs the test app on a copy of `Fixture/Dom` (made-up letters): four ready (one suggesting `Work/Norvik GmbH/Payroll`,
+/// a listed topic whose folder isn't made yet; Lichtwerke marked To pay, with a due date that has passed and payment details to copy;
+/// a Sportverein Example letter to Jamie Muster asking "Not for you?", `NotForYouTests`), one that needs a look,
 /// three being read (one a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
 /// `Apartment/Insurance`; one a Lichtwerke bill with a labelled total, pay-by day, recipient and IBAN, whose payment
 /// details the iPhone shows before the Mac reads it; `Fixture/Bills` holds two more bills a test copies in), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
@@ -12,6 +13,7 @@ final class InboxFlowTests: XCTestCase {
     private static let bill = "2026-10-28 · Lichtwerke · Electricity bill · October.pdf"
     private static let tax = "2026-10-20 · Finanzamt · Notice · Tax 2025.pdf"
     private static let payslip = "2026-10-30 · Norvik GmbH · Payslip · October.pdf"
+    private static let notForYou = "2026-11-01 · Sportverein Example · Membership letter · 2027.pdf"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -28,8 +30,8 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testInboxShowsEachKindOfLetter() {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
-        XCTAssertTrue(element("3 letters are ready to file, 1 needs a look.").exists)
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("4 letters are ready to file, 1 needs a look.").exists)
         XCTAssertTrue(element("Payment: to pay.").exists)
         XCTAssertTrue(element("Suggested folder: Apartment").exists)
         XCTAssertTrue(element("Pay Lichtwerke €84.20 by 15").exists)
@@ -38,8 +40,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertFalse(element("Payroll. New topic").exists, "Payroll is on the list, so it isn't new")
         scrollTo(element("Needs a look, 1"))
         XCTAssertTrue(element("Needs a look, 1").exists)
-        app.swipeUp()
-        app.swipeUp()
+        scrollTo(element("Being read, 3"))
         XCTAssertTrue(element("Being read, 3").waitForExistence(timeout: 5))
         XCTAssertTrue(element("Dom couldn't read this one").exists)
         XCTAssertTrue(element("Waiting for the Mac").exists)
@@ -47,7 +48,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testInboxSaysWhatTheMacReaderIsDoing() {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         XCTAssertTrue(element("No Mac reads your letters yet.").exists, "The fixture has no sorter.json and two letters wait")
 
         relaunch(readerState: "reading")
@@ -59,13 +60,13 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Reader line: stuck")
 
         relaunch(readerState: "idle")
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         XCTAssertFalse(element("MacBook Air").exists, "Idle and fine: no line")
         XCTAssertFalse(element("No Mac reads your letters yet.").exists, "The idle sorter.json was written")
     }
 
     func testAddOffersScanAndBrowse() {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         app.descendants(matching: .any)["Add"].tap()
         XCTAssertTrue(app.buttons["Scan"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Browse"].exists)
@@ -86,7 +87,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testAllSortedWhenInboxIsEmpty() throws {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         app.terminate()
         let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
         for file in try FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil) {
@@ -99,7 +100,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testNewLetterGetsItsRuleSuggestionBeforeTheMacReadsIt() throws {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         app.terminate()
         let inbox = folder.appending(path: "Inbox", directoryHint: .isDirectory)
         try FileManager.default.copyItem(at: inbox.appending(path: Self.tax), to: inbox.appending(path: "Scan 2026-11-02 at 08.15.00.pdf"))
@@ -119,7 +120,7 @@ final class InboxFlowTests: XCTestCase {
 
     func testFileANumberLetterBeforeTheMacNamesItThenUndo() throws {
         let file = app.buttons["File in Insurance"]
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         scrollTo(file)
         XCTAssertTrue(file.waitForExistence(timeout: 10))
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Scan 2026-11-03")).firstMatch
@@ -146,7 +147,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testBillBeingReadShowsWhatToPay() {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         let details = app.buttons["payment-details"]
         scrollTo(details)
         XCTAssertTrue(details.waitForExistence(timeout: 30))
@@ -175,7 +176,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testBillsWithoutARecipientOrWithTwoIBANs() throws {
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         app.terminate()
         try useBill("Scan 2026-11-05 at 10.00.00.pdf")
         app.launch()
@@ -257,7 +258,7 @@ final class InboxFlowTests: XCTestCase {
         scrollTo(fileButton)
         XCTAssertTrue(fileButton.isHittable)
         fileButton.tap()
-        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
         XCTAssertTrue(exists("Apartment", renamed))
         XCTAssertFalse(exists("Inbox", Self.bill))
         screenshot("Filed one")
@@ -265,7 +266,7 @@ final class InboxFlowTests: XCTestCase {
 
     func testFileAllAsSuggestedThenUndo() {
         let fileAll = app.buttons["File all as suggested"]
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         scrollTo(fileAll)
         XCTAssertTrue(fileAll.exists)
         fileAll.tap()
@@ -273,10 +274,11 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(exists("Apartment", Self.bill))
         XCTAssertTrue(exists("Bank & Tax", Self.tax))
         XCTAssertTrue(exists("Work/Norvik GmbH/Payroll", Self.payslip), "A topic on the list gets its folder")
+        XCTAssertTrue(exists("Inbox", Self.notForYou), "A letter that asks Not for you? stays")
         screenshot("Filed all")
 
         app.buttons["Undo"].tap()
-        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 4").waitForExistence(timeout: 10))
         XCTAssertTrue(exists("Inbox", Self.bill))
         XCTAssertTrue(exists("Inbox", Self.tax))
         XCTAssertTrue(exists("Inbox", Self.payslip))
@@ -300,7 +302,7 @@ final class InboxFlowTests: XCTestCase {
 
         scrollTo(fileButton)
         fileButton.tap()
-        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
         XCTAssertTrue(exists("Work/Norvik GmbH/Payroll", Self.payslip))
 
         app.descendants(matching: .any)["Tabs"].buttons["Folders"].tap()

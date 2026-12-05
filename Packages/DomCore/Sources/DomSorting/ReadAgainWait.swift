@@ -40,7 +40,7 @@ struct ReadAgainWait: Sendable {
     }
 }
 
-/// The new answer applied to the current details of a letter read again. A payment mark the owner switched, and the
+/// The new answer applied to the current details of a letter read again; its "Not for you?" answer stays. A payment mark the owner switched, and the
 /// to-do with it, stay as they are; so do a number the owner said none of and an answered number link whose card and
 /// section still exist (with the suggestion and labels it gave, unless the new read gives the same link); a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
 /// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
@@ -75,7 +75,9 @@ struct ReadAgainUpdate {
         // Read for cards again too: a filed letter at once (and on a later pass if that can't finish now), any
         // other once it is filed.
         current.cardsRead = nil
-        if current.state == .filed, current.folder != DomFolder.inboxName { current.readCardsAgain = current.readCardsAgain ?? now }
+        if current.state == .filed, current.folder != DomFolder.inboxName, !current.isHeld {
+            current.readCardsAgain = current.readCardsAgain ?? now
+        }
         // Never renamed in Inbox: this is its first real read, so it finishes like one.
         if current.state == .needsLook, current.folder == DomFolder.inboxName, !current.done.renamed {
             current.state = .ready

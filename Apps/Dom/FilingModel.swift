@@ -16,6 +16,8 @@ struct UndoOffer: Identifiable {
     var numberAnswer: NumberAnswerUndo?
     /// A filing request for a letter the Mac hasn't named yet: Undo cancels it, unless the Mac already carried it out.
     var fileRequest: FileRequestUndo?
+    /// "It's for me": Undo puts the question back and removes the reminder and event it made.
+    var forYou: ForYouUndo?
 
     init(filings: [Filing], message: String? = nil) {
         self.filings = filings
@@ -41,6 +43,11 @@ struct UndoOffer: Identifiable {
     init(fileRequest: FileRequestUndo, message: String) {
         self.init(filings: [], message: message)
         self.fileRequest = fileRequest
+    }
+
+    init(forYou: ForYouUndo, message: String) {
+        self.init(filings: [], message: message)
+        self.forYou = forYou
     }
 }
 
@@ -187,7 +194,7 @@ final class FilingModel {
     // MARK: Rule offer
 
     private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, let items = app.library?.items,
+        guard let details = item.details, !details.isHeld, let items = app.library?.items,
               let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules, items: items, cards: app.cards)
         else { return nil }
         return RuleOffer(details: details, kind: check.kind, name: check.name, folder: check.folder, existing: check.existing)
@@ -375,6 +382,10 @@ final class FilingModel {
         }
         if let request = offer.fileRequest {
             await undoFileRequest(request, in: folder)
+            return
+        }
+        if let forYou = offer.forYou {
+            await app.details.undoForYou(forYou)
             return
         }
         if let tidy = offer.tidy {

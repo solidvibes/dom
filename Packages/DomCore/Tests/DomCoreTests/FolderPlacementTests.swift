@@ -74,6 +74,18 @@ struct FolderPlacementTests {
         #expect(placement.fileableAsSuggested(inbox).allSatisfy { $0.details?.accountNumber?.isOpen == false })
     }
 
+    @Test func fileAllSkipsLettersThatAskNotForYou() {
+        func letter(_ forYou: ForYou?) -> LibraryItem {
+            var item = item(suggested: "Car/Insurance")
+            var details = item.details!
+            details.forYou = forYou
+            item = FactsSample.item(details)
+            return item
+        }
+        let fileable = placement.fileableAsSuggested([letter(.asking), letter(.no), letter(.yes), letter(nil)])
+        #expect(fileable.map(\.details?.forYou) == [.no, .yes, nil])
+    }
+
     @Test func moveSuggestionOnlyAfterAReadAgainThatPointsElsewhere() {
         #expect(placement.moveSuggestion(for: item(folder: "Apartment", state: .filed, suggested: "Car/Insurance", reread: true))?.path.path == "Car/Insurance")
         #expect(placement.moveSuggestion(for: item(folder: "Apartment", state: .filed, suggested: "Car/Insurance")) == nil)

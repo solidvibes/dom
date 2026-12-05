@@ -78,6 +78,14 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **Payment details** (iPhone only, next to File, when there is an IBAN and a total or pay-by day, no direct debit) opens a sheet with the Payment rows, each with a copy button, and Done. Recipient only when the letter labels one; a GiroCode only then. "Found on your iPhone. Your Mac adds the rest when it reads the letter." or "Your Mac adds the recipient and the GiroCode when it reads the letter." Two readings with different valid IBANs: no GiroCode, and "Dom read two different IBANs on this letter. Check it against the letter."
 - Reminders stay the Mac's: it makes them when it reads the letter.
 
+### Not for you?
+**Status:** Built (decision of 2026-12-05, "Dom knows me"; how the reader decides: `sorter.md`).
+- A letter Dom Sorter found addressed to someone else (say Jamie Muster) shows a card under its Inbox card and on its letter page: **Not for you?** "This letter is addressed to Jamie Muster. Dom made no reminder and filled no card." with **It's for me** and **Not mine, keep it**. A success haptic on the tap.
+- Inbox says "1 letter asks: Not for you?" ("2 letters ask: …") above the letters until they are answered; tapping it scrolls to the first.
+- While it asks, and after Not mine, the Inbox card shows no payment or to-do chip, and filing it makes no "Always …?" offer. **File all as suggested** skips a letter that asks (it stays in Inbox); filing it by hand works.
+- **It's for me** saves at once and turns the reminder and calendar event on, as the switches do, on the device you tap (none without a to-do or due date, or once the due date has passed). Undo (8 seconds, "Marked as yours") asks again and removes what it made. Dom on the Mac then reads it for cards once it is filed, and its addressee counts as you from then on.
+- **Not mine, keep it** saves at once: the letter stays and files like any other, with no reminder, never read for cards. It shows one muted line "For Jamie Muster", and its letter page's ⋯ menu has **It's for me**.
+
 ## Do / Don't
 - Never move a file without your tap (on the iPhone, File is that tap, carried out by the Mac). Never replace a file.
 - Never touch your own documents that Dom didn't bring in.

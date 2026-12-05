@@ -348,6 +348,45 @@ struct FixtureLetters {
         try cards.write(me)
     }
 
+    /// Writes a ready Inbox letter to Jamie Muster that asks "Not for you?" (Alex Example is the owner): no to-do, no
+    /// due date, so It's for me makes nothing in Reminders or Calendar.
+    /// Run by hand once: `DOM_MAKE_FIXTURE_NOT_FOR_YOU=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_NOT_FOR_YOU"] == "1"))
+    func writeNotForYou() throws {
+        let root = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DomUITests/Fixture/Dom", directoryHint: .isDirectory)
+        let folder = DomFolder(root: root)
+        let date = Self.day(2026, 11, 1)
+        let name = "\(date) · Sportverein Example · Membership letter · 2027.pdf"
+        let url = root.appending(path: "Inbox/\(name)", directoryHint: .notDirectory)
+        let pdf = Self.pdf(lines: [
+            "Sportverein Example (made up)", "Frau Jamie Muster", "Lindenstr. 12, 10115 Berlin", "Mitgliedschaft 2027",
+            "Made-up letter for Dom's tests.",
+        ])
+        try pdf.write(to: url)
+        let id = try DocumentID.of(fileAt: url)
+        let addedAt = ISO8601DateFormatter().date(from: "2026-11-01T09:20:00Z")!
+        var details = DocumentDetails(
+            id: id, state: .ready, folder: DomFolder.inboxName, fileName: name, fileSize: Int64(pdf.count),
+            originalFileName: "Scan 2026-11-01 at 10.20.00.pdf", addedAt: addedAt
+        )
+        details.done = Done(renamed: true, tagged: true, reminder: true, event: true)
+        details.pageCount = 1
+        details.readAt = addedAt.addingTimeInterval(90)
+        details.sender = "Sportverein Example"
+        details.addressee = "Jamie Muster"
+        details.type = "Membership letter"
+        details.subject = "2027"
+        details.documentDate = date
+        details.suggestedFolder = "Other"
+        details.forYou = .asking
+        #expect(AddresseeCheck.isSomeoneElse(addressee: details.addressee, names: ["Alex Example"], rules: SortingRules()))
+        try DetailsStore(folder: folder).write(details)
+        _ = try ThumbnailMaker.makeIfMissing(for: id, fromPDFAt: url, in: folder)
+    }
+
     /// Run by hand after changing `Bills`:
     /// `DOM_MAKE_FIXTURE_BILLS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_BILLS"] == "1"))

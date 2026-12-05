@@ -219,6 +219,33 @@ struct ReadAgainTests {
         #expect(details.toDo == "Pay Lichtwerke €84.20")
     }
 
+    @Test func readAgainKeepsTheAnswerAndAHeldLetterIsNotReadForCards() async throws {
+        let h = try Harness()
+        try NotForYouSorterTests.me(h)
+        try SorterCardTests.car(h)
+        var before = try letter(h, in: "Car", text: "Made-up car insurance policy")
+        before.forYou = .no
+        try DetailsStore(folder: h.folder).write(before)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(details.readAgain == nil)
+        #expect(details.forYou == .no)
+        #expect(details.readCardsAgain == nil && details.cardsRead == nil)
+        #expect(h.model.pickCalls.isEmpty)
+    }
+
+    @Test func aLetterThatNeededALookAsksOnItsFirstRealRead() async throws {
+        let h = try Harness()
+        try NotForYouSorterTests.me(h)
+        let before = try letter(h, in: "Inbox", state: .needsLook)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(details.forYou == .asking)
+        #expect(details.reminder == nil && h.toDo.reminders.isEmpty)
+    }
+
     @Test func aFullReadAgainOfAFiledLetterReadsItForCardsAgain() async throws {
         let h = try Harness()
         let made = try SorterCardTests.car(h)

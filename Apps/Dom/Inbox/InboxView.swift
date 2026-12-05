@@ -75,71 +75,106 @@ struct InboxContent: View {
             ready: ready.count, needsLook: needsLook.count, beingRead: beingRead.count,
             hour: Calendar.current.component(.hour, from: .now)
         )
-        return RouteList {
-            if RuleIdeaCard.isShown(model.filing) {
-                RuleIdeaCard()
-                    .cardRow()
-            }
-            if let sentence {
-                Text(sentence)
-                    .font(.title3)
-                    .foregroundStyle(DomTheme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            if let line = model.readerLine {
-                ReaderLineView(line: line)
+        let asking = ready.filter { $0.details?.forYou == .asking }
+        return ScrollViewReader { proxy in
+            RouteList {
+                if RuleIdeaCard.isShown(model.filing) {
+                    RuleIdeaCard()
+                        .cardRow()
+                }
+                if let sentence {
+                    Text(sentence)
+                        .font(.title3)
+                        .foregroundStyle(DomTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                if let first = asking.first {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(Self.questionID(first), anchor: .center) }
+                    } label: {
+                        Label(Self.askingLine(asking.count), systemImage: "person.crop.circle.badge.questionmark")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(DomTheme.ink)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the first one.")
+                    .accessibilityIdentifier("not-for-you-line")
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-            }
-            if !ready.isEmpty {
-                Section {
-                    ForEach(ready) { item in
-                        let suggestion = model.placement.suggestion(for: item)
-                        RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader, suggestion: suggestion) }
-                            .accessibilityActions {
-                                if let suggestion, !suggestion.isNew {
-                                    Button("File in \(suggestion.path.name)") { Task { await model.filing.file(item, in: suggestion.path) } }
+                }
+                if let line = model.readerLine {
+                    ReaderLineView(line: line)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                if !ready.isEmpty {
+                    Section {
+                        ForEach(ready) { item in
+                            let suggestion = model.placement.suggestion(for: item)
+                            RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader, suggestion: suggestion) }
+                                .accessibilityActions {
+                                    if let suggestion, !suggestion.isNew {
+                                        Button("File in \(suggestion.path.name)") { Task { await model.filing.file(item, in: suggestion.path) } }
+                                    }
                                 }
+                            if let details = item.details, details.forYou == .asking {
+                                AddresseeCard(details: details, onCard: true)
+                                    .id(Self.questionID(item))
+                                    .cardRow()
                             }
+                        }
+                        FileAllButton()
+                    } header: {
+                        SectionHeader(title: "Ready to file", count: ready.count)
                     }
-                    FileAllButton()
-                } header: {
-                    SectionHeader(title: "Ready to file", count: ready.count)
+                }
+                if !needsLook.isEmpty {
+                    Section {
+                        ForEach(needsLook) { item in
+                            RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader) }
+                        }
+                    } header: {
+                        SectionHeader(title: "Needs a look", count: needsLook.count)
+                    }
+                }
+                if !beingRead.isEmpty {
+                    Section {
+                        ForEach(beingRead) { item in
+                            InboxRow(
+                                item: item, reader: model.reader, detailsUnreadable: model.detailsUnreadable(item),
+                                waitsForICloud: model.waitsForICloud(item.details?.id), firstSort: model.firstSort(for: item),
+                                findings: model.findings(for: item)
+                            )
+                                .cardRow()
+                        }
+                    } header: {
+                        SectionHeader(title: "Being read", count: beingRead.count)
+                    }
                 }
             }
-            if !needsLook.isEmpty {
-                Section {
-                    ForEach(needsLook) { item in
-                        RouteCard(.document(item.details!.id)) { InboxRow(item: item, reader: model.reader) }
-                    }
-                } header: {
-                    SectionHeader(title: "Needs a look", count: needsLook.count)
-                }
-            }
-            if !beingRead.isEmpty {
-                Section {
-                    ForEach(beingRead) { item in
-                        InboxRow(
-                            item: item, reader: model.reader, detailsUnreadable: model.detailsUnreadable(item),
-                            waitsForICloud: model.waitsForICloud(item.details?.id), firstSort: model.firstSort(for: item),
-                            findings: model.findings(for: item)
-                        )
-                            .cardRow()
-                    }
-                } header: {
-                    SectionHeader(title: "Being read", count: beingRead.count)
-                }
-            }
+            // Under Reduce Motion rows change in place: a List can't fade a row out without the rows below sliding up.
+            .animation(reduceMotion ? nil : .snappy, value: inbox.map(\.id))
+            .animation(reduceMotion ? nil : .snappy, value: RuleIdeaCard.isShown(model.filing))
+            .animation(reduceMotion ? nil : .snappy, value: model.readerLine)
+            .animation(reduceMotion ? nil : .snappy, value: asking.map(\.id))
+            .refreshable { await model.refresh() }
         }
-        // Under Reduce Motion rows change in place: a List can't fade a row out without the rows below sliding up.
-        .animation(reduceMotion ? nil : .snappy, value: inbox.map(\.id))
-        .animation(reduceMotion ? nil : .snappy, value: RuleIdeaCard.isShown(model.filing))
-        .animation(reduceMotion ? nil : .snappy, value: model.readerLine)
-        .refreshable { await model.refresh() }
+    }
+
+    static func questionID(_ item: LibraryItem) -> String {
+        "not-for-you-\(item.id)"
+    }
+
+    /// "1 letter asks: Not for you?", "2 letters ask: Not for you?"
+    static func askingLine(_ count: Int) -> String {
+        count == 1 ? "1 letter asks: Not for you?" : "\(count) letters ask: Not for you?"
     }
 }
 

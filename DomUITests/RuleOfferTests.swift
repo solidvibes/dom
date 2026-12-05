@@ -29,7 +29,7 @@ final class RuleOfferTests: XCTestCase {
         let fileButton = app.buttons["File in Payroll"]
         scrollTo(fileButton)
         fileButton.tap()
-        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
         XCTAssertFalse(offer.exists)
     }
 
@@ -112,7 +112,7 @@ final class RuleOfferTests: XCTestCase {
         let fileButton = app.buttons["File in Payroll"]
         scrollTo(fileButton)
         fileButton.tap()
-        XCTAssertTrue(element("Ready to file, 2").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("Ready to file, 3").waitForExistence(timeout: 10))
 
         open("Lichtwerke")
         openPicker("Folder: Apartment")

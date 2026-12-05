@@ -34,6 +34,18 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// The "Not for you?" card on the Inbox letter to Jamie Muster, then on its letter page.
+    func testNotForYou() throws {
+        app.buttons["not-for-you-line"].tap()
+        let question = app.descendants(matching: .any)["not-for-you"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        try audit()
+        card("Sportverein Example").tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        try audit()
+    }
+
     func testDocumentNeedsALook() throws {
         let scan = card("Scan 2026-10-30")
         var tries = 0

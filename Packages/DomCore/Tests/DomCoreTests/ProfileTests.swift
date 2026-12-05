@@ -150,6 +150,22 @@ struct ProfileTests {
         #expect(withoutOther.otherNames.isEmpty)
     }
 
+    @Test func addresseesYouSaidAreYoursCountAsYourNames() {
+        func letter(_ n: Int, _ addressee: String, _ forYou: ForYou?) -> LibraryItem {
+            var details = FactsSample.letter(n, folder: "Other", date: nil, facts: nil)
+            details.addressee = addressee
+            details.forYou = forYou
+            return FactsSample.item(details)
+        }
+        let items = [
+            letter(1, "A. Example", .yes), letter(2, "Jamie Muster", .no), letter(3, "Jamie Muster", .asking),
+            letter(4, "ALEX EXAMPLE", .yes), letter(5, "A. Example", .yes), letter(6, "Chris Muster", nil),
+        ]
+        let profile = Profile(cards: [Self.other], items: items, today: Self.today)
+        #expect(profile.names == ["Alex Example", "A. Example"])
+        #expect(Profile(cards: [], items: items, today: Self.today).names == ["A. Example", "ALEX EXAMPLE"])
+    }
+
     @Test func onlyCurrentMeCardsCountAsYou() {
         let past = Self.person("1000000000000008", folder: "Other", body: "## Person\nName: Old Me\n\n## ID card\nNumber: X\n", status: "ended")
         let profile = profile([past, Self.jamie])
