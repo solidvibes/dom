@@ -67,6 +67,8 @@ final class Navigation {
     var upcomingSheetPath: [Route] = []
     #endif
     var searchQuery = ""
+    /// The topic or sender picked in the search field, at most one.
+    var searchTokens: [SearchToken] = []
     /// Settings as a sheet over the iPhone's Inbox (the Mac has its own Settings window).
     var isShowingSettings = false
     var isSearchPresented = false
