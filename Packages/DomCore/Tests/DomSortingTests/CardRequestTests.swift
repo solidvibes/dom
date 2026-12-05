@@ -5,6 +5,7 @@ import Testing
 
 struct CardRequestTests {
     static let today = Day(year: 2026, month: 11, day: 29)!
+    static let now = Date(timeIntervalSince1970: 1_793_481_243)
 
     let temp: TempFolder
     let cards: CardStore
@@ -91,5 +92,68 @@ struct CardRequestTests {
         )
         #expect(request.fields.map(\.key) == ["makeAndModel", "plate", "vin", "firstRegistration"])
         #expect(request.fields.allSatisfy { !$0.isIdentity })
+    }
+
+    // MARK: Existing cards grow
+
+    /// Other's Me card as made before Address and Number: the ID papers hold only Expires on.
+    func oldMe() throws -> Card {
+        var me = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: "Other")
+        #expect(me.file.sections.map(\.heading) == ["Person", "Address", "Passport", "ID card", "Driving licence"])
+        _ = me.file.removeSection(at: try #require(me.slot("address")).file.line)
+        me.file = CardFile(text: me.file.lines.filter { !$0.hasPrefix("Number:") }.joined())
+        return try cards.write(me)
+    }
+
+    @Test func aCardsMissingStarterSectionsAreOffered() throws {
+        let me = try oldMe()
+        let request = CardPickRequest(topFolder: "Other", cards: [me], kind: .person, today: Self.today)
+        #expect(request.sectionChoices == ["Person", "Passport", "ID card", "Driving licence", "Address", "Address (another)", "none"])
+    }
+
+    @Test func aPersonCardsChoiceSaysItsName() throws {
+        var me = try oldMe()
+        let unnamed = CardPickRequest(topFolder: "Other", cards: [me], kind: .person, today: Self.today)
+        #expect(unnamed.cardChoices == ["1 Me", "new", "none"])
+        me.file.setValue("Alex Example", atLine: try #require(me.slot("person")?.field("name")).line)
+        var jamie = try cards.create(kind: .person, title: "Jamie Muster", inTopFolder: "Other")
+        jamie.file.setValue("Jamie Muster", atLine: try #require(jamie.slot("person")?.field("name")).line)
+        let named = CardPickRequest(topFolder: "Other", cards: [me, jamie], kind: .person, today: Self.today)
+        #expect(named.cardChoices == ["1 Me (Alex Example)", "2 Jamie Muster", "new", "none"])
+    }
+
+    @Test func aRemovedSectionIsNotOffered() throws {
+        var me = try oldMe()
+        me.sources.slots["address·lindenstr12"] = CardSources.Slot(updated: Self.now)
+        me.sources.slots["address·lindenstr12"]?.removed = Self.now
+        let line = try #require(me.slot("passport")).file.line
+        _ = me.file.removeSection(at: line)
+        me.sources.slots["passport"] = CardSources.Slot(updated: Self.now)
+        me.sources.slots["passport"]?.removed = Self.now
+        let request = CardPickRequest(topFolder: "Other", cards: [me], kind: .person, today: Self.today)
+        #expect(request.sectionChoices == ["Person", "ID card", "Driving licence", "none"])
+    }
+
+    @Test func theFieldsQuestionAsksOnlyTheNewLinesASectionLacks() throws {
+        let me = try oldMe()
+        let request = CardReader.fieldsRequest(heading: "ID card", card: me, cards: [me], kind: .person, today: Self.today)
+        #expect(request.fields.filter { !$0.isIdentity }.map(\.key) == ["expiresOn", "number"])
+        #expect(request.systemPrompt.contains("  - number: the document's number (Ausweisnummer, Passnummer, Führerscheinnummer, Dokumentennummer). Text or null."))
+
+        let address = CardReader.fieldsRequest(heading: "Address", card: me, cards: [me], kind: .person, today: Self.today)
+        #expect(address.fields.filter { !$0.isIdentity }.map(\.key) == ["address", "movedIn", "movedOut"])
+        #expect(address.systemPrompt.contains("  - address: the person's current registered address"))
+        #expect(address.systemPrompt.contains("  - movedIn: the day the person moved in (Einzug, Einzugsdatum, seit). YYYY-MM-DD or null."))
+
+        var typed = me
+        typed.file.addField("No.", value: "L01X00T47", toSectionAt: try #require(me.slot("idCard")).file.line)
+        let renamed = CardReader.fieldsRequest(heading: "ID card", card: typed, cards: [typed], kind: .person, today: Self.today)
+        #expect(renamed.fields.filter { !$0.isIdentity }.map(\.key) == ["expiresOn", "No.", "number"], "A label Dom never wrote is the owner's")
+
+        var deleted = me
+        deleted.sources.slots["idCard"] = CardSources.Slot(updated: Self.now)
+        deleted.sources.slots["idCard"]?.fields["number"] = CardSources.FieldSource(wrote: ["L01X00T47"])
+        let gone = CardReader.fieldsRequest(heading: "ID card", card: deleted, cards: [deleted], kind: .person, today: Self.today)
+        #expect(gone.fields.filter { !$0.isIdentity }.map(\.key) == ["expiresOn"], "A line Dom wrote and the owner deleted stays deleted")
     }
 }

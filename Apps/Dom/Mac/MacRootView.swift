@@ -3,7 +3,7 @@ import DomCore
 import SwiftUI
 
 enum SidebarItem: Hashable {
-    case inbox, upcoming, search
+    case inbox, upcoming, search, me
     case folder(String)
     case label(String)
     case paperCopies
@@ -71,6 +71,9 @@ struct MacRootView: View {
                     .tag(SidebarItem.upcoming)
                 Label("Search", systemImage: "magnifyingglass")
                     .tag(SidebarItem.search)
+                Label("Me", systemImage: "person.crop.circle")
+                    .tag(SidebarItem.me)
+                    .accessibilityIdentifier("sidebar-me")
             }
             Section("Folders") {
                 ForEach(library?.folderNames ?? [], id: \.self) { name in
@@ -132,6 +135,8 @@ struct MacRootView: View {
             SearchContent()
                 .navigationTitle("Search")
                 .searchField()
+        case .me:
+            MeView()
         case .folder(let name):
             FolderDetailView(name: name)
         case .label(let name):

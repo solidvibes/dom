@@ -59,7 +59,7 @@ public struct CardQuestion: Codable, Equatable, Sendable {
 
     /// Letters with the same normalised identity show as one question.
     public var group: String {
-        let identity = kind.identityKeys.lazy.compactMap { self.identity[$0].map(Card.normalised) }.first { !$0.isEmpty }
+        let identity = kind.identityKeys.lazy.compactMap { key in self.identity[key].map { Card.identityText($0, key: key) } }.first { !$0.isEmpty }
         return "\(kind.rawValue)·\(identity ?? Card.normalised(title))"
     }
 
@@ -107,7 +107,7 @@ public enum CardFiller {
         let ordered = cards.filter(\.status.isCurrent) + cards.filter { !$0.status.isCurrent }
         return ordered.first { card in
             for key in kind.identityKeys {
-                guard let mine = card.identity(key), let theirs = identity[key].map(Card.normalised), !theirs.isEmpty else { continue }
+                guard let mine = card.identity(key), let theirs = identity[key].map({ Card.identityText($0, key: key) }), !theirs.isEmpty else { continue }
                 return mine == theirs
             }
             return false
@@ -117,7 +117,7 @@ public enum CardFiller {
     static func differs(_ card: Card, _ identity: [String: String]) -> Bool {
         guard let kind = card.kind else { return false }
         for key in kind.identityKeys {
-            guard let mine = card.identity(key), let theirs = identity[key].map(Card.normalised), !theirs.isEmpty else { continue }
+            guard let mine = card.identity(key), let theirs = identity[key].map({ Card.identityText($0, key: key) }), !theirs.isEmpty else { continue }
             return mine != theirs
         }
         return false
@@ -134,6 +134,7 @@ public enum CardFiller {
             fillSlot(&card, at: slot.file.line, values: reading.identity, letter: reading.letter, now: now)
         }
         if let line = sectionLine(for: reading, in: &card) {
+            addNewLines(&card, at: line, values: reading.values)
             fillSlot(&card, at: line, values: reading.values, letter: reading.letter, now: now)
         } else if !reading.values.isEmpty {
             var slot = card.sources.slots[reading.slot] ?? CardSources.Slot(updated: now)
@@ -188,11 +189,15 @@ public enum CardFiller {
     }
 
     /// The section a reading fills. A repeatable section is picked by its identity (IBAN, what): the instance with
-    /// that identity, else one with none yet, else a new instance at the end of the card.
+    /// that identity, else one with none yet, else a new instance at the end of the card. A starter section the card
+    /// lacks is added at its end, unless the owner removed it; a removed instance is never added again.
     private static func sectionLine(for reading: CardReading, in card: inout Card) -> Int? {
         let key = reading.slot.components(separatedBy: "·")[0]
         guard !reading.slot.hasPrefix("own·"), let section = CardSections.section(key), let instanceField = section.instanceField else {
-            return card.slot(reading.slot)?.file.line
+            if let slot = card.slot(reading.slot) { return slot.file.line }
+            guard !reading.values.isEmpty, let section = card.missingStarterSections.first(where: { $0.key == reading.slot }) else { return nil }
+            card.file.addSection(section.name, labels: section.fields.map(\.label))
+            return card.file.sections.last?.line
         }
         // An instance named for another bank is never filled with this one's values.
         let keyValue = section.keyField.flatMap { reading.values[$0] }
@@ -210,9 +215,19 @@ public enum CardFiller {
         if let match = instances.first(where: { $0.field(instanceField)?.text.map(Card.normalised) == identity }) ?? unnamed {
             return match.file.line
         }
+        guard card.sources.slots["\(key)·\(identity)"].map(\.wasTakenOff) != true, !instances.isEmpty || !card.isRemoved(key) else { return nil }
         let name = reading.values[section.keyField ?? instanceField] ?? reading.values[instanceField]!
         card.file.addSection("\(section.name)\(CardFile.instanceSeparator)\(name)", labels: section.fields.map(\.label))
         return card.file.sections.last?.line
+    }
+
+    /// A line for a field new to the catalogue that the answer fills, as Dom's own; never one the owner deleted or
+    /// renamed (Dom wrote it before).
+    private static func addNewLines(_ card: inout Card, at line: Int, values: [String: String]) {
+        guard let slot = card.slots.first(where: { $0.file.line == line }) else { return }
+        for field in slot.missingNewFields where values[field.key] != nil {
+            card.file.addField(field.label, value: "", toSectionAt: line)
+        }
     }
 
     private static func fillSlot(_ card: inout Card, at line: Int, values: [String: String], letter: CardLetter, now: Date) {
@@ -243,7 +258,9 @@ public enum CardFiller {
         // A plate or address counts as the same however it is spelled.
         let identityKeys = card.kind.map { Set($0.identityKeys) } ?? []
         let same = { (new: String, field: CardField) in
-            identityKeys.contains(field.id) ? Card.normalised(new) == Card.normalised(field.text!) : CardField.same(new, field.text!, type: field.type)
+            identityKeys.contains(field.id)
+                ? Card.identityText(new, key: field.id) == Card.identityText(field.text!, key: field.id)
+                : CardField.same(new, field.text!, type: field.type)
         }
         for field in slot.fields {
             guard let new = values[field.id] else { continue }
@@ -318,5 +335,38 @@ public enum CardFiller {
         let firstWord = { (text: String) in Card.normalised(text.split { $0.isWhitespace || $0 == "-" }.first.map(String.init) ?? "") }
         let first = firstWord(lhs)
         return first.count >= 3 && first == firstWord(rhs)
+    }
+}
+
+extension Card {
+    /// The kind's starter sections for its top folder that the card lacks, except one the owner took off (its key or
+    /// any of its `key·*` instances): the card step may add them as Dom's own.
+    public var missingStarterSections: [CardSection] {
+        guard let kind else { return [] }
+        let onCard = Set(slots.compactMap(\.section?.key))
+        return kind.starterSections(topFolder: topFolder)
+            .filter { !onCard.contains($0) && !isRemoved($0) }
+            .compactMap { CardSections.section($0) }
+    }
+
+    /// The owner took the section with this key, or one of its instances, off the card.
+    func isRemoved(_ key: String) -> Bool {
+        sources.slots.contains { $0.value.wasTakenOff && $0.key.components(separatedBy: "·")[0] == key }
+    }
+}
+
+extension CardSources.Slot {
+    /// For a section not on the card: removed in the app, or deleted or renamed by hand after Dom wrote to it.
+    var wasTakenOff: Bool { removed != nil || !fields.isEmpty }
+}
+
+extension CardSlot {
+    /// Fields new to the catalogue that the section has no line for and Dom never wrote: a line Dom wrote and the
+    /// owner deleted or renamed stays as he left it.
+    public var missingNewFields: [FactField] {
+        guard let section else { return [] }
+        return section.addedFields
+            .filter { field($0) == nil && sources?.fields[$0] == nil }
+            .compactMap { section.field($0) }
     }
 }

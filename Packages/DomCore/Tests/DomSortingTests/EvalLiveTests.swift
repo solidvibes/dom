@@ -172,6 +172,22 @@ struct EvalLiveTests {
             "Entwurmung                        12,30 EUR", "Rechnungsbetrag                   95,00 EUR", "",
             "Bitte überweisen Sie den Betrag bis zum 07.12.2026.", "IBAN DE44 7001 0080 0123 4567 89",
         ], newTopicIn: "Other"),
+        EvalLetter(id: "18 Meldebescheinigung", folders: ["Other"], sender: "Bürgeramt", marks: ["none"], lines: [
+            "Landeshauptstadt Musterstadt", "Bürgeramt Mitte · Rathausplatz 1 · 10115 Berlin", "",
+            "Herrn Alex Example", "Lindenstr. 12", "10115 Berlin", "", "Berlin, 02.08.2023", "",
+            "Meldebescheinigung (einfache Meldebescheinigung nach § 18 Abs. 1 BMG)", "",
+            "Familienname: Example", "Vornamen: Alex", "Geburtsdatum: 14.05.1990",
+            "Anschrift: Lindenstr. 12, 10115 Berlin", "Einzugsdatum: 01.08.2023", "Wohnungsstatus: alleinige Wohnung",
+            "Bisherige Wohnung: Hauptstraße 3, 86150 Augsburg", "",
+            "Diese Bescheinigung wurde maschinell erstellt und ist ohne Unterschrift gültig.",
+        ], newTopicIn: "Other"),
+        EvalLetter(id: "19 ID card copy", folders: ["Other"], sender: "", marks: ["none"], lines: [
+            "BUNDESREPUBLIK DEUTSCHLAND", "PERSONALAUSWEIS / IDENTITY CARD / CARTE D'IDENTITÉ", "",
+            "Name / Surname: EXAMPLE", "Vornamen / Given names: ALEX", "Geburtstag / Date of birth: 14.05.1990",
+            "Staatsangehörigkeit / Nationality: DEUTSCH", "Gültig bis / Date of expiry: 03.03.2031",
+            "Ausweisnummer / Document number: L01X00T47", "",
+            "Anschrift / Address: LINDENSTR. 12, 10115 BERLIN", "Ausstellende Behörde: Stadt Musterstadt",
+        ], newTopicIn: "Other"),
     ]
 
     @Test func evalLetters() async throws {

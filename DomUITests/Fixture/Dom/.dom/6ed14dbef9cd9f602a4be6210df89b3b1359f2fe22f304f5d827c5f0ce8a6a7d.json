@@ -1,0 +1,24 @@
+{
+  "addedAt" : "2023-08-02T10:05:00Z",
+  "cardsRead" : "2026-11-30T09:00:00Z",
+  "documentDate" : "2023-08-02",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2023-08-02 · Bürgeramt Mitte · Registration certificate · Lindenstr. 12.pdf",
+  "fileSize" : 787,
+  "folder" : "Other",
+  "id" : "6ed14dbef9cd9f602a4be6210df89b3b1359f2fe22f304f5d827c5f0ce8a6a7d",
+  "originalFileName" : "Scan 2023-08-02 at 10.00.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2023-08-02T10:05:00Z",
+  "schema" : 1,
+  "sender" : "Bürgeramt Mitte",
+  "state" : "filed",
+  "subject" : "Lindenstr. 12",
+  "suggestedFolder" : "Other",
+  "type" : "Registration certificate"
+}

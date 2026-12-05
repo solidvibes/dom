@@ -295,6 +295,59 @@ struct FixtureLetters {
         #expect(charges.payment?.readingsDiffer == true)
     }
 
+    /// Writes Other's Me card the Me page UI tests read: Alex Example and Lindenstr. 12 (moved in 1 Aug 2023) from a
+    /// made-up Meldebescheinigung filed in Other, an earlier address in Augsburg and the ID card the owner typed.
+    /// Run by hand once: `DOM_MAKE_FIXTURE_ME=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_ME"] == "1"))
+    func writeMe() throws {
+        let root = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "DomUITests/Fixture/Dom", directoryHint: .isDirectory)
+        let folder = DomFolder(root: root)
+        let cards = CardStore(folder: folder)
+        #expect(cards.cards(inTopFolder: "Other").isEmpty, "Starts from a fixture without a Me card")
+        let date = Self.day(2023, 8, 2)
+        let name = "\(date) · Bürgeramt Mitte · Registration certificate · Lindenstr. 12.pdf"
+        let url = root.appending(path: "Other/\(name)", directoryHint: .notDirectory)
+        let pdf = Self.pdf(lines: ["Bürgeramt Mitte (made up)", "Meldebescheinigung, Alex Example", "Lindenstr. 12, 10115 Berlin", "Einzugsdatum: 01.08.2023", "Made-up letter for Dom's tests."])
+        try pdf.write(to: url)
+        let id = try DocumentID.of(fileAt: url)
+        let addedAt = ISO8601DateFormatter().date(from: "2023-08-02T10:05:00Z")!
+        let now = ISO8601DateFormatter().date(from: "2026-11-30T09:00:00Z")!
+        var details = DocumentDetails(
+            id: id, state: .filed, folder: "Other", fileName: name, fileSize: Int64(pdf.count),
+            originalFileName: "Scan 2023-08-02 at 10.00.00.pdf", addedAt: addedAt
+        )
+        details.done = Done(renamed: true, tagged: true, reminder: true, event: true)
+        details.pageCount = 1
+        details.readAt = addedAt
+        details.sender = "Bürgeramt Mitte"
+        details.type = "Registration certificate"
+        details.subject = "Lindenstr. 12"
+        details.documentDate = date
+        details.suggestedFolder = "Other"
+        details.cardsRead = now
+        try DetailsStore(folder: folder).write(details)
+        _ = try ThumbnailMaker.makeIfMissing(for: id, fromPDFAt: url, in: folder)
+
+        var me = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: "Other")
+        let letter = CardLetter(details: details)
+        me = CardFiller.fill(me, with: CardReading(letter: letter, slot: "person", values: ["name": "Alex Example"]), now: now)
+        me = CardFiller.fill(me, with: CardReading(letter: letter, slot: "address", values: [
+            "address": "Lindenstr. 12, 10115 Berlin", "movedIn": "2023-08-01",
+        ]), now: now)
+        me.file.addSection("Address · Hauptstraße 3, Augsburg", labels: ["Address", "Moved in", "Moved out"])
+        let earlier = try #require(me.slots.last)
+        for (key, value) in [("address", "Hauptstraße 3, Augsburg"), ("movedIn", "2018-04-01"), ("movedOut", "2023-07-31")] {
+            me.file.setValue(value, atLine: try #require(earlier.field(key)).line)
+        }
+        let idCard = try #require(me.slot("idCard"))
+        me.file.setValue("L01X00T47", atLine: try #require(idCard.field("number")).line)
+        me.file.setValue("2031-03-03", atLine: try #require(idCard.field("expiresOn")).line)
+        try cards.write(me)
+    }
+
     /// Run by hand after changing `Bills`:
     /// `DOM_MAKE_FIXTURE_BILLS=1 swift test --package-path Packages/DomCore --filter FixtureLetters`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DOM_MAKE_FIXTURE_BILLS"] == "1"))

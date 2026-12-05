@@ -104,8 +104,14 @@ public struct Card: Equatable, Sendable {
         guard let kind, let section = kind.identitySection, let slot = slots.first(where: { $0.section?.key == section }),
               let text = slot.field(key)?.text
         else { return nil }
-        let normalised = Card.normalised(text)
+        let normalised = Card.identityText(text, key: key)
         return normalised.isEmpty ? nil : normalised
+    }
+
+    /// An identity value as compared: normalised, and a name's words in any order ("EXAMPLE ALEX" is Alex Example).
+    public static func identityText(_ text: String, key: String) -> String {
+        guard key == "name" else { return normalised(text) }
+        return text.split { !$0.isLetter && !$0.isNumber }.map { normalised(String($0)) }.sorted().joined()
     }
 
     /// Letters and digits only, lowercased: `M-AB 1234` and `m ab1234` are the same plate.
