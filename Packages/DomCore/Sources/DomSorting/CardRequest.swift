@@ -13,13 +13,13 @@ public struct CardPickRequest: Sendable {
     /// The owner's note on the top folder.
     public let topFolderNote: String?
     public let kind: CardKind?
-    /// "1 VW Golf · M-AB 1234", "2 Opel Corsa · M-XY 99 (sold 2023)", then "new" when the folder makes cards, then
-    /// "none".
+    /// "1 VW Golf · M-AB 1234", "2 Opel Corsa · M-XY 99 (sold 2023)", "1 Me (Alex Example)", then "new" when the folder
+    /// makes cards, then "none".
     public let cardChoices: [String]
     /// The card behind each numbered choice, in order.
     public let cardIDs: [CardID]
-    /// The cards' headings as written, each once (or, with no cards yet, the kind's starter sections), one
-    /// "<section> (another)" per repeatable section, then "none".
+    /// The cards' headings as written, each once, then the starter sections a card lacks and the owner didn't remove
+    /// (with no cards yet, the kind's starter sections), one "<section> (another)" per repeatable section, then "none".
     public let sectionChoices: [String]
     public let today: Day
 
@@ -30,9 +30,9 @@ public struct CardPickRequest: Sendable {
         self.today = today
         cardIDs = cards.map(\.id)
         cardChoices = cards.enumerated().map { index, card in
-            "\(index + 1) \(card.title)\(Self.pastNote(card.status))"
+            "\(index + 1) \(card.title)\(Self.nameNote(card))\(Self.pastNote(card.status))"
         } + (kind == nil ? [] : [Self.new]) + [Self.none]
-        var headings: [String] = cards.flatMap { $0.file.sections.map(\.heading) }
+        var headings: [String] = cards.flatMap { $0.file.sections.map(\.heading) } + cards.flatMap { $0.missingStarterSections.map(\.name) }
         if cards.isEmpty, let kind {
             headings = kind.starterSections(topFolder: topFolder).compactMap { CardSections.section($0)?.name }
         }
@@ -46,6 +46,14 @@ public struct CardPickRequest: Sendable {
             }
         }
         sectionChoices = choices + repeatable.map { $0 + Self.another } + [Self.none]
+    }
+
+    /// " (Alex Example)" for a person card titled otherwise: a small model doesn't take "Me" for the letter's addressee.
+    private static func nameNote(_ card: Card) -> String {
+        guard card.kind == .person, let name = card.slot("person")?.field("name")?.text,
+              name.caseInsensitiveCompare(card.title) != .orderedSame
+        else { return "" }
+        return " (\(name))"
     }
 
     /// " (sold 2023)" for a past card.
@@ -128,6 +136,8 @@ public struct CardFieldsRequest: Sendable {
     }
 
     public let heading: String
+    /// The catalogue section's key; `nil` for one the owner added.
+    public let sectionKey: String?
     /// "VW Golf · M-AB 1234", or "a new car".
     public let about: String
     public let fields: [Field]
@@ -137,6 +147,7 @@ public struct CardFieldsRequest: Sendable {
     /// owner added.
     public init(heading: String, about: String, section: CardSection?, labels: [String], kind: CardKind?, today: Day) {
         self.heading = heading
+        sectionKey = section?.key
         self.about = about
         self.today = today
         var fields: [Field] = []
@@ -158,7 +169,7 @@ public struct CardFieldsRequest: Sendable {
 
     public var systemPrompt: String {
         let lines = fields.map { field in
-            "  - \(field.key): \(field.type == nil ? "\(field.label), as written." : Self.hint(field.key)) \(Self.format(field.type))"
+            "  - \(field.key): \(field.type == nil ? "\(field.label), as written." : Self.hint(field.key, section: sectionKey)) \(Self.format(field.type))"
         }.joined(separator: "\n")
         return """
         You read one letter or document for Dom, the owner's personal home organiser, and write down what it says for \
@@ -223,8 +234,10 @@ public struct CardFieldsRequest: Sendable {
         }
     }
 
-    private static func hint(_ key: String) -> String {
+    private static func hint(_ key: String, section: String?) -> String {
         switch key {
+        case "address" where section == "address":
+            "the person's current registered address (street, number, postcode, town), never an earlier one."
         case "insurer": "the insurance company's short name, as on the letterhead."
         case "covers": "what it insures, in lowercase English words (for example car, home contents, liability)."
         case "policyNumber": "the policy number."
@@ -262,6 +275,9 @@ public struct CardFieldsRequest: Sendable {
         case "iban": "the IBAN."
         case "employer": "the employer's company name."
         case "expiresOn": "the day it expires."
+        case "number": "the document's number (Ausweisnummer, Passnummer, Führerscheinnummer, Dokumentennummer)."
+        case "movedIn": "the day the person moved in (Einzug, Einzugsdatum, seit)."
+        case "movedOut": "the day the person moved out of it, only when printed (Auszug, Auszugsdatum, bisherige Wohnung … bis)."
         default: "as written."
         }
     }

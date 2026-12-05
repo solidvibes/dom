@@ -523,6 +523,11 @@ final class AppModel {
         return ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
     }
 
+    /// What the cards know about the owner, for the Me page and search; worked out from `cards`, never stored.
+    var profile: Profile {
+        Profile(cards: cards, items: library?.items ?? [], today: Day(date: .now))
+    }
+
     /// A folder home from the top folder's cards and the folder's letters.
     func cardsHome(_ path: String) -> CardsHome {
         CardsHome(path: path, items: library?.items ?? [], cards: cards, cardsSince: heartbeat?.cardsSince, today: Day(date: .now))

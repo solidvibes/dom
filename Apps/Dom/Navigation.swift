@@ -36,13 +36,15 @@ enum Route: Hashable {
     case folder(String)
     case label(String)
     case paperCopies
+    /// The Me page: what the cards know about the owner.
+    case me
     /// Upcoming's focus day, pushed from Week or Month on the iPhone.
     case day
 
     /// On the Mac a list (a folder, a label, To put away) opens in the middle column; a letter or a flight on the right.
     var isList: Bool {
         switch self {
-        case .folder, .label, .paperCopies: true
+        case .folder, .label, .paperCopies, .me: true
         case .document, .card, .flight, .day: false
         }
     }

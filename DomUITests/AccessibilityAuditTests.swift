@@ -173,6 +173,17 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// The Me page from Inbox's initials button, at the top and scrolled down.
+    func testMePage() throws {
+        app.buttons["me-button"].tap()
+        XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["me-row"].firstMatch.waitForExistence(timeout: 5))
+        try audit()
+        app.swipeUp()
+        app.swipeUp()
+        try audit()
+    }
+
     /// Car's home on cards: To check, the VW Golf and Coming up, at the top and scrolled down.
     func testFolderHome() throws {
         openCar()
@@ -405,6 +416,10 @@ final class AccessibilityAuditTests: XCTestCase {
         case .button where ["Edit", "Done", "Cancel", "Save", "Add", "Open PDF"].contains(element.label) && app.navigationBars.buttons[element.label].exists:
             // Measured against the bar's glass edge: it fails even as black on white. Any bar: with a sheet over
             // Settings, the first bar is the one behind it.
+            return true
+        case .button where element.frame.minY < top.frame.maxY && !top.buttons[element.label].exists:
+            // A row read as one button (the Me page's) scrolled (even partly) under the top bar, faded on purpose
+            // by the system's scroll edge effect, like the text below.
             return true
         case .searchField:
             // The system search field's grey placeholder.

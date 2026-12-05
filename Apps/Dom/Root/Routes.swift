@@ -16,6 +16,7 @@ struct RouteView: View {
         case .folder(let name): FolderDetailView(name: name)
         case .label(let name): LabelView(name: name)
         case .paperCopies: PaperCopiesView()
+        case .me: MeView()
         case .day:
             DayView()
                 .navigationTitle("Day")
