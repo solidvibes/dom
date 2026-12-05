@@ -31,7 +31,8 @@ struct MeRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
+            .accessibilityLabel(title)
+            .accessibilityValue(spokenValues)
             .accessibilityHint("Opens the card at this section.")
             .accessibilityAddTraits(.isButton)
             .accessibilityActions {
@@ -57,9 +58,9 @@ struct MeRow: View {
         entry.fields.map { "\($0.label): \(CardWords.values([$0]))" }
     }
 
-    /// "ID card. Number: L01X00T47. Expires on: 3 Mar 2031."
-    private var spoken: String {
-        ([title] + entry.fields.map { "\($0.label): \(CardWords.values([$0], spoken: true))" }).map { $0 + "." }.joined(separator: " ")
+    /// "Number: L01X00T47. Expires on: 3 Mar 2031.", read after the title.
+    private var spokenValues: String {
+        entry.fields.map { "\($0.label): \(CardWords.values([$0], spoken: true))." }.joined(separator: " ")
     }
 
     @ViewBuilder

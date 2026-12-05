@@ -29,12 +29,12 @@ final class MeTests: XCTestCase {
         button.tap()
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 5))
         XCTAssertTrue(element("Alex Example").exists)
-        XCTAssertTrue(row("ID card. Number: L01X00T47. Expires on: 3 Mar 2031.").exists)
-        XCTAssertTrue(row("Lindenstr. 12, 10115 Berlin. Moved in: 1 Aug 2023.").exists)
-        XCTAssertTrue(row("Hauptstraße 3, Augsburg. Moved in: 1 Apr 2018. Moved out: 31 Jul 2023.").exists)
-        XCTAssertTrue(row("VW Golf. Plate: K-AB 1234.").exists)
-        XCTAssertTrue(row("Opel Corsa · sold 2023").exists)
-        XCTAssertTrue(row("Lindenstr. 12. Address: Lindenstr. 12, 10115 Berlin").exists)
+        XCTAssertTrue(row("ID card", value: "Number: L01X00T47. Expires on: 3 Mar 2031.").exists)
+        XCTAssertTrue(row("Lindenstr. 12, 10115 Berlin", value: "Moved in: 1 Aug 2023.").exists)
+        XCTAssertTrue(row("Hauptstraße 3, Augsburg", value: "Moved in: 1 Apr 2018. Moved out: 31 Jul 2023.").exists)
+        XCTAssertTrue(row("VW Golf", value: "Plate: K-AB 1234.").exists)
+        XCTAssertTrue(row("Opel Corsa · sold 2023", value: "Plate: K-XY 99.").exists)
+        XCTAssertTrue(row("Lindenstr. 12", value: "Address: Lindenstr. 12, 10115 Berlin. Size (m²): 72 square metres.").exists)
         screenshot("Me")
     }
 
@@ -69,8 +69,10 @@ final class MeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 5))
     }
 
-    private func row(_ label: String) -> XCUIElement {
-        reveal(app.buttons.matching(NSPredicate(format: "identifier == 'me-row' AND label BEGINSWITH %@", label)).firstMatch)
+    private func row(_ label: String, value: String? = nil) -> XCUIElement {
+        let predicate = value.map { NSPredicate(format: "identifier == 'me-row' AND label == %@ AND value == %@", label, $0) }
+            ?? NSPredicate(format: "identifier == 'me-row' AND label == %@", label)
+        return reveal(app.buttons.matching(predicate).firstMatch)
     }
 
     @discardableResult
