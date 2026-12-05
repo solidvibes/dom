@@ -36,7 +36,7 @@ None. Free, with no accounts and no tracking.
 
 ## Never
 
-- Never send a document to an outside service. Only my own devices and my own iCloud.
+- Never send a document to an outside service. Only my own devices and my own iCloud. One exception: "Explain this letter" sends one letter's cleaned text to Claude, only on my tap, after I see it (decision 2026-12-05).
 - Never delete or overwrite an original scan or document.
 - Never pay, sign or reply for me. It only reminds me.
 

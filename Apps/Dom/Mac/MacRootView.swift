@@ -134,7 +134,7 @@ struct MacRootView: View {
         case .search:
             SearchContent()
                 .navigationTitle("Search")
-                .searchable(text: $navigation.searchQuery, isPresented: $navigation.isSearchPresented, prompt: "Names, senders, words in a letter")
+                .searchField()
         case .me:
             MeView()
         case .folder(let name):

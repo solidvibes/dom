@@ -1,0 +1,23 @@
+Sample Health Insurance Ltd
+1 Sample Road
+London
+
+Mr Alex Example
+Flat 2, 10 Example Street
+Manchester M1 1AE
+
+Policy number: PX-99812-B
+Date of birth: 14/03/1990
+
+5 December 2026
+
+Dear Mr Example,
+
+Your annual premium will rise to £42.50 a month from 1 February 2027. You can cancel before 31 January 2027 without a fee.
+
+We will collect the payment from account GB82 WEST 1234 5698 7654 32 as before.
+
+Questions? Call us on +44 20 7946 0000 or write to alex@example.org.
+
+Yours sincerely,
+Customer Service
