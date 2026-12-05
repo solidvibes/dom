@@ -5,7 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
-- Search remembers your last searches and suggests topics, folders, labels and senders as you type; picking a topic or sender finds all its letters.
+- Search remembers your last searches and suggests topics, folders, labels and senders as you type; picking a topic or sender finds all its letters, and typing ID or Ausweis suggests your ID papers from Me.
 - A Me page, one tap from Inbox, shows your ID papers, where you've lived, your cars, homes and insurances, filled from your letters.
 - Right after a scan, the iPhone shows a bill's amount, pay-by date and payment details, and an official decision's last day to object; Dom also reads PDFs two ways to catch misread IBANs.
 - A bill shows its IBAN, recipient, reference and amount with copy buttons, and a GiroCode your bank app can scan.
