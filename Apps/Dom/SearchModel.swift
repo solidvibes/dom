@@ -23,7 +23,7 @@ final class SearchModel {
 
     func suggestions(for query: String) -> [SearchSuggestion] {
         guard let library = app.library else { return [] }
-        return SearchSuggestions.suggest(query: query, library: library, topics: app.topics)
+        return SearchSuggestions.suggest(query: query, library: library, topics: app.topics, profile: app.profile)
     }
 
     func remember(token: SearchToken?, words: String) {
@@ -45,7 +45,8 @@ final class SearchModel {
 
     private func pruned(_ recents: RecentSearches) -> RecentSearches {
         guard let library = app.library else { return recents }
-        return recents.pruned { SearchSuggestions.hasLetters($0, library: library, topics: app.topics) }
+        let profile = app.profile
+        return recents.pruned { SearchSuggestions.hasLetters($0, library: library, topics: app.topics, profile: profile) }
     }
 
     private func save() {

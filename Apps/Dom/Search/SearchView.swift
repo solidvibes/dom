@@ -48,7 +48,11 @@ struct SearchContent: View {
         let navigation = model.navigation
         let query = navigation.searchQuery.trimmingCharacters(in: .whitespaces)
         let token = navigation.searchTokens.first
-        let hits = model.searchIndex.search(query, token: token, topics: model.topics)
+        let profile = model.profile
+        let hits = model.searchIndex.search(query, token: token, topics: model.topics, profile: profile)
+        let entries = token.flatMap { token -> [ProfileEntry]? in
+            if case .me(let kind) = token { profile.entries(of: kind, matching: query) } else { nil }
+        } ?? []
         let suggestions = query.isEmpty ? [] : model.search.suggestions(for: query)
         let recents = query.isEmpty && token == nil ? model.search.recentSearches : []
         RouteList {
@@ -76,6 +80,16 @@ struct SearchContent: View {
                 }
                 .domRows()
             }
+            if !entries.isEmpty {
+                Section {
+                    ForEach(entries) { entry in
+                        MeEntryRow(entry: entry)
+                    }
+                } header: {
+                    SectionHeader(title: token?.name ?? "")
+                }
+                .domRows()
+            }
             ForEach(hits) { hit in
                 if let id = hit.item.details?.id {
                     RouteCard(.document(id)) { DocumentCard(item: hit.item, line: SearchMatchLine.match(hit)) }
@@ -98,7 +112,7 @@ struct SearchContent: View {
                     systemImage: "magnifyingglass",
                     description: Text("Search file names, details such as sender or type, and the words in each letter.")
                 )
-            } else if hits.isEmpty, suggestions.isEmpty, !query.isEmpty || token != nil {
+            } else if hits.isEmpty, entries.isEmpty, suggestions.isEmpty, !query.isEmpty || token != nil {
                 ContentUnavailableView.search(text: [token?.name, query].compactMap { $0 }.joined(separator: " "))
             }
         }
@@ -156,6 +170,35 @@ private struct RecentRow: View {
     }
 }
 
+/// One entry of a Me group found by search: its title, its fields, "Earlier" when it is not current. Opens the card at its section.
+private struct MeEntryRow: View {
+    let entry: ProfileEntry
+
+    var body: some View {
+        RouteLink(.card(entry.card, slot: entry.slot)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DomTheme.ink)
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(DomTheme.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens the card at this section.")
+        }
+        .accessibilityIdentifier("search-me-entry")
+    }
+
+    private var lines: [String] {
+        (entry.isCurrent ? [] : ["Earlier"]) + entry.fields.map { "\($0.label): \(CardWords.values([$0]))" }
+    }
+}
+
 private struct SuggestionRow: View {
     @Environment(AppModel.self) private var model
     let suggestion: SearchSuggestion
@@ -204,6 +247,7 @@ private struct SuggestionRow: View {
         case .folder: "folder"
         case .label: "tag"
         case .sender: "building.2"
+        case .me: "person.crop.circle"
         }
     }
 
@@ -213,11 +257,13 @@ private struct SuggestionRow: View {
         case .folder: "Folder"
         case .label: "Label"
         case .sender: "Sender"
+        case .me: "Me"
         }
     }
 
     private var letters: String {
-        suggestion.count == 1 ? "1 letter" : "\(suggestion.count) letters"
+        if suggestion.kind == .me { return "\(suggestion.count)" }
+        return suggestion.count == 1 ? "1 letter" : "\(suggestion.count) letters"
     }
 
     private var detail: String {
@@ -226,6 +272,7 @@ private struct SuggestionRow: View {
 
     private var spoken: String {
         let areas = suggestion.areas.isEmpty ? "" : ", in \(suggestion.areas.formatted(.list(type: .and)))"
+        if suggestion.kind == .me { return "\(title), me, \(suggestion.count == 1 ? "1 entry" : "\(suggestion.count) entries")" }
         return "\(title), \(kindName.lowercased())\(areas), \(letters)"
     }
 }
@@ -235,6 +282,7 @@ extension SearchToken {
         switch self {
         case .topic: "Topic"
         case .sender: "Sender"
+        case .me: "Me"
         }
     }
 
@@ -242,6 +290,7 @@ extension SearchToken {
         switch self {
         case .topic: "square.stack"
         case .sender: "building.2"
+        case .me: "person.crop.circle"
         }
     }
 }

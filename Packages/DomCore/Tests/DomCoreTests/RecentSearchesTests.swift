@@ -31,14 +31,14 @@ struct RecentSearchesTests {
     }
 
     @Test func theStringFormRoundTrips() {
-        let stored = ["text:car tax", "topic:Insurance", "sender:Kestrel", "topic:Insurance|policy two"]
+        let stored = ["text:car tax", "topic:Insurance", "sender:Kestrel", "topic:Insurance|policy two", "me:idPaper"]
         let recents = RecentSearches(stored: stored)
         #expect(recents.stored == stored)
         #expect(recents.searches[3] == RecentSearch(token: .topic("Insurance"), words: "policy two"))
     }
 
     @Test func anEntryThatDoesNotParseIsSkipped() {
-        let recents = RecentSearches(stored: ["", "text:", "topic:", "colour:red", "nonsense", "text:ok"])
+        let recents = RecentSearches(stored: ["", "text:", "topic:", "colour:red", "me:unknown", "nonsense", "text:ok"])
         #expect(recents.stored == ["text:ok"])
     }
 

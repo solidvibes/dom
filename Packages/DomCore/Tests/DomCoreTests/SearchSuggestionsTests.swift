@@ -119,4 +119,42 @@ struct SearchSuggestionsTests {
         #expect(!SearchSuggestions.hasLetters(.topic("Pension"), library: library, topics: .starter))
         #expect(!SearchSuggestions.hasLetters(.sender("Nobody"), library: library, topics: .starter))
     }
+
+    private func meSuggest(_ query: String) throws -> [SearchSuggestion] {
+        let f = try fixture()
+        let profile = Profile(cards: ProfileTests.cards, today: ProfileTests.today)
+        return SearchSuggestions.suggest(query: query, library: try f.library(), topics: .starter, profile: profile)
+    }
+
+    @Test func idAndItsGermanAndEnglishWordsSuggestIDPapers() throws {
+        for word in ["ID", "Ausweis", "passport", "Personalausweis", "Führerschein"] {
+            let first = try #require(try meSuggest(word).first, "\(word)")
+            #expect(first.kind == .me)
+            #expect(first.title == "ID papers")
+            #expect(first.action == .token(.me(.idPaper)))
+        }
+        #expect(try meSuggest("ID").first?.count == 3)
+    }
+
+    @Test func meGroupsComeFirstAndMatchTheWholeQuery() throws {
+        let found = try meSuggest("Versicherung")
+        #expect(found.first?.kind == .me)
+        #expect(found.first?.title == "Insurance")
+        #expect(found.contains { $0.kind == .topic && $0.title == "Insurance" })
+        #expect(try meSuggest("car ins").allSatisfy { $0.kind != .me })
+        #expect(try meSuggest("Auto").first?.title == "Cars")
+        #expect(try meSuggest("Meldebescheinigung").first?.title == "Where you live")
+    }
+
+    @Test func noProfileNoMeSuggestions() throws {
+        #expect(try suggest("ID", try fixture()).allSatisfy { $0.kind != .me })
+    }
+
+    @Test func aMeTokenStillStandsWhileItsGroupHasEntries() throws {
+        let f = try fixture()
+        let profile = Profile(cards: ProfileTests.cards, today: ProfileTests.today)
+        let library = try f.library()
+        #expect(SearchSuggestions.hasLetters(.me(.car), library: library, topics: .starter, profile: profile))
+        #expect(!SearchSuggestions.hasLetters(.me(.car), library: library, topics: .starter, profile: nil))
+    }
 }
