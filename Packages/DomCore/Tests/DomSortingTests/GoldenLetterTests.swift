@@ -73,7 +73,7 @@ struct GoldenLetterTests {
         let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: Self.scanDay)
         let result = try ModelAnswer.validate(
             try Self.recordedAnswer(expected.id), places: request.places, employerArea: request.employerArea, folders: Self.folders,
-            labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: Self.scanDay, text: text, localCurrency: "EUR"
+            labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: { _ in Self.scanDay }, text: text, localCurrency: "EUR"
         )
         #expect(result.suggestedFolder == expected.folder, "\(expected.dropped)")
         #expect(result.labels == expected.labels)
@@ -84,13 +84,78 @@ struct GoldenLetterTests {
         #expect(AccountNumbers.find(in: text).first?.kind == expected.numberKind)
     }
 
+    static func validate(_ id: String, text: String, second: SecondReading?) throws -> ReadResult {
+        let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: Self.scanDay)
+        return try ModelAnswer.validate(
+            try Self.recordedAnswer(id), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: { _ in Self.scanDay }, text: text,
+            second: second, localCurrency: "EUR"
+        )
+    }
+
+    // MARK: Second reading
+
+    /// The Kestrel invoice scanned: recognition misread the IBAN's last digit; a runner-up has it right.
+    @Test func aScansMisreadIBANIsFixedByARunnerUp() throws {
+        let lines = try Self.letter("02 Kestrel casco invoice").lines
+        let misread = lines.map { $0.replacingOccurrences(of: "2020 51", with: "2020 57") }
+        let second = SecondReading(runnerUps: ["IBAN DE02 1203 0000 0000 2020 51", "Beitrag 2027: 412,60 EUR"])
+        let result = try Self.validate("02 Kestrel casco invoice", text: misread.joined(separator: "\n"), second: second)
+
+        #expect(try Self.validate("02 Kestrel casco invoice", text: misread.joined(separator: "\n"), second: nil).paymentDetails?.iban == nil)
+        #expect(result.paymentDetails?.iban == "DE02120300000000202051")
+        #expect(result.paymentDetails?.readingsDiffer == nil)
+        #expect(result.amount?.minor == 41_200)
+    }
+
+    /// The Kestrel invoice as a PDF with its own text: Vision's lines differ in spacing only.
+    @Test func visionLinesThatDifferOnlyInSpacingChangeNothing() throws {
+        let lines = try Self.letter("02 Kestrel casco invoice").lines
+        let vision = lines.map { $0.replacingOccurrences(of: " ", with: "  ").replacingOccurrences(of: "DE02  1203", with: "DE021203") }
+        let text = lines.joined(separator: "\n")
+        let withVision = try Self.validate("02 Kestrel casco invoice", text: text, second: SecondReading(vision: vision.joined(separator: "\n")))
+
+        #expect(withVision == (try Self.validate("02 Kestrel casco invoice", text: text, second: nil)))
+        #expect(withVision.paymentDetails?.readingsDiffer == nil)
+    }
+
+    /// The Lichtwerke bill with a labelled total and pay-by day: the recorded answer's made-up amount and due date are
+    /// dropped, then filled from the labels.
+    @Test(arguments: [
+        ["Zahlbetrag: 103,01 EUR", "zahlbar bis 09.12.2026"],
+        ["Amount due: EUR 103.01", "Payable by December 9, 2026"],
+        ["Zu zahlen", "103,01 €", "Fällig am", "9. Dezember 2026"],
+    ])
+    func aBillToPayTakesItsLabelledTotalAndPayByDay(labels: [String]) throws {
+        let text = (try Self.letter("11 Lichtwerke bill").lines + labels).joined(separator: "\n")
+        let result = try Self.validate("11 Lichtwerke bill", text: text, second: nil)
+
+        #expect(result.amount == Amount(minor: 10_301, currency: "EUR"))
+        #expect(result.dueDate == Day(year: 2026, month: 12, day: 9))
+        #expect(result.toDo == "Pay Lichtwerke €103.01")
+    }
+
+    /// The model gets only the saved text: a second reading never changes what it is sent.
+    @Test func thePromptIsTheSameWithASecondReading() async throws {
+        for expected in Self.table {
+            let text = try Self.letter(expected.id).lines.joined(separator: "\n")
+            let h = try Harness()
+            try h.inboxFile("Scan.pdf", text)
+            let second = SecondReading(vision: text + "\nA made-up extra line", runnerUps: ["IBAN DE89 3704 0044 0532 0130 00"])
+            await h.sorter(textReader: FakeTextReader(second: second)).sortInbox()
+
+            let sent = try #require(h.model.calls.first?[1].content)
+            #expect(sent == ReadingRequest(topics: .starter, folders: [], today: Self.scanDay).userMessage(text: text), "\(expected.id)")
+        }
+    }
+
     @Test func aDecisionsTimeToObjectCountsFromTheScanDay() throws {
         let later = Day(year: 2027, month: 1, day: 20)!
         let letter = try Self.letter("06 Kfz-Steuer")
         let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: later)
         let result = try ModelAnswer.validate(
             try Self.recordedAnswer("06 Kfz-Steuer"), places: request.places, employerArea: request.employerArea, folders: Self.folders,
-            labels: [], today: later, fallbackDate: later, scanDay: later, text: letter.lines.joined(separator: "\n"), localCurrency: "EUR"
+            labels: [], today: later, fallbackDate: later, scanDay: { _ in later }, text: letter.lines.joined(separator: "\n"), localCurrency: "EUR"
         )
         #expect(result.dueDate == Day(year: 2027, month: 2, day: 20)!)
     }

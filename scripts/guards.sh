@@ -1,7 +1,7 @@
 #!/bin/sh
 # Grep guards for rules the compiler can't check. Run from anywhere; exits 1 and lists the lines on a hit.
 #   1. Files are moved, replaced or deleted only in the allowlisted files (everything else goes through Coordinated).
-#   2. A log call never interpolates a file name, text, amount, IBAN, number or path (log short IDs and counts only).
+#   2. A log call never interpolates a file name, text, amount, IBAN, number, path or payment detail (log short IDs and counts only).
 #   3. The sorting layer never reads the clock itself; `now` comes in as an injected default.
 # Tests and DomUITests are not scanned. Add to an allowlist only with a reason next to it.
 cd "$(dirname "$0")/.." || exit 1
@@ -27,8 +27,8 @@ report "moveItem/removeItem/replaceItemAt/trashItem outside the allowlist in scr
 
 # 2. Sensitive values in a log call (single-line calls only).
 hits=$(swift_sources '(log|logger|Logger)[A-Za-z]*(\.[a-z]+)?\(.*\\\(' \
-    | grep -E '\\\([^)]*\b(fileName|originalFileName|text|amount|iban|number|shown|url\.path|path)\b')
-report "a log call interpolates a file name, text, amount, IBAN, number or path" "$hits"
+    | grep -E '\\\([^)]*\b(fileName|originalFileName|text|amount|iban|number|shown|url\.path|path|second|reference|recipient|bic|total|payBy)\b')
+report "a log call interpolates a file name, text, amount, IBAN, number, path or payment detail" "$hits"
 
 # 3. The clock in the sorting layer: only as an injected default, `now: ... = { Date() }`.
 hits=$(grep -rnE --include='*.swift' 'Date\(\)|Date\.now|[^A-Za-z0-9_]\.now\b' Packages/DomCore/Sources/DomSorting \

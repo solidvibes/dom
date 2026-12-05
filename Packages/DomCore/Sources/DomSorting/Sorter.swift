@@ -499,8 +499,9 @@ public actor Sorter {
     private func read(_ url: URL, details: DocumentDetails) async throws {
         let model = try await requireModel()
         let saved = store.savedText(for: details.id)
-        if saved == .downloading {
-            // The iPhone read it first; its text is on its way from iCloud.
+        let savedSecond = saved == .none ? .none : store.savedSecondText(for: details.id)
+        if saved == .downloading || savedSecond == .downloading {
+            // The iPhone read it first; its text or second reading is on its way from iCloud.
             filesWaiting = true
             log.notice("\(details.id.short, privacy: .public) text downloading; read on a later pass")
             return
@@ -512,7 +513,7 @@ public actor Sorter {
 
         let text: ReadText
         do {
-            text = try await letterText(saved, at: url, id: details.id)
+            text = try await letterText(saved, savedSecond, at: url, id: details.id)
         } catch TextReadingError.locked {
             return try markNeedsLook(details, .locked, at: url)
         } catch TextReadingError.unreadable {
@@ -524,10 +525,11 @@ public actor Sorter {
 
         let first = firstSort(text.text)
         log.info("\(details.id.short, privacy: .public) first step: \(FirstStep(first).rawValue, privacy: .public)")
-        let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
-        guard let answered = try await ask(model, text: text.text, id: details.id, fileDate: fileDate, addedAt: details.addedAt, giveUp: {
-            try recordFailure(details, $0, at: url)
-        }) else { return }
+        let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
+        guard let answered = try await ask(
+            model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
+            giveUp: { try recordFailure(details, $0, at: url) }
+        ) else { return }
         let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model, firstStep: first)
 
         var ready = details
@@ -545,15 +547,22 @@ public actor Sorter {
         try await finish(ready, at: url)
     }
 
-    /// The saved text when there is one (the iPhone may have read the letter first), with the page count and OCR
-    /// flag from the PDF's layout; else the PDF read now, its text saved unless another device saved one meanwhile.
-    private func letterText(_ saved: DetailsStore.SavedText, at url: URL, id: DocumentID) async throws -> ReadText {
+    /// The saved text when there is one (the iPhone may have read the letter first), with its second reading when
+    /// that device saved one, and the page count and OCR flag from the PDF's layout; else the PDF read now, its text
+    /// and second reading saved unless another device saved a text meanwhile. A saved text never gets a second reading.
+    private func letterText(
+        _ saved: DetailsStore.SavedText, _ savedSecond: DetailsStore.SavedSecondReading, at url: URL, id: DocumentID
+    ) async throws -> ReadText {
         if case .text(let text) = saved, !text.isEmpty {
             let layout = try textReader.layout(pdfAt: url)
-            return ReadText(text: text, pageCount: layout.pageCount, usedOCR: layout.needsOCR)
+            var second: SecondReading?
+            if case .reading(let reading) = savedSecond { second = reading }
+            return ReadText(text: text, pageCount: layout.pageCount, usedOCR: layout.needsOCR, second: second)
         }
         let read = try await textReader.read(pdfAt: url)
-        try store.addText(read.text, for: id)
+        if try store.addText(read.text, for: id), let second = read.second {
+            try store.addSecondText(second, for: id)
+        }
         return read
     }
 
@@ -569,7 +578,8 @@ public actor Sorter {
     /// The model's checked answer; an invalid one is sent back once with what was wrong. `nil` when there is none
     /// this time: `giveUp` hears each failure and says whether to stop asking.
     private func ask(
-        _ model: String, text: String, id: DocumentID, fileDate: Date, addedAt: Date, giveUp: (NeedsLookReason) throws -> Bool
+        _ model: String, text: String, second: SecondReading?, id: DocumentID, fileCreated: Date?, addedAt: Date,
+        giveUp: (NeedsLookReason) throws -> Bool
     ) async throws -> ReadResult? {
         // Read for each letter, so a topic or rule changed on the iPhone counts on the next one.
         let topics = TopicStore(folder: folder).read()
@@ -603,8 +613,9 @@ public actor Sorter {
             do {
                 result = try ModelAnswer.validate(
                     answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
-                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileDate), scanDay: Day(date: addedAt), text: text,
-                    isRetry: isRetry
+                    labels: request.labels, today: request.today, fallbackDate: Day(date: fileCreated ?? now()),
+                    scanDay: { TextFindings.scanDay(fileCreated: fileCreated, letterDate: $0, addedAt: addedAt) },
+                    text: text, second: second, isRetry: isRetry
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }
@@ -768,29 +779,35 @@ public actor Sorter {
         var pageCount = details.pageCount
         var usedOCR = details.readWith?.ocr ?? false
         let text: String
+        var second: SecondReading?
         if let kept = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8), !kept.isEmpty {
             text = kept
+            if case .reading(let reading) = store.savedSecondText(for: details.id) { second = reading }
         } else {
             do {
                 let read = try await textReader.read(pdfAt: url)
                 text = read.text
+                second = read.second
                 pageCount = read.pageCount
                 usedOCR = read.usedOCR
                 try store.writeText(text, for: details.id)
+                if let second { _ = try store.addSecondText(second, for: details.id) }
             } catch {
                 log.notice("\(details.id.short, privacy: .public) read again: no text")
                 return try failReadAgain(details.id, asked: asked, because: .noText)
             }
         }
 
-        let fileDate = (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now()
+        let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
         var failures = 0
         var lastFailure = ReadAgainFailure.noAnswer
-        guard let answered = try await ask(model, text: text, id: details.id, fileDate: fileDate, addedAt: details.addedAt, giveUp: { reason in
-            failures += 1
-            lastFailure = reason == .modelTimeout ? .tooSlow : .noAnswer
-            return failures >= Self.maxAttempts
-        }) else {
+        guard let answered = try await ask(
+            model, text: text, second: second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt, giveUp: { reason in
+                failures += 1
+                lastFailure = reason == .modelTimeout ? .tooSlow : .noAnswer
+                return failures >= Self.maxAttempts
+            }
+        ) else {
             log.notice("\(details.id.short, privacy: .public) read again: \(lastFailure.rawValue, privacy: .public)")
             return try failReadAgain(details.id, asked: asked, because: lastFailure)
         }
