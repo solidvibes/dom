@@ -2,7 +2,7 @@ import Foundation
 
 public struct SearchSuggestion: Identifiable, Hashable, Sendable {
     public enum Kind: Int, Sendable {
-        case topic, folder, label, sender
+        case me, topic, folder, label, sender
     }
 
     public enum Action: Hashable, Sendable {
@@ -12,7 +12,7 @@ public struct SearchSuggestion: Identifiable, Hashable, Sendable {
     }
 
     public let kind: Kind
-    /// The topic, label or sender name; a folder's stored path.
+    /// The topic, label, sender or Me group name; a folder's stored path.
     public let title: String
     /// The areas a topic's letters are in, in folder order.
     public let areas: [String]
@@ -27,25 +27,37 @@ public enum SearchSuggestions {
     public static let maxCount = 8
     public static let maxPerKind = 3
 
-    public static func suggest(query: String, library: Library, topics: TopicList) -> [SearchSuggestion] {
+    /// Me suggestions match the whole query, the other kinds its last word.
+    public static func suggest(query: String, library: Library, topics: TopicList, profile: Profile? = nil) -> [SearchSuggestion] {
         guard let word = query.split(whereSeparator: \.isWhitespace).last.map(String.init) else { return [] }
-        let all = topicSuggestions(word, library, topics) + folderSuggestions(word, library, topics)
+        let all = meSuggestions(query, profile) + topicSuggestions(word, library, topics) + folderSuggestions(word, library, topics)
             + labelSuggestions(word, library) + senderSuggestions(word, library)
-        let ordered = Dictionary(grouping: all, by: \.kind).sorted { $0.key.rawValue < $1.key.rawValue }.flatMap { _, group in
-            group.sorted { lhs, rhs in
+        let ordered = Dictionary(grouping: all, by: \.kind).sorted { $0.key.rawValue < $1.key.rawValue }.flatMap { kind, group in
+            if kind == .me { return Array(group.prefix(maxPerKind)) }
+            let sorted = group.sorted { lhs, rhs in
                 let (l, r) = (isExact(lhs, word), isExact(rhs, word))
                 if l != r { return l }
                 if lhs.count != rhs.count { return lhs.count > rhs.count }
                 return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
             }
-            .prefix(maxPerKind)
+            return Array(sorted.prefix(maxPerKind))
         }
         return Array(ordered.prefix(maxCount))
     }
 
-    /// Whether the token still stands for at least one letter.
-    public static func hasLetters(_ token: SearchToken, library: Library, topics: TopicList) -> Bool {
-        !token.items(in: library.items, folderPaths: library.folderPaths, topics: topics).isEmpty
+    /// Whether the token still stands for something: a letter, or for Me an entry.
+    public static func hasLetters(_ token: SearchToken, library: Library, topics: TopicList, profile: Profile? = nil) -> Bool {
+        if case .me(let kind) = token { return profile?.entries.contains { $0.kind == kind } ?? false }
+        return !token.items(in: library.items, folderPaths: library.folderPaths, topics: topics).isEmpty
+    }
+
+    private static func meSuggestions(_ query: String, _ profile: Profile?) -> [SearchSuggestion] {
+        guard let profile else { return [] }
+        let found = profile.entries(matching: query)
+        return ProfileEntry.Kind.allCases.compactMap { kind in
+            let count = found.filter { $0.kind == kind }.count
+            return count == 0 ? nil : SearchSuggestion(kind: .me, title: kind.groupName, areas: [], count: count, action: .token(.me(kind)))
+        }
     }
 
     private static func isExact(_ suggestion: SearchSuggestion, _ word: String) -> Bool {

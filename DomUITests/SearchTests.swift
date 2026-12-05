@@ -71,6 +71,22 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(suggestion("Insurance, topic").waitForExistence(timeout: 5))
     }
 
+    func testAGermanIDWordSuggestsMeAndTheTokenShowsTheEntry() {
+        let field = openSearch()
+        field.typeText("Ausweis")
+        let me = suggestion("ID papers, me")
+        XCTAssertTrue(me.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Me · 1").exists)
+        screenshot("Me suggestion for Ausweis")
+        me.tap()
+        let entry = app.buttons["search-me-entry"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "search-me-entry", "ID card")).firstMatch.exists)
+        screenshot("Me token with its entry")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testOpeningAResultRemembersTheSearchAndClearEmptiesIt() {
         let field = openSearch()
         field.typeText("Ins")
