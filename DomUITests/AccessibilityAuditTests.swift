@@ -248,7 +248,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("Hausverwaltung")
-        let lease = card("Hausverwaltung Meier")
+        // The lease's card, not the "Hausverwaltung Meier, sender" suggestion above it.
+        let lease = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Hausverwaltung Meier", "Lease")).firstMatch
         XCTAssertTrue(lease.waitForExistence(timeout: 5))
         lease.tap()
         reveal(app.buttons["explain-letter"]).tap()

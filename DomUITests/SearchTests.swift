@@ -18,7 +18,9 @@ final class SearchTests: XCTestCase {
             "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB",
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["File all as suggested"].waitForExistence(timeout: 10))
+        // Not File all as suggested: with four ready letters and the "Not for you?" card it starts below the fold.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ready to file")).firstMatch
+            .waitForExistence(timeout: 10))
     }
 
     override func tearDownWithError() throws {
