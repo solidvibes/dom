@@ -292,4 +292,154 @@ struct CardFillerTests {
         #expect(card.sources.slots["vehicle"]?.letterSays["plate"] == nil)
         #expect(card.sources.slots["vehicle"]?.letterSays["makeAndModel"]?.value == "VW GOLF")
     }
+
+    // MARK: Sections and lines new to the catalogue
+
+    static let oldMe = """
+    ---
+    dom-card: 5f2c9e1a7b3d4e60
+    dom-kind: person
+    ---
+    # Me
+    Status: current
+
+    ## Person
+    Name: Alex Example
+
+    ## Passport
+    Expires on:
+
+    ## ID card
+    Expires on: 2031-03-03
+
+    ## Driving licence
+    Expires on:
+
+    """
+
+    func me(_ text: String = CardFillerTests.oldMe, sources: CardSources? = nil) -> Card {
+        CardSample.card(text, path: "Other/Me.md", sources: sources)
+    }
+
+    @Test func theIDPapersHaveANumberAndOthersMeCardAnAddress() {
+        let id = CardSections.section("idCard")
+        #expect(id?.fields.map(\.label) == ["Number", "Expires on"])
+        #expect(id?.summary == ["number", "expiresOn"])
+        #expect(id?.addedFields == ["number"])
+        let address = CardSections.section("address")
+        #expect(address?.fields.map(\.label) == ["Address", "Moved in", "Moved out"])
+        #expect(address?.instanceField == "address")
+        #expect(address?.summary == ["address", "movedIn"])
+        #expect(address?.deadlines.isEmpty == true)
+        #expect(CardKind.person.starterSections(topFolder: "Other") == ["person", "address", "passport", "idCard", "drivingLicence"])
+        #expect(!AccountNumberKind.allCases.flatMap(\.fields).contains("number"), "A document number never routes letters")
+    }
+
+    @Test func aNumberLineIsAddedToAnExistingIDCard() {
+        let letter = CardSample.letter(1, 2026)
+        let card = CardFiller.fill(me(), with: CardReading(letter: letter, slot: "idCard", values: ["number": "L01X00T47", "expiresOn": "2031-03-03"]), now: now)
+        #expect(card.file.text.contains("## ID card\nExpires on: 2031-03-03\nNumber: L01X00T47\n\n## Driving licence"))
+        #expect(card.slot("idCard")?.field("number")?.origin == .letter(letter))
+        #expect(card.slot("idCard")?.field("expiresOn")?.origin == .owner)
+        #expect(card.slot("passport")?.field("number") == nil, "Only the section the letter fills")
+    }
+
+    @Test func aNumberIsNotAddedWithoutAValue() {
+        let card = CardFiller.fill(me(), with: CardReading(letter: CardSample.letter(1, 2026), slot: "idCard", values: ["expiresOn": "2031-03-03"]), now: now)
+        #expect(card.slot("idCard")?.field("number") == nil)
+    }
+
+    @Test func aTypedNumberIsNeverWrittenOver() {
+        let typed = Self.oldMe.replacingOccurrences(of: "## ID card\n", with: "## ID card\nNumber: T22000129\n")
+        let letter = CardSample.letter(1, 2026)
+        let card = CardFiller.fill(me(typed), with: CardReading(letter: letter, slot: "idCard", values: ["number": "L01X00T47"]), now: now)
+        #expect(text(card, "idCard", "number") == "T22000129")
+        #expect(card.sources.slots["idCard"]?.letterSays["number"] == .init(value: "L01X00T47", letter: letter))
+        #expect(card.file.text.components(separatedBy: "Number:").count == 2)
+    }
+
+    @Test func aDeletedOrRenamedNewLineNeverComesBack() {
+        let first = CardSample.letter(1, 2025)
+        var card = CardFiller.fill(me(), with: CardReading(letter: first, slot: "idCard", values: ["number": "L01X00T00"]), now: now)
+        let renamed = CardSample.card(card.file.text.replacingOccurrences(of: "Number: L01X00T00", with: "Ausweisnr: L01X00T00"), path: card.path, sources: card.sources)
+        card = CardFiller.fill(renamed, with: CardReading(letter: CardSample.letter(2, 2026), slot: "idCard", values: ["number": "L01X00T47"]), now: now)
+        #expect(!card.file.text.contains("Number:"))
+        #expect(text(card, "idCard", "own·ausweisnr") == "L01X00T00")
+
+        let deleted = CardSample.card(card.file.text.replacingOccurrences(of: "Ausweisnr: L01X00T00\n", with: ""), path: card.path, sources: card.sources)
+        card = CardFiller.fill(deleted, with: CardReading(letter: CardSample.letter(3, 2026), slot: "idCard", values: ["number": "L01X00T47"]), now: now)
+        #expect(!card.file.text.contains("Number:"))
+    }
+
+    @Test func aDeletedLineOldInTheCatalogueNeverComesBack() {
+        let golf = CardSample.golf.replacingOccurrences(of: "Covers:\n", with: "")
+        let card = CardFiller.fill(CardSample.card(golf), with: insurance(CardSample.letter(1, 2025)), now: now)
+        #expect(!card.file.text.contains("Covers:"))
+        #expect(text(card, "insurance", "insurer") == "Kestrel")
+    }
+
+    @Test func anAddressSectionIsAddedOnceAndASecondAddressIsAnotherInstance() {
+        let first = CardSample.letter(1, 2018, month: 4, day: 2)
+        var card = CardFiller.fill(me(), with: CardReading(letter: first, slot: "address", values: [
+            "address": "Hauptstraße 3, Augsburg", "movedIn": "2018-04-01",
+        ]), now: now)
+        #expect(card.file.text.hasSuffix("## Address · Hauptstraße 3, Augsburg\nAddress: Hauptstraße 3, Augsburg\nMoved in: 2018-04-01\nMoved out:\n"))
+        #expect(card.slots.filter { $0.section?.key == "address" }.map(\.id) == ["address·hauptstraße3augsburg"])
+
+        let again = CardFiller.fill(card, with: CardReading(letter: CardSample.letter(2, 2019), slot: "address", values: ["address": "hauptstraße 3 augsburg"]), now: now)
+        #expect(again.slots.filter { $0.section?.key == "address" }.count == 1, "The same address however it is spelled")
+
+        card = CardFiller.fill(card, with: CardReading(letter: CardSample.letter(3, 2023, month: 8, day: 2), slot: "address", values: [
+            "address": "Lindenstr. 12, 10115 Berlin", "movedIn": "2023-08-01",
+        ]), now: now)
+        #expect(card.slots.filter { $0.section?.key == "address" }.map(\.id) == ["address·hauptstraße3augsburg", "address·lindenstr1210115berlin"])
+        #expect(text(card, "address·lindenstr1210115berlin", "movedIn") == "2023-08-01")
+    }
+
+    @Test func aRemovedSectionOrInstanceIsNeverAddedAgain() {
+        var removed = CardSources(id: CardSample.id)
+        removed.slots["address·lindenstr1210115berlin"] = CardSources.Slot(updated: now)
+        removed.slots["address·lindenstr1210115berlin"]?.removed = now
+        let letter = CardSample.letter(1, 2023)
+        let lindenstr = CardReading(letter: letter, slot: "address", values: ["address": "Lindenstr. 12, 10115 Berlin", "movedIn": "2023-08-01"])
+        let blocked = CardFiller.fill(me(sources: removed), with: lindenstr, now: now)
+        #expect(!blocked.file.text.contains("## Address"))
+        #expect(blocked.sources.slots["address"]?.history == [.init(letter: letter, fields: lindenstr.values)])
+
+        let other = CardReading(letter: letter, slot: "address", values: ["address": "Hauptstraße 3, Augsburg"])
+        #expect(!CardFiller.fill(me(sources: removed), with: other, now: now).file.text.contains("## Address"), "Its key blocks the section")
+
+        let withAddress = Self.oldMe + "\n## Address · Hauptstraße 3, Augsburg\nAddress: Hauptstraße 3, Augsburg\nMoved in:\nMoved out:\n"
+        let card = CardFiller.fill(me(withAddress, sources: removed), with: lindenstr, now: now)
+        #expect(card.slots.filter { $0.section?.key == "address" }.map(\.id) == ["address·hauptstraße3augsburg"], "A removed instance stays removed")
+
+        var passport = CardSources(id: CardSample.id)
+        passport.slots["idCard"] = CardSources.Slot(updated: now)
+        passport.slots["idCard"]?.removed = now
+        let noID = Self.oldMe.replacingOccurrences(of: "## ID card\nExpires on: 2031-03-03\n\n", with: "")
+        let filled = CardFiller.fill(me(noID, sources: passport), with: CardReading(letter: letter, slot: "idCard", values: ["number": "L01X00T47"]), now: now)
+        #expect(!filled.file.text.contains("## ID card"))
+        #expect(me(noID, sources: passport).missingStarterSections.map(\.key) == ["address"])
+        #expect(me(noID).missingStarterSections.map(\.key) == ["address", "idCard"])
+    }
+
+    @Test func aNameInAnotherOrderIsTheSamePerson() {
+        let me = CardSample.card(Self.oldMe, path: "Other/Me.md")
+        let reading = CardReading(letter: CardSample.letter(1, 2026), slot: "idCard", values: ["number": "L01X00T47"], identity: ["name": "EXAMPLE ALEX"])
+        #expect(CardFiller.decide(pick: .card(me.id), reading: reading, kind: .person, cards: [me]) == .fill(me.id))
+        let filled = CardFiller.fill(me, with: reading, now: now)
+        #expect(text(filled, "person", "name") == "Alex Example")
+        #expect(filled.sources.slots["person"]?.letterSays["name"] == nil)
+        let jamie = CardReading(letter: reading.letter, slot: "idCard", values: [:], identity: ["name": "Jamie Example"])
+        guard case .ask = CardFiller.decide(pick: .card(me.id), reading: jamie, kind: .person, cards: [me]) else {
+            Issue.record("Another first name is another person")
+            return
+        }
+    }
+
+    @Test func aMissingStarterSectionIsAddedWithEveryLine() {
+        let noPassport = Self.oldMe.replacingOccurrences(of: "## Passport\nExpires on:\n\n", with: "")
+        let card = CardFiller.fill(me(noPassport), with: CardReading(letter: CardSample.letter(1, 2026), slot: "passport", values: ["number": "C01X00T47"]), now: now)
+        #expect(card.file.text.hasSuffix("## Passport\nNumber: C01X00T47\nExpires on:\n"))
+    }
 }

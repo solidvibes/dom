@@ -88,7 +88,7 @@ public enum CardKind: String, Codable, CaseIterable, Sendable {
 
     private static let healthPerson = ["person", "health", "extraHealth", "dentist", "doctor", "vaccination"]
     private static let bankPerson = ["person", "tax", "pension", "liability", "legal", "bank"]
-    private static let otherPerson = ["person", "passport", "idCard", "drivingLicence"]
+    private static let otherPerson = ["person", "address", "passport", "idCard", "drivingLicence"]
 
     /// The kind of a built-in top folder's cards.
     public static func builtIn(topFolder: String) -> CardKind? {
@@ -139,10 +139,13 @@ public struct CardSection: Equatable, Sendable {
     public let deadlines: [CardDeadlineRule]
     /// The words in a deadline's title: "Last day to cancel Allianz insurance", "Book TÜV".
     public let noun: String
+    /// Fields added to the catalogue after cards were written: the reader asks for them and adds their line, once,
+    /// to a section without it.
+    public let addedFields: [String]
 
     init(
         _ key: String, _ name: String, _ fields: [FactField], keyField: String? = nil, instanceField: String? = nil,
-        summary: [String], deadlines: [CardDeadlineRule] = [], noun: String? = nil
+        summary: [String], deadlines: [CardDeadlineRule] = [], noun: String? = nil, addedFields: [String] = []
     ) {
         self.key = key
         self.name = name
@@ -152,6 +155,7 @@ public struct CardSection: Equatable, Sendable {
         self.summary = summary
         self.deadlines = deadlines
         self.noun = noun ?? name
+        self.addedFields = addedFields
     }
 
     public var isRepeatable: Bool { instanceField != nil }
@@ -247,7 +251,10 @@ public enum CardSections {
         ("idCard", "ID card"),
         ("drivingLicence", "Driving licence"),
     ].map { key, name in
-        CardSection(key, name, [FactField("expiresOn", "Expires on", .day)], summary: ["expiresOn"], deadlines: [.expires("expiresOn")])
+        CardSection(
+            key, name, [FactField("number", "Number", .text), FactField("expiresOn", "Expires on", .day)],
+            summary: ["number", "expiresOn"], deadlines: [.expires("expiresOn")], addedFields: ["number"]
+        )
     }
 
     private static let others: [CardSection] = [
@@ -260,6 +267,11 @@ public enum CardSections {
         CardSection("carTax", "Car tax", [FactField("costPerYear", "Per year", .amount)], summary: ["costPerYear"]),
     ] + checks + [
         CardSection("person", "Person", [FactField("name", "Name", .text)], summary: ["name"]),
+        CardSection("address", "Address", [
+            FactField("address", "Address", .text),
+            FactField("movedIn", "Moved in", .day),
+            FactField("movedOut", "Moved out", .day),
+        ], instanceField: "address", summary: ["address", "movedIn"], addedFields: ["address", "movedIn", "movedOut"]),
         CardSection("home", "Home", [
             FactField("address", "Address", .text),
             FactField("sizeSquareMetres", "Size (m²)", .number),

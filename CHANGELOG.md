@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A Me page, one tap from Inbox, shows your ID papers, where you've lived, your cars, homes and insurances, filled from your letters.
 - Right after a scan, the iPhone shows a bill's amount, pay-by date and payment details, and an official decision's last day to object; Dom also reads PDFs two ways to catch misread IBANs.
 - A bill shows its IBAN, recipient, reference and amount with copy buttons, and a GiroCode your bank app can scan.
 - An official decision with an objection period gets a to-do to check it, due that period after the day you scanned it.

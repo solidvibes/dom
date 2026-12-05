@@ -175,4 +175,54 @@ struct GoldenLetterTests {
             #expect(folder == found.folder)
         }
     }
+
+    // MARK: Card step
+
+    /// Other's Me card as made before Address and Number, in a fresh folder.
+    static func oldMe() throws -> (cards: CardStore, me: Card, temp: TempFolder) {
+        let temp = try TempFolder()
+        let folder = DomFolder(root: temp.url)
+        try folder.setUp()
+        let cards = CardStore(folder: folder)
+        var me = try cards.create(kind: .person, title: CardKind.meTitle, inTopFolder: "Other")
+        _ = me.file.removeSection(at: try #require(me.slot("address")).file.line)
+        me.file = CardFile(text: me.file.lines.filter { !$0.hasPrefix("Number:") }.joined())
+        me.file.setValue("Alex Example", atLine: try #require(me.slot("person")?.field("name")).line)
+        return (cards, try cards.write(me), temp)
+    }
+
+    /// The card step on a recorded pick and fields answer (`GoldenAnswers/<id>.pick.json`, `.fields.json`).
+    static func cardStep(_ id: String, on me: Card) throws -> (heading: String?, filled: Card) {
+        let text = try letter(id).lines.joined(separator: "\n")
+        let pickRequest = CardPickRequest(topFolder: "Other", cards: [me], kind: .person, today: scanDay)
+        let pick = try CardAnswer.pick(try recordedAnswer("\(id).pick"), request: pickRequest)
+        guard let heading = pick.section else { return (nil, me) }
+        let fieldsRequest = CardReader.fieldsRequest(heading: heading, card: me, cards: [me], kind: .person, today: scanDay)
+        let found = try CardAnswer.fields(try recordedAnswer("\(id).fields"), request: fieldsRequest, letter: text, localCurrency: "EUR")
+        let letter = CardLetter(id: DocumentID(hex: String(repeating: "a", count: 64))!, day: scanDay, added: .distantPast)
+        let reading = CardReading(letter: letter, slot: CardReader.slot(for: heading, on: me), values: found.values, identity: found.identity)
+        #expect(CardFiller.decide(pick: pick.card, reading: reading, kind: .person, cards: [me]) == .fill(me.id))
+        return (heading, CardFiller.fill(me, with: reading, now: .distantPast))
+    }
+
+    @Test func aMeldebescheinigungFillsTheCurrentAddressOnOthersMeCard() throws {
+        let (_, me, _) = try Self.oldMe()
+        let (heading, filled) = try Self.cardStep("18 Meldebescheinigung", on: me)
+        #expect(heading == "Address")
+        let addresses = filled.slots.filter { $0.section?.key == "address" }
+        #expect(addresses.count == 1)
+        let address = try #require(addresses.first)
+        #expect(Card.normalised(address.field("address")?.text ?? "") == Card.normalised("Lindenstr. 12, 10115 Berlin"))
+        #expect(address.field("movedIn")?.text == "2023-08-01")
+        #expect(address.field("movedOut")?.text == nil, "The earlier home's address is not this one's move-out")
+    }
+
+    @Test func anIDCardCopyFillsItsNumberAndExpiry() throws {
+        let (_, me, _) = try Self.oldMe()
+        let (heading, filled) = try Self.cardStep("19 ID card copy", on: me)
+        #expect(heading == "ID card")
+        #expect(filled.slot("idCard")?.field("number")?.text == "L01X00T47")
+        #expect(filled.slot("idCard")?.field("expiresOn")?.text == "2031-03-03")
+        #expect(filled.slot("address") == nil && !filled.slots.contains { $0.id.hasPrefix("address·") })
+    }
 }

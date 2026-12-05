@@ -173,6 +173,17 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// The Me page from Inbox's initials button, at the top and scrolled down.
+    func testMePage() throws {
+        app.buttons["me-button"].tap()
+        XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["me-row"].firstMatch.waitForExistence(timeout: 5))
+        try audit()
+        app.swipeUp()
+        app.swipeUp()
+        try audit()
+    }
+
     /// Car's home on cards: To check, the VW Golf and Coming up, at the top and scrolled down.
     func testFolderHome() throws {
         openCar()

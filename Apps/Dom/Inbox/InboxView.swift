@@ -2,7 +2,7 @@ import DomCore
 import SwiftUI
 
 /// What came in: ready to file, needs a look, being read. Tap a letter to check and file it.
-/// The gear opens Settings.
+/// The gear opens Settings; the initials open the Me page.
 struct InboxView: View {
     @Environment(AppModel.self) private var model
 
@@ -24,6 +24,11 @@ struct InboxView: View {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Settings", systemImage: "gearshape") { navigation.isShowingSettings = true }
                     }
+                    #if os(iOS)
+                    ToolbarItem(placement: .primaryAction) {
+                        MeButton { navigation.inboxPath.append(.me) }
+                    }
+                    #endif
                 }
                 .routeDestinations()
         }

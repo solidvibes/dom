@@ -197,7 +197,7 @@ struct CardReader {
         let catalogue = CardSections.section(named: sectionHeading)
             ?? CardSections.section(named: sectionHeading.components(separatedBy: CardFile.instanceSeparator)[0].trimmingCharacters(in: .whitespaces))
         let section = onCard == nil ? catalogue : onCard?.section
-        let labels = onCard.map { $0.file.fields.map { $0.label } } ?? catalogue?.fields.map { $0.label } ?? []
+        let labels = onCard.map { $0.file.fields.map(\.label) + $0.missingNewFields.map(\.label) } ?? catalogue?.fields.map(\.label) ?? []
         let about = card?.title ?? kind.map { "a new \($0.noun)" } ?? "a card"
         return CardFieldsRequest(heading: sectionHeading, about: about, section: section, labels: labels, kind: kind, today: today)
     }
