@@ -162,6 +162,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(DOM_BUNDLE_PREFIX).test
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIconTest
         DOM_FLAVOR: test
+        # Compiles the fake Claude explainer into Dom Test only; the Dom binary never contains it.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DOM_TEST
         DOM_APP_GROUP: group.$(DOM_BUNDLE_PREFIX).test
         DOM_APP_GROUP[sdk=macosx*]: $(TeamIdentifierPrefix)$(DOM_BUNDLE_PREFIX).test
     dependencies:
