@@ -1,0 +1,23 @@
+Beispiel Krankenkasse
+Kundenservice
+
+Alex Example
+Lindenweg 7
+20095 Hamburg
+
+Versichertennummer: A123456789
+Rentenversicherungsnummer: 12 150385 M 123
+Geb.-Datum: 15.03.1985
+
+Hamburg, 20.11.2026
+
+Ihre Kostenübernahme für Physiotherapie
+
+Guten Tag Alex Example,
+
+wir übernehmen die Kosten für 6 Behandlungen Physiotherapie bis zum 31.03.2027. Ihr Eigenanteil beträgt 10,00 € je Verordnung.
+
+Ihre Ansprechpartnerin ist Frau Sommerfeld, Tel. 040 1234567.
+
+Freundliche Grüße
+Ihre Beispiel Krankenkasse
