@@ -1,4 +1,4 @@
-@testable import DomSorting
+@testable import DomCore
 import Testing
 
 struct LetterAmountsTests {

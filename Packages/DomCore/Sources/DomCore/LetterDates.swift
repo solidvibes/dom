@@ -23,6 +23,41 @@ public enum LetterDates {
         return has("(?<![0-9a-z])(\(counts))\\s*-?\\s*(\(units))\\b", in: folded(text))
     }
 
+    /// The first whole date written in the text: "17.12.2026", "17.12.26", "2026-12-17", "17. Dezember 2026",
+    /// "December 17, 2026". Month names come from Dom's own German and English table, never the device's language.
+    /// `nil` without a year, and for "17/12/2026" or "12/17/2026", whose order can't be told.
+    public static func day(in text: String) -> Day? {
+        let text = folded(text) as NSString
+        let all = NSRange(location: 0, length: text.length)
+        let found = dayPatterns.flatMap { pattern in
+            pattern.expression.matches(in: text as String, range: all).map { (match: $0, order: pattern.order) }
+        }
+        for (match, order) in found.sorted(by: { $0.match.range.location < $1.match.range.location }) {
+            func part(_ index: Int) -> String { text.substring(with: match.range(at: index + 1)) }
+            guard let day = Int(part(order.day)), let month = Int(part(order.month)) ?? self.month(part(order.month)),
+                  var year = Int(part(order.year)) else { continue }
+            if part(order.year).count == 2 { year += 2000 }
+            if let found = Day(year: year, month: month, day: day) { return found }
+        }
+        return nil
+    }
+
+    private static func month(_ name: String) -> Int? {
+        monthNames.firstIndex { $0.contains(name) }.map { $0 + 1 }
+    }
+
+    private static let monthPattern = monthNames.flatMap { $0 }.sorted { $0.count > $1.count }.joined(separator: "|")
+    private static let space = "[ \\u00a0\\u202f]"
+    /// Which capture group holds the day, the month and the year.
+    private typealias Order = (day: Int, month: Int, year: Int)
+    // The patterns are literals in this file, so these never fail.
+    private static let dayPatterns: [(expression: NSRegularExpression, order: Order)] = [
+        ("(?<![0-9.])([0-9]{1,2})\\.\(space)?([0-9]{1,2})\\.\(space)?([0-9]{4}|[0-9]{2})(?![0-9])", (0, 1, 2)),
+        ("(?<![0-9])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])", (2, 1, 0)),
+        ("(?<![0-9])([0-9]{1,2})(?:st|nd|rd|th|\\.)?\(space)*(?:of\(space)+)?(\(monthPattern))(?![a-z])\\.?\(space)+([0-9]{4})(?![0-9])", (0, 1, 2)),
+        ("(?<![a-z])(\(monthPattern))(?![a-z])\\.?\(space)+([0-9]{1,2})(?:st|nd|rd|th)?,?\(space)+([0-9]{4})(?![0-9])", (1, 0, 2)),
+    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+
     static func folded(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "ß", with: "ss")
     }

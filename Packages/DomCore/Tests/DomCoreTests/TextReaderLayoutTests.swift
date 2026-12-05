@@ -39,6 +39,15 @@ struct TextReaderLayoutTests {
         #expect(layout.pageCount == 2 && layout.needsOCR)
     }
 
+    @Test func ownTextSharingFewWordsWithVisionIsBroken() {
+        let vision = "Stadtwerke Musterstadt GmbH Rechnung Nr. 4711"
+        #expect(TextReader.isBroken("abcdbefghf ijkbfgkbcdb lmno pfqrsjst", vision: vision))
+        #expect(!TextReader.isBroken("Stadtwerke Musterstadt GmbH, Rechnung 4711", vision: vision))
+        #expect(!TextReader.isBroken("Stadtwerke  Musterstadt  Gmbh  Rechnung  Nr.4711  Seite", vision: vision), "Spacing and case don't count")
+        #expect(!TextReader.isBroken("4711 4712 4713 4714 4715 4716 4717 4718", vision: vision), "No words to compare")
+        #expect(!TextReader.isBroken("abcdbefghf ijkbfgkbcdb lmno pfqrsjst", vision: "GmbH"), "Vision read too little to tell")
+    }
+
     @Test func aFileThatIsNotAPDFIsUnreadable() throws {
         let temp = try TempFolder()
         let url = try temp.file("Letter.pdf", "not a pdf")

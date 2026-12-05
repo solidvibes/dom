@@ -286,6 +286,40 @@ struct DetailsStoreTests {
         #expect(store.savedText(for: id) == .text("Policy number 40-112-993"))
     }
 
+    @Test func secondReadingIsWrittenOnceAndReadBack() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        let first = SecondReading(vision: "IBAN DE89 3704 0044 0532 0130 00", runnerUps: ["DE89 3704 0044 0532 0130 00"])
+        #expect(store.savedSecondText(for: id) == .none)
+        #expect(try store.addSecondText(first, for: id))
+        #expect(store.folder.secondTextURL(for: id).lastPathComponent == "\(id.hex).second.json")
+        #expect(store.savedSecondText(for: id) == .reading(first))
+        #expect(try store.addSecondText(SecondReading(vision: "other"), for: id) == false)
+        #expect(store.savedSecondText(for: id) == .reading(first), "Never replaced")
+        #expect(store.savedText(for: id) == .none, "The text is its own file")
+    }
+
+    @Test func secondReadingWaitsForAPlaceholder() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try FileManager.default.createDirectory(at: store.folder.textFolder, withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: store.folder.secondTextURL(for: id)))
+        #expect(store.savedSecondText(for: id) == .downloading)
+        #expect(try store.addSecondText(SecondReading(), for: id) == false)
+        #expect(!FileManager.default.fileExists(atPath: store.folder.secondTextURL(for: id).path(percentEncoded: false)))
+    }
+
+    @Test func secondReadingReadsUnknownAndMissingKeys() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try FileManager.default.createDirectory(at: store.folder.textFolder, withIntermediateDirectories: true)
+        try Data(#"{"vision":"Rechnung","pages":3}"#.utf8).write(to: store.folder.secondTextURL(for: id))
+        #expect(store.savedSecondText(for: id) == .reading(SecondReading(vision: "Rechnung")))
+        try Data("not json".utf8).write(to: store.folder.secondTextURL(for: id))
+        #expect(store.savedSecondText(for: id) == .none)
+        #expect(try store.addSecondText(SecondReading(), for: id) == false, "A file it can't read is still never replaced")
+    }
+
     @Test func fileRequestDoneRoundTripsAndMergesPerKey() throws {
         let temp = try TempFolder()
         let store = DetailsStore(folder: DomFolder(root: temp.url))

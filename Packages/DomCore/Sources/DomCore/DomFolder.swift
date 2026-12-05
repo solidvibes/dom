@@ -73,6 +73,10 @@ public struct DomFolder: Sendable, Equatable {
         textFolder.appending(path: "\(id.hex).txt", directoryHint: .notDirectory)
     }
 
+    public func secondTextURL(for id: DocumentID) -> URL {
+        textFolder.appending(path: "\(id.hex).second.json", directoryHint: .notDirectory)
+    }
+
     public func originalURL(for id: DocumentID, pathExtension: String) -> URL {
         originalsFolder.appending(path: "\(id.hex).\(pathExtension.lowercased())", directoryHint: .notDirectory)
     }
