@@ -108,6 +108,11 @@ Documents/Dom/
 - `paymentDetails` gains `readingsDiffer`, written by the reader only as `true` when the two readings hold two different valid IBANs; the Payment section then shows no GiroCode.
 - Known limits: a text saved for a letter that never reaches the reader stays in `.dom/text/` (small, Dom's own). So does a request for a letter taken out of Inbox, or filed some other way, before the Mac read it: it is never acted on and never deleted.
 
+### Not for you?
+**Status:** Built (decision of 2026-12-05, "Dom knows me"). One new key; schema 1 stays.
+- Details gain `forYou`: `asking` | `no` | `yes`; missing means yours. The reader writes `asking` (`sorter.md`); the apps write `yes` and `no` on your tap, and Undo of It's for me puts the earlier value back. An odd value reads as missing and stays in the file; older apps and builds ignore it.
+- `asking` and `no` letters are never read for cards (`cardsRead` stays unset, no `cardQuestion`), hold no card reminder back and are left out of Read folder again. A `yes` letter's addressee counts as one of your names (`Profile.names`), derived from the details each time; nothing else stores it.
+
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash, or an iCloud placeholder of a file not yet downloaded with that name, becomes " (2)".
 - Details hold no copy of reminders, events or contacts, only their IDs.

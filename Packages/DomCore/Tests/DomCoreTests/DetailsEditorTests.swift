@@ -311,6 +311,91 @@ struct DetailsEditorToDoSyncTests {
     }
 }
 
+struct ForYouAnswerTests {
+    /// 31 Oct 2026, before the made-up due date.
+    let now = Date(timeIntervalSince1970: 1_793_481_243)
+
+    func asking(_ f: DomFixture, toDo: String? = "Pay Lichtwerke", dueDate: Day? = Day(year: 2026, month: 11, day: 15)) throws -> DocumentID {
+        var details = try #require(try DetailsEditorToDoSyncTests.item(f, toDo: toDo, dueDate: dueDate).details)
+        details.forYou = .asking
+        details.done = Done(renamed: true, tagged: true, reminder: true, event: true)
+        try f.store.write(details)
+        return details.id
+    }
+
+    @Test func itsForMeTurnsTheReminderAndEventOnAndUndoTakesThemBack() async throws {
+        let f = try DomFixture()
+        let id = try asking(f)
+        let editor = DetailsEditor(folder: f.folder)
+        let writer = FakeToDoWriter()
+
+        let answered = try await editor.setForYou(.yes, for: id, syncing: writer, now: now)
+        let undo = try #require(answered?.undo)
+        #expect(answered?.toDoFailed == false)
+        #expect(writer.calls == ["updateReminder Pay Lichtwerke 2026-11-15", "updateEvent Pay Lichtwerke"])
+        let yes = try #require(try f.store.read(id))
+        #expect(yes.forYou == .yes && yes.reminder != nil && yes.calendarEvent != nil)
+
+        writer.calls = []
+        #expect(try await editor.undoForYou(undo, syncing: writer))
+        #expect(writer.calls == ["removeReminder rem-1", "removeEvent evt-1"])
+        let back = try #require(try f.store.read(id))
+        #expect(back.forYou == .asking && back.reminder == nil && back.calendarEvent == nil)
+        #expect(back.reminderOff == nil && back.eventOff == nil, "Undo leaves the switches as they were")
+    }
+
+    @Test func nothingIsMadeWithoutAToDoOrDueDateOrWhenItHasPassed() async throws {
+        let f = try DomFixture()
+        let editor = DetailsEditor(folder: f.folder)
+        let writer = FakeToDoWriter()
+
+        let none = try asking(f, toDo: nil, dueDate: nil)
+        _ = try await editor.setForYou(.yes, for: none, syncing: writer, now: now)
+        #expect(writer.calls.isEmpty)
+        #expect(try f.store.read(none)?.forYou == .yes)
+
+        let g = try DomFixture()
+        let past = try asking(g, dueDate: Day(year: 2026, month: 10, day: 1))
+        _ = try await DetailsEditor(folder: g.folder).setForYou(.yes, for: past, syncing: writer, now: now)
+        #expect(writer.calls.isEmpty)
+        #expect(try g.store.read(past)?.reminder == nil)
+    }
+
+    @Test func notMineOnlyWritesTheAnswer() async throws {
+        let f = try DomFixture()
+        let id = try asking(f)
+        let writer = FakeToDoWriter()
+        _ = try await DetailsEditor(folder: f.folder).setForYou(.no, for: id, syncing: writer, now: now)
+        #expect(writer.calls.isEmpty)
+        let stored = try #require(try f.store.read(id))
+        #expect(stored.forYou == .no && stored.reminder == nil)
+    }
+
+    @Test func undoAfterAnotherAnswerDoesNothing() async throws {
+        let f = try DomFixture()
+        let id = try asking(f)
+        let editor = DetailsEditor(folder: f.folder)
+        let writer = FakeToDoWriter()
+        let undo = try #require(try await editor.setForYou(.yes, for: id, syncing: writer, now: now)?.undo)
+        _ = try await editor.setForYou(.no, for: id, syncing: writer, now: now)
+
+        writer.calls = []
+        #expect(try await !editor.undoForYou(undo, syncing: writer))
+        #expect(writer.calls.isEmpty)
+        #expect(try f.store.read(id)?.forYou == .no)
+    }
+
+    @Test func withAccessOffTheAnswerIsSavedAndNothingIsMade() async throws {
+        let f = try DomFixture()
+        let id = try asking(f)
+        let writer = FakeToDoWriter()
+        writer.access = false
+        let answered = try await DetailsEditor(folder: f.folder).setForYou(.yes, for: id, syncing: writer, now: now)
+        #expect(answered?.undo.madeReminder == false && answered?.undo.madeEvent == false)
+        #expect(try f.store.read(id)?.forYou == .yes)
+    }
+}
+
 struct PaymentMarkTests {
     /// 31 Oct 2026, before the made-up due dates.
     let now = Date(timeIntervalSince1970: 1_793_481_243)

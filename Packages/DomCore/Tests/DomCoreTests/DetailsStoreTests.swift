@@ -149,6 +149,27 @@ struct DetailsStoreTests {
         #expect(written["state"] == .string("filed"))
     }
 
+    @Test func forYouRoundTripsAndAnOddValueReadsAsMissingAndStays() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        var details = sample()
+        details.forYou = .asking
+        try store.write(details)
+        #expect(try store.read(id)?.forYou == .asking)
+        #expect(try store.read(id)?.isHeld == true)
+
+        let url = store.folder.detailsURL(for: id)
+        var fields = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
+        fields["forYou"] = .string("maybe")
+        try DetailsStore.encode(fields).write(to: url)
+        var read = try #require(try store.read(id))
+        #expect(read.forYou == nil && !read.isHeld)
+        read.state = .filed
+        try store.write(read)
+        let written = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
+        #expect(written["forYou"] == .string("maybe"))
+    }
+
     @Test func missingIsNil() throws {
         let temp = try TempFolder()
         #expect(try DetailsStore(folder: DomFolder(root: temp.url)).read(id) == nil)

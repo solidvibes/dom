@@ -46,14 +46,19 @@ public struct Profile: Equatable, Sendable {
     public let otherNames: [String]
     /// ID papers, addresses (newest first), cars, homes (current first), insurance.
     public let entries: [ProfileEntry]
-
-    public var names: [String] { [name].compactMap(\.self) + otherNames }
+    /// Every name the owner goes by: the Me cards' names, then the addressees of letters he said are his.
+    public let names: [String]
 
     static let personFolders = ["Other", "Health", "Bank & Tax"]
     static let idPapers = ["passport", "idCard", "drivingLicence"]
     static let insurances = ["health", "extraHealth", "liability", "legal"]
 
     public init(cards: [Card], items: [LibraryItem] = [], today: Day) {
+        self.init(cards: cards, letters: items.compactMap(\.details), today: today)
+    }
+
+    /// `letters`: every letter's details, for the addressees the owner said are his.
+    public init(cards: [Card], letters: [DocumentDetails], today: Day) {
         let rank = { (card: Card) in Self.personFolders.firstIndex(of: card.topFolder) ?? Self.personFolders.count }
         let me = cards
             .filter { $0.kind == .person && $0.title == CardKind.meTitle && $0.status.isCurrent }
@@ -72,6 +77,13 @@ public struct Profile: Equatable, Sendable {
             }
         }
         otherNames = others
+        var names = [name].compactMap(\.self) + others
+        for addressee in letters.filter({ $0.forYou == .yes }).compactMap(\.addressee) {
+            let trimmed = addressee.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else { continue }
+            names.append(trimmed)
+        }
+        self.names = names
 
         let papers = me.flatMap { card in
             card.slots.filter { Self.idPapers.contains($0.section?.key ?? "") }.map { slot in

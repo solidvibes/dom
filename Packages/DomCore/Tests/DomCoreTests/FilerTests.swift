@@ -90,6 +90,20 @@ struct FilerTests {
         #expect(try f.names(in: "Apartment").isEmpty)
     }
 
+    @Test func fileAllSkipsALetterThatAsksNotForYou() throws {
+        let f = try DomFixture()
+        var asking = try f.document("Inbox", DomFixture.billName)
+        asking.forYou = .asking
+        try f.store.write(asking)
+        var notMine = try f.document("Inbox", "Scan.pdf", text: "A made-up letter for Jamie Muster", suggested: "Apartment")
+        notMine.forYou = .no
+        try f.store.write(notMine)
+
+        let filings = Filer(folder: f.folder).fileAllAsSuggested(try f.library().inbox)
+        #expect(filings.map(\.id) == [notMine.id])
+        #expect(try f.names(in: "Inbox") == [DomFixture.billName])
+    }
+
     @Test func fileAllMakesTheFolderOfAListedTopicButNeverANewTopicOrEmployer() throws {
         let f = try DomFixture()
         try f.makeFolder("Work/Norvik GmbH")

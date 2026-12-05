@@ -1069,3 +1069,95 @@ struct SorterCardTests {
         #expect(h.toDo.deadlineCalls.map(\.kindName) == ["save"])
     }
 }
+
+/// "Not for you?": made-up people only. The owner is Alex Example; the bills are addressed to Max Mustermann.
+struct NotForYouSorterTests {
+    /// Other's Me card with the owner's name typed.
+    static func me(_ h: Harness, name: String = "Alex Example") throws {
+        let store = CardStore(folder: h.folder)
+        var card = try store.create(kind: .person, title: CardKind.meTitle, inTopFolder: "Other")
+        card.file.setValue(name, atLine: try #require(card.slot("person")?.field("name")).line)
+        try store.write(card)
+    }
+
+    @Test func aLetterToSomeoneElseAsksAndGetsNoReminderOrEvent() async throws {
+        let h = try Harness()
+        try Self.me(h)
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
+        await h.sorter().sortInbox()
+
+        let details = try #require(try h.details().first)
+        #expect(details.forYou == .asking)
+        #expect(details.done == Done(renamed: true, tagged: true, reminder: true, event: true))
+        #expect(details.reminder == nil && details.calendarEvent == nil)
+        #expect(h.toDo.reminders.isEmpty && h.toDo.events.isEmpty)
+        #expect(try h.inboxNames() == [Harness.sortedName])
+    }
+
+    @Test func withNoNameKnownNothingIsHeld() async throws {
+        let h = try Harness()
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
+        await h.sorter().sortInbox()
+        #expect(try h.details().first?.forYou == nil)
+        #expect(h.toDo.reminders.count == 1)
+    }
+
+    @Test func aLetterToTheOwnerIsNotHeld() async throws {
+        let h = try Harness()
+        try Self.me(h, name: "Max Mustermann")
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
+        await h.sorter().sortInbox()
+        #expect(try h.details().first?.forYou == nil)
+        #expect(h.toDo.reminders.count == 1)
+    }
+
+    @Test func anAddresseeTheOwnerSaidIsHisIsNotHeld() async throws {
+        let h = try Harness()
+        try Self.me(h)
+        var earlier = try SorterCardTests.filedLetter(h, in: "Apartment", text: "Made-up earlier letter")
+        earlier.addressee = "Max Mustermann"
+        earlier.forYou = .yes
+        try DetailsStore(folder: h.folder).write(earlier)
+        try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026")
+        await h.sorter().sortInbox()
+        #expect(try h.details().first { $0.folder == DomFolder.inboxName }?.forYou == nil)
+    }
+
+    @Test func aHeldLetterIsStillFiledByRequest() async throws {
+        let h = try Harness()
+        try Self.me(h)
+        try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Apartment"), withIntermediateDirectories: true)
+        let id = try DocumentID.of(fileAt: try h.inboxFile("Scan.pdf", "Made-up electricity bill, due 15.11.2026"))
+        try FileRequestStore(folder: h.folder).write(FileRequest(folder: "Apartment", asked: FileRequestSorterTests.asked), for: id)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(id))
+        #expect(details.forYou == .asking)
+        #expect(details.folder == "Apartment" && details.state == .filed)
+        #expect(h.toDo.reminders.isEmpty)
+    }
+
+    @Test func aHeldFiledLetterIsReadForCardsOnlyOnceItIsYours() async throws {
+        let h = try Harness()
+        let made = try SorterCardTests.car(h)
+        var letter = try SorterCardTests.filedLetter(h)
+        letter.forYou = .asking
+        try DetailsStore(folder: h.folder).write(letter)
+        await h.sorter().sortInbox()
+        #expect(h.model.pickCalls.isEmpty)
+        #expect(try SorterCardTests.details(h, letter.id).cardsRead == nil)
+        #expect(try SorterCardTests.details(h, letter.id).cardQuestion == nil)
+
+        letter.forYou = .no
+        try DetailsStore(folder: h.folder).write(letter)
+        await h.sorter().sortInbox()
+        #expect(h.model.pickCalls.isEmpty)
+
+        letter.forYou = .yes
+        try DetailsStore(folder: h.folder).write(letter)
+        await h.sorter().sortInbox()
+        #expect(h.model.pickCalls.count == 1)
+        #expect(try SorterCardTests.details(h, letter.id).cardsRead == Harness.today)
+        #expect(try SorterCardTests.card(h, made.id).slot("insurance")?.field("insurer")?.text == "Kestrel")
+    }
+}

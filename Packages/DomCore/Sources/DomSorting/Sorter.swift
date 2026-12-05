@@ -539,6 +539,7 @@ public actor Sorter {
         ready.readAt = now()
         ready.readWith = ReadWith(model: model, ocr: text.usedOCR)
         ready.apply(result)
+        askIfNotForYou(&ready)
         attempts[details.id] = nil
         try save(ready)
         log.info("\(details.id.short, privacy: .public) read")
@@ -564,6 +565,16 @@ public actor Sorter {
             try store.addSecondText(second, for: id)
         }
         return read
+    }
+
+    /// A first read of a letter addressed to someone else asks "Not for you?"; only the answer is logged.
+    private func askIfNotForYou(_ details: inout DocumentDetails) {
+        guard details.forYou == nil else { return }
+        let names = Profile(cards: cardStore.cards(), letters: Array(known.values), today: Day(date: now())).names
+        guard AddresseeCheck.isSomeoneElse(addressee: details.addressee, names: names, rules: RuleStore(folder: folder).read()) else { return }
+        details.forYou = .asking
+        let short = details.id.short
+        log.info("\(short, privacy: .public) forYou: \(ForYou.asking.rawValue, privacy: .public)")
     }
 
     /// Where the letter's text alone sends it, with no model. On the Mac only its number counts.
@@ -820,6 +831,7 @@ public actor Sorter {
         ).applied(to: before)
         var current = update.details
         if update.firstRead {
+            askIfNotForYou(&current)
             try save(current)
             log.info("\(details.id.short, privacy: .public) read again")
             reading = nil
@@ -1007,11 +1019,13 @@ public actor Sorter {
             directoryHint: .notDirectory
         )
         let finalName = details.done.renamed ? url.lastPathComponent : FileMover.uniqueURL(for: target, movingFrom: url).lastPathComponent
-        // A due date already past stays in the details; no overdue reminder or past event.
+        // A due date already past stays in the details; no overdue reminder or past event. A letter that asks "Not for
+        // you?" or isn't the owner's gets neither; both count as done, so a filing request goes on.
         let isPastDue = details.dueDate.map { $0 < Day(date: now()) } ?? false
+        let makesToDos = !isPastDue && !details.isHeld
 
         if !details.done.reminder {
-            if !isPastDue, let item = ToDoItem.reminder(for: details, fileName: finalName) {
+            if makesToDos, let item = ToDoItem.reminder(for: details, fileName: finalName) {
                 if let saved = await saveToDo(details.id, \.noReminderAccount, { try await toDoWriter.saveReminder(item, now: now()) }) {
                     details.reminder = saved
                     details.done.reminder = true
@@ -1024,7 +1038,7 @@ public actor Sorter {
         }
 
         if !details.done.event {
-            if !isPastDue, let item = ToDoItem.event(for: details, fileName: finalName) {
+            if makesToDos, let item = ToDoItem.event(for: details, fileName: finalName) {
                 if let saved = await saveToDo(details.id, \.noCalendarAccount, { try await toDoWriter.saveEvent(item) }) {
                     details.calendarEvent = saved
                     details.done.event = true

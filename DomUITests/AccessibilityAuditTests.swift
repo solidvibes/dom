@@ -17,7 +17,9 @@ final class AccessibilityAuditTests: XCTestCase {
             "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB",
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["File all as suggested"].waitForExistence(timeout: 10))
+        // Not File all as suggested: with four ready letters and the "Not for you?" card it starts below the fold.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ready to file")).firstMatch
+            .waitForExistence(timeout: 10))
     }
 
     override func tearDownWithError() throws {
@@ -31,6 +33,18 @@ final class AccessibilityAuditTests: XCTestCase {
     func testDocumentTop() throws {
         card("Lichtwerke").tap()
         XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// The "Not for you?" card on the Inbox letter to Jamie Muster, then on its letter page.
+    func testNotForYou() throws {
+        app.buttons["not-for-you-line"].tap()
+        let question = app.descendants(matching: .any)["not-for-you"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        try audit()
+        card("Sportverein Example").tap()
+        XCTAssertTrue(app.buttons["Open PDF"].waitForExistence(timeout: 5))
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
         try audit()
     }
 

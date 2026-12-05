@@ -38,6 +38,14 @@ public struct Done: Codable, Equatable, Sendable {
     }
 }
 
+/// Whether a letter addressed to someone else is the owner's: asked ("Not for you?"), not his, or his. Not set means his.
+public enum ForYou: String, Codable, Sendable {
+    case asking, no, yes
+
+    /// Asking or not his: the reader makes no reminder or event and reads it for no card.
+    public var holds: Bool { self != .yes }
+}
+
 /// Money in minor units (cents) and an ISO 4217 code.
 public struct Amount: Codable, Equatable, Sendable {
     public var minor: Int64
@@ -192,6 +200,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var fileRequestDone: Date?
     /// IBAN, recipient and reference read from the letter's text; written on every read.
     public var paymentDetails: PaymentDetails?
+    /// "Not for you?": set to `asking` by the reader for a letter addressed to someone else, answered in the apps.
+    public var forYou: ForYou?
 
     public init(
         id: DocumentID,
@@ -283,6 +293,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         accountNumber = optional(.accountNumber)
         fileRequestDone = optional(.fileRequestDone)
         paymentDetails = optional(.paymentDetails)
+        forYou = optional(.forYou)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -298,7 +309,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
              deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
-             fileRequestDone, paymentDetails
+             fileRequestDone, paymentDetails, forYou
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -364,4 +375,9 @@ public struct AccountNumber: Codable, Equatable, Sendable {
     public var isOpen: Bool { card == nil && ignored != true }
 
     public var normalised: String { AccountNumbers.normalised(shown) }
+}
+
+extension DocumentDetails {
+    /// Asking "Not for you?" or answered not his: no reminder, no event, no card.
+    public var isHeld: Bool { forYou?.holds == true }
 }

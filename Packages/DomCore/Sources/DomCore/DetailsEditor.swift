@@ -200,6 +200,46 @@ public struct DetailsEditor {
         }
     }
 
+    /// The owner's answer to "Not for you?", saved first. It's for me turns Dom's reminder and event on, as the switches
+    /// do (none without a to-do or due date, after the due date, or once switched off). `nil` when the letter is gone.
+    public func setForYou(
+        _ answer: ForYou, for id: DocumentID, syncing writer: some ToDoSyncing, now: Date = .now
+    ) async throws -> (undo: ForYouUndo, toDoFailed: Bool)? {
+        guard let before = try store.read(id), let saved = try update(id, { $0.forYou = answer }) else { return nil }
+        var undo = ForYouUndo(id: id, before: before.forYou, madeReminder: false, madeEvent: false)
+        let isPastDue = saved.dueDate.map { $0 < Day(date: now) } ?? false
+        guard answer == .yes, !isPastDue else { return (undo, false) }
+        var failed = false
+        if saved.reminder == nil, saved.reminderOff != true, ToDoItem.reminder(for: saved, fileName: saved.fileName) != nil {
+            do {
+                undo.madeReminder = try await setReminder(true, for: id, syncing: writer, now: now)?.reminder != nil
+            } catch {
+                failed = true
+            }
+        }
+        if saved.calendarEvent == nil, saved.eventOff != true, ToDoItem.event(for: saved, fileName: saved.fileName) != nil {
+            do {
+                undo.madeEvent = try await setEvent(true, for: id, syncing: writer)?.calendarEvent != nil
+            } catch {
+                failed = true
+            }
+        }
+        return (undo, failed)
+    }
+
+    /// Puts the answer back and removes what It's for me made, while the answer still stands. Whether it did.
+    public func undoForYou(_ undo: ForYouUndo, syncing writer: some ToDoSyncing) async throws -> Bool {
+        guard let current = try store.read(undo.id), current.forYou == .yes else { return false }
+        if undo.madeReminder { _ = try await setReminder(false, for: undo.id, syncing: writer) }
+        if undo.madeEvent { _ = try await setEvent(false, for: undo.id, syncing: writer) }
+        _ = try update(undo.id) {
+            $0.forYou = undo.before
+            if undo.madeReminder { $0.reminderOff = nil }
+            if undo.madeEvent { $0.eventOff = nil }
+        }
+        return true
+    }
+
     /// Re-reads the details just before writing, so fields other writers changed meanwhile are kept.
     private func update(_ id: DocumentID, _ change: (inout DocumentDetails) -> Void) throws -> DocumentDetails? {
         guard var details = try store.read(id) else { return nil }
@@ -389,6 +429,14 @@ public struct DetailsEditor {
         details.paperCopy = paperCopy
         try store.write(details)
     }
+}
+
+/// What It's for me changed, for its Undo.
+public struct ForYouUndo: Equatable, Sendable {
+    public let id: DocumentID
+    let before: ForYou?
+    public internal(set) var madeReminder: Bool
+    public internal(set) var madeEvent: Bool
 }
 
 /// The owner's answer to "New car: …?".

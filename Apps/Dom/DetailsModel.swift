@@ -92,6 +92,39 @@ final class DetailsModel {
         await app.refresh()
     }
 
+    /// "Not for you?" answered, saved at once. It's for me also turns the reminder and event on, with Undo.
+    func answerForYou(_ answer: ForYou, for id: DocumentID) async {
+        guard let folder = app.folder else { return }
+        let details = app.library?.item(for: id)?.details
+        if answer == .yes, details?.toDo != nil || details?.dueDate != nil { await askForToDoAccess() }
+        do {
+            if let answered = try await DetailsEditor(folder: folder).setForYou(answer, for: id, syncing: toDoSync) {
+                if answered.toDoFailed {
+                    app.notice = Notice(
+                        title: "Saved, but the to-do didn't change",
+                        message: "\(Flavor.current.appName) couldn't make the reminder or calendar event. Turn the switch on to try again."
+                    )
+                }
+                if answer == .yes { app.filing.offerUndo(UndoOffer(forYou: answered.undo, message: "Marked as yours")) }
+            }
+        } catch is DetailsStore.WaitingForICloud {
+            app.notice = .waitingForICloud
+        } catch {
+            app.notice = Notice(title: "Couldn't save your answer", message: "Pull down to refresh, then try again.")
+        }
+        await app.refresh()
+    }
+
+    func undoForYou(_ undo: ForYouUndo) async {
+        guard let folder = app.folder else { return }
+        do {
+            _ = try await DetailsEditor(folder: folder).undoForYou(undo, syncing: toDoSync)
+        } catch {
+            app.notice = Notice(title: "Couldn't undo", message: "Pull down to refresh, then try again.")
+        }
+        await app.refresh()
+    }
+
     /// Saved at once; on the Mac its Finder tag goes too, on the iPhone Dom Sorter removes it later.
     func removeLabel(_ label: String, from item: LibraryItem) async {
         guard let folder = app.folder else { return }

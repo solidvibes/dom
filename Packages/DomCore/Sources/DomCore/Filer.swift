@@ -67,13 +67,13 @@ public struct Filer {
     }
 
     /// Files every ready document in Inbox into its suggested folder, where that folder exists or is a topic already
-    /// on the list (made when its letter is filed). Never makes a folder for a new topic or employer. One that can't
-    /// be filed stays in Inbox; the result holds only those that moved, for `undo`.
+    /// on the list (made when its letter is filed). Never makes a folder for a new topic or employer, never files a letter
+    /// that asks "Not for you?". One that can't be filed stays in Inbox; the result holds only those that moved, for `undo`.
     public func fileAllAsSuggested(_ items: [LibraryItem]) -> [Filing] {
         let existing = (try? folder.folderPaths()) ?? []
         let topics = TopicStore(folder: folder).read()
         return items
-            .filter { $0.folder == DomFolder.inboxName && $0.status == .ready }
+            .filter { $0.folder == DomFolder.inboxName && $0.status == .ready && $0.details?.forYou != .asking }
             .compactMap { item in
                 guard let suggested = item.details?.suggestedFolder.flatMap(FolderPath.init(path:)),
                       existing.contains(suggested.matched(in: existing).path) || topics.isOnList(suggested, folders: existing)

@@ -3,9 +3,9 @@ import Foundation
 /// Which filed letters still wait to be read for cards. The reader holds card reminders back in their top folder; the
 /// folder home offers Read folder again for the old ones.
 public enum CardsWaiting {
-    /// Out of Inbox and filed, with no full Read again waiting.
+    /// Out of Inbox and filed, with no full Read again waiting, and not held by "Not for you?".
     public static func isFiled(_ details: DocumentDetails) -> Bool {
-        details.state == .filed && details.folder != DomFolder.inboxName && details.readAgain == nil
+        details.state == .filed && details.folder != DomFolder.inboxName && details.readAgain == nil && !details.isHeld
     }
 
     /// The reader reads it for cards by itself: filed, and asked by Read folder again or filed since `cardsSince` and

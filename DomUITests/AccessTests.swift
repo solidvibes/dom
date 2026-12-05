@@ -23,7 +23,8 @@ final class AccessTests: XCTestCase {
     }
 
     func testUpcomingOffersAllowWhenNotAsked() {
-        XCTAssertTrue(app.buttons["File all as suggested"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ready to file")).firstMatch
+            .waitForExistence(timeout: 10))
         app.descendants(matching: .any)["Tabs"].buttons["Upcoming"].tap()
         let allow = app.buttons["allow-calendar"]
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "Reset privacy first: xcrun simctl privacy <device> reset calendar,reminders <bundle id>")

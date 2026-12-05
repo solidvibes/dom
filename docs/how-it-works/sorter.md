@@ -175,6 +175,13 @@ Dom Sorter asks for Reminders and Calendar access when it opens, and macOS asks 
 - A cancelled request is recorded and moves nothing. A request still coming from iCloud starts downloading and waits a pass. A request for a letter no longer in Inbox is never acted on. Read again never acts on a request; a letter it made ready is filed on the next pass.
 - The log says only what happened (`filed`, `cancelled`, `notReady`, `badFolder`, `newFolder`, `cardGone`, `moveFailed`) with the short ID, never the folder.
 
+### Not for you?
+**Status:** Built (decision of 2026-12-05, "Dom knows me"; the question in the apps: `inbox-and-filing.md`).
+- On a first read (also the first real read of a letter that needed a look), after the answer and your rules, the reader asks "Not for you?" (`forYou: asking`) when the letter is someone else's. Every such letter asks; Dom never answers Not mine by itself. Read again keeps the answer.
+- Someone else's only when all hold: it has an addressee and Dom knows at least one of your names (Me cards' names, now and in history, and the addressees of letters you said are yours); it isn't a residents' or household notice ("Bewohner", "Hausbewohner", "Mieter", "alle Haushalte", "Familie", "Eheleute", "Herrn … und Frau …", "residents", "occupant", "household"); it carries no legal form (UG, GmbH, AG, e.K., GbR) and no To rule fits it; and none of your names fits. Titles (Herr, Frau, Dr., Prof., Dipl.-Ing., Mr, Mrs, Ms) are dropped and case, accents and ß folded. A name fits when one of its later words (a last name, or either part of a double one) is in the addressee and another word there fits its first name: the same, an initial ("A. Example"), or one the start of the other ("Alexander" and "Alex"), in any order ("Example, Alex"). A one-word name fits as a whole word; a name on a card written "Example, Alex" counts first name first. Your last name alone ("Herrn Example") and an addressee of titles only count as yours; another first name or initial with your last name is someone else.
+- While it asks, or after Not mine, the letter gets no reminder and no event (both count as done, so a filing request still files it), is never read for cards and saves no card question, holds no card reminder back, and Read folder again leaves it out of its count. After It's for me it is read for cards once it is filed.
+- The log says only `forYou: asking` with the short ID, never the addressee or a name.
+
 ### Do / Don't
 - Never sends a document anywhere. The only connection is to Ollama on the same Mac.
 - Never deletes, never overwrites. Only renames inside Inbox; reading a letter again never renames or moves it. Moves a letter only to carry out your tap on File on the iPhone, after its rename.

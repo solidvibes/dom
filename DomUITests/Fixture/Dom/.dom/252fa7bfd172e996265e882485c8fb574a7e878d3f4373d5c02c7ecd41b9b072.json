@@ -1,0 +1,25 @@
+{
+  "addedAt" : "2026-11-01T09:20:00Z",
+  "addressee" : "Jamie Muster",
+  "documentDate" : "2026-11-01",
+  "done" : {
+    "event" : true,
+    "reminder" : true,
+    "renamed" : true,
+    "tagged" : true
+  },
+  "fileName" : "2026-11-01 · Sportverein Example · Membership letter · 2027.pdf",
+  "fileSize" : 771,
+  "folder" : "Inbox",
+  "forYou" : "asking",
+  "id" : "252fa7bfd172e996265e882485c8fb574a7e878d3f4373d5c02c7ecd41b9b072",
+  "originalFileName" : "Scan 2026-11-01 at 10.20.00.pdf",
+  "pageCount" : 1,
+  "readAt" : "2026-11-01T09:21:30Z",
+  "schema" : 1,
+  "sender" : "Sportverein Example",
+  "state" : "ready",
+  "subject" : "2027",
+  "suggestedFolder" : "Other",
+  "type" : "Membership letter"
+}

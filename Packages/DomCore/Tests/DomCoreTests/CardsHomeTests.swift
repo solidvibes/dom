@@ -113,6 +113,26 @@ struct CardsHomeTests {
         #expect(try f.store.read(old.id)?.readCardsAgain != nil)
     }
 
+    @Test func lettersNotForYouAreNeitherCountedNorReadForCards() throws {
+        let cardsSince = Date(timeIntervalSince1970: 1_800_000_000)
+        var asking = try letter("Car/Insurance", "Asking.pdf", day: 10, read: false)
+        asking.forYou = .asking
+        try f.store.write(asking)
+        var notMine = try letter("Car/Insurance", "Not mine.pdf", day: 11, read: false)
+        notMine.forYou = .no
+        try f.store.write(notMine)
+        var mine = try letter("Car/Insurance", "Mine.pdf", day: 12, read: false)
+        mine.forYou = .yes
+        try f.store.write(mine)
+
+        let home = try home(cardsSince: cardsSince)
+        #expect(home.oldLetters == 1)
+        #expect(home.lettersToReadAgain == [mine.id])
+        #expect(!CardsWaiting.isWaiting(asking, cardsSince: .distantPast))
+        #expect(!CardsWaiting.isWaiting(notMine, cardsSince: .distantPast))
+        #expect(CardsWaiting.isWaiting(mine, cardsSince: .distantPast))
+    }
+
     @Test func aRequestOnALetterNoLongerFiledHoldsNothingBack() throws {
         var details = try letter("Car/Insurance", "Moved.pdf", day: 12)
         details.readCardsAgain = now

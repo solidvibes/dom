@@ -32,11 +32,20 @@ struct InboxRow: View {
                 if item.details?.accountNumber?.isOpen == true {
                     Chip(text: "New number")
                 }
-                if let payment = item.details?.payment {
-                    Chip.payment(payment)
-                        .accessibilityLabel(Self.paymentLabel(payment))
+                if let details = item.details, details.isHeld {
+                    // Not the owner's until answered: no payment or to-do chips.
+                    if let line = AddresseeCard.forLine(details) {
+                        Text(line)
+                            .font(.subheadline)
+                            .foregroundStyle(DomTheme.muted)
+                    }
+                } else {
+                    if let payment = item.details?.payment {
+                        Chip.payment(payment)
+                            .accessibilityLabel(Self.paymentLabel(payment))
+                    }
+                    toDoChip
                 }
-                toDoChip
             }
         case .needsLook:
             LetterCard(
