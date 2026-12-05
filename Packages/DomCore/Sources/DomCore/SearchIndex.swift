@@ -3,6 +3,8 @@ import Foundation
 /// Where a search found a document.
 public enum SearchMatch: Equatable, Sendable {
     case name
+    /// A token with no words typed: every letter it stands for.
+    case scope
     case detail(DetailField, String)
     /// A short piece of the document's text around the match.
     case text(String)
@@ -28,12 +30,14 @@ public struct SearchIndex: Sendable {
     }
 
     private var items: [LibraryItem] = []
+    private var folderPaths: [String] = []
     private var texts: [DocumentID: Text] = [:]
 
     public init() {}
 
     public mutating func update(_ library: Library) {
         items = library.items
+        folderPaths = library.folderPaths
         var fresh: [DocumentID: Text] = [:]
         for id in items.compactMap(\.details?.id) {
             let url = library.folder.textURL(for: id)
@@ -54,10 +58,14 @@ public struct SearchIndex: Sendable {
 
     /// Every word must be found somewhere in the document; the match shown is the first place the first word is,
     /// in the order name, details, text. Name matches come first, then details, then text; newest first within each.
-    public func search(_ query: String) -> [SearchHit] {
+    /// A token first limits the letters; the words then narrow inside it, and with no words every letter of the token shows.
+    public func search(_ query: String, token: SearchToken? = nil, topics: TopicList = .starter) -> [SearchHit] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard let first = words.first else { return [] }
-        let hits = items.compactMap { item -> SearchHit? in
+        let scoped = token.map { $0.items(in: items, folderPaths: folderPaths, topics: topics) } ?? items
+        guard let first = words.first else {
+            return token == nil ? [] : sorted(scoped.map { SearchHit(item: $0, match: .scope) })
+        }
+        let hits = scoped.compactMap { item -> SearchHit? in
             let fields = Self.fields(of: item.details)
             let text = item.details.flatMap { texts[$0.id]?.text }
             let all = ([item.fileName] + fields.map(\.1) + [text].compactMap { $0 }).joined(separator: "\n")
@@ -69,7 +77,11 @@ public struct SearchIndex: Sendable {
             guard let text, let range = Self.find(first, in: text) else { return nil }
             return SearchHit(item: item, match: .text(Self.snippet(text, around: range)))
         }
-        return hits.sorted { lhs, rhs in
+        return sorted(hits)
+    }
+
+    private func sorted(_ hits: [SearchHit]) -> [SearchHit] {
+        hits.sorted { lhs, rhs in
             let (l, r) = (Self.rank(lhs.match), Self.rank(rhs.match))
             if l != r { return l < r }
             switch (lhs.item.day, rhs.item.day) {
@@ -107,7 +119,7 @@ public struct SearchIndex: Sendable {
 
     private static func rank(_ match: SearchMatch) -> Int {
         switch match {
-        case .name: 0
+        case .name, .scope: 0
         case .detail: 1
         case .text: 2
         }

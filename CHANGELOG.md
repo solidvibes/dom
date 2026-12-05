@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Search remembers your last searches and suggests topics, folders, labels and senders as you type; picking a topic or sender finds all its letters.
 - If you turn it on and add your own Claude key, "Explain this letter" shows you the letter's text with your details taken out, and only after you tap Send does Claude explain it in plain English or Bulgarian.
 - Right after a scan, the iPhone shows a bill's amount, pay-by date and payment details, and an official decision's last day to object; Dom also reads PDFs two ways to catch misread IBANs.
 - A bill shows its IBAN, recipient, reference and amount with copy buttons, and a GiroCode your bank app can scan.

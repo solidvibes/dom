@@ -157,8 +157,8 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Ba
 
 **Purpose:** find anything by name, detail or the letter's words.
 
-- **Where things sit:** the system search field ("Names, senders, words in a letter"), ready to type as soon as the Search tab opens; results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll").
-- **States:** before typing ("Search file names, details such as sender or type, and the words in each letter."); results; no results (the system's "No Results for “Babel”" with its spelling hint); index still loading (system progress).
+- **Where things sit:** the system search field ("Names, senders, words in a letter"), ready to type as soon as the Search tab opens; results as letter cards with thumbnails and one muted match line ("Found in the text: …", "Label: Payroll"). While typing, a "Suggestions" section sits above the results: rows with a muted icon (`square.stack` topic, `folder`, `tag` label, `building.2` sender), the name and a muted line ("Topic · Car, Apartment · 3 letters"); a topic or sender becomes a token in the field. With a token and no words the cards say folder and date ("Car › Insurance · 12 Nov 2026").
+- **States:** before typing with searches remembered: a "Recent" section (`clock` rows, "Topic: Insurance" for a token, **Clear** in the header, swipe to remove); before typing with none ("Search file names, details such as sender or type, and the words in each letter."); suggestions and results; a token with its results; no results (the system's "No Results for “Babel”" with its spelling hint); index still loading (system progress).
 
 ## Scan
 

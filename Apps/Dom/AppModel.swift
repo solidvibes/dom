@@ -151,6 +151,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var cardQuestions = CardQuestionsModel(app: self)
     /// The owner's changes to a card.
     @ObservationIgnored private(set) lazy var cardEdits = CardEditsModel(app: self)
+    /// Recent searches and suggestions.
+    @ObservationIgnored private(set) lazy var search = SearchModel(app: self)
     /// Explain a letter with Claude: the switch, the key and this session's answers.
     @ObservationIgnored private(set) lazy var explain = ExplainModel(app: self)
 
