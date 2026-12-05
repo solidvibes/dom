@@ -1,0 +1,20 @@
+Beispiel Energie GmbH
+Postfach 10 20 30
+40210 Düsseldorf
+
+Alex Example
+Lindenweg 7
+20095 Hamburg
+
+Kundennummer: 4711
+Vertragskonto: 8000 1234 5678
+Zählernummer: 1EMH0012345678
+Zählpunkt: DE0001234567890000000000000012345
+
+Ihre Jahresabrechnung 2026
+
+Verbrauch: 2.345 kWh
+Rechnungsbetrag: 84,20 EUR
+Ihr monatlicher Abschlag ab 01.01.2027: 72,00 EUR
+
+Den Betrag buchen wir am 15.12.2026 von Ihrem Konto ab.

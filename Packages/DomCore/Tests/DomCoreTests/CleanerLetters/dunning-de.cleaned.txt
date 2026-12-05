@@ -1,0 +1,23 @@
+Beispiel Inkasso GmbH · [ADDRESS 1] · 28195 Bremen
+
+Herrn
+[NAME 1]
+[ADDRESS 2]
+
+Unser Zeichen: [NUMBER 1]
+Ihre Kundennummer [NUMBER 2]
+
+Bremen, 01.12.2026
+
+Zahlungserinnerung
+
+Sehr geehrter Herr [NAME 2],
+
+leider haben wir bis heute keinen Zahlungseingang für die Rechnung Nr. [NUMBER 3] vom 15.10.2026 festgestellt. Offener Betrag: 89,90 EUR zuzüglich Mahngebühr 5,00 EUR.
+
+Bitte überweisen Sie 94,90 EUR bis zum 15.12.2026 auf das Konto IBAN [IBAN 1], BIC [BIC 1], Verwendungszweck [NUMBER 1].
+
+Erfolgt keine Zahlung, geben wir die Forderung an unseren Rechtsanwalt ab.
+
+Mit freundlichen Grüßen
+Beispiel Inkasso GmbH

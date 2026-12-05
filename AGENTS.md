@@ -8,7 +8,7 @@ Everything about the project lives in `docs/`. Start at `docs/README.md`. Why it
 
 ## Non-negotiables
 
-- Documents never leave my devices and my own iCloud. No cloud AI, no outside service.
+- Documents never leave my devices and my own iCloud. No cloud AI, no outside service, except "Explain this letter": one letter's cleaned text to Claude, only on my tap, after I see it (decision 2026-12-05-explain-a-letter-with-claude).
 - Never delete or overwrite an original scan or document.
 - The sorter renames only inside Inbox, at most once; nothing is deleted or overwritten; moves fail rather than replace.
 - Dom may create and update its own card files in top folders; it never deletes, never overwrites a file it didn't make, and only changes its own lines.
@@ -113,6 +113,7 @@ Every page is made with the `visual` skill: it holds the method and the look. A 
 - No comments unless the logic isn't self-evident.
 - Never log secrets, tokens or personal data. Never put credentials in the code.
 - Never log file names, document text or amounts; only short IDs.
+- Only `ClaudeClient` sends anything to a server outside my devices; it sends only a `CleanedLetter` I confirmed (guard 4 in `scripts/guards.sh`).
 
 ## Factory
 

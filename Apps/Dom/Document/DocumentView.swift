@@ -15,6 +15,7 @@ struct DocumentView: View {
     @State private var chosenFolder: FolderPath?
     @State private var isFiling = false
     @State private var isAsking = false
+    @State private var isExplaining = false
     @State private var size: CGSize = .zero
 
     /// The width from which the pages sit beside the card.
@@ -25,6 +26,7 @@ struct DocumentView: View {
             let folder = chosenFolder.map(model.placement.place) ?? model.placement.suggestion(for: item)
             layout(item: item, details: details, folder: folder)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                .explainSheet(isPresented: $isExplaining, details: details)
                 .navigationTitle(InboxRow.title(of: item))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -36,6 +38,7 @@ struct DocumentView: View {
                 #endif
                 .disabled(isSaving)
                 .onChange(of: id) {
+                    isExplaining = false
                     openFailed = false
                     chosenFolder = nil
                 }
@@ -89,6 +92,7 @@ struct DocumentView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(DomTheme.paper)
                 }
+                ExplainSection(details: details, isShowing: $isExplaining)
                 if let question = NumberQuestion(details: details, cards: model.cards) {
                     Section { NumberQuestionCard(question: question) }
                         .domRows()

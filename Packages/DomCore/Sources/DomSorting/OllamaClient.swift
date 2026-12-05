@@ -27,7 +27,7 @@ public struct ChatMessage: Codable, Equatable, Sendable {
     public static func assistant(_ content: String) -> ChatMessage { ChatMessage(role: "assistant", content: content) }
 }
 
-/// Talks to Ollama on this Mac only. The one network connection Dom makes.
+/// Talks to Ollama on this Mac only. The one connection for reading.
 public struct OllamaClient: Sendable {
     public static let defaultBaseURL = URL(string: "http://127.0.0.1:11434")!
     static let loopbackHosts: Set<String> = ["127.0.0.1", "::1", "[::1]"]

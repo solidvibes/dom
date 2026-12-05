@@ -1,0 +1,24 @@
+Beispiel Versicherung AG · Beispielallee 5 · 50667 Köln
+
+Frau
+Alex Example
+Musterstraße 12
+80331 München
+
+Versicherungsnummer: KV-4471-2209
+Geburtsdatum: 14.03.1990
+
+Köln, 02.12.2026
+
+Beitragsanpassung Ihrer Hausratversicherung
+
+Sehr geehrte Frau Example,
+
+Ihr Beitrag zur Hausratversicherung steigt ab dem 01.03.2027 auf 14,90 € monatlich. Sie können den Vertrag mit einer Frist von einem Monat zum 28.02.2027 kündigen.
+
+Der Beitrag wird weiter von Ihrem Konto DE89 3704 0044 0532 0130 00 abgebucht. Für die Steuer: Steuer-ID 12 345 678 901, Steuernummer 143/123/45678.
+
+Fragen? 0151 2345678 oder alex.example@example.com
+
+Mit freundlichen Grüßen
+Beispiel Versicherung AG

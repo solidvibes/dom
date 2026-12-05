@@ -213,6 +213,28 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// Explain this letter with the fake explainer (Dom Test only): the preview of the lease's cleaned text, then the answer.
+    func testExplainSheets() throws {
+        app.terminate()
+        app.launchArguments += ["-DomExplainFake", "YES", "-explainOn", "YES"]
+        app.launch()
+        tab("Search").tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Hausverwaltung")
+        let lease = card("Hausverwaltung Meier")
+        XCTAssertTrue(lease.waitForExistence(timeout: 5))
+        lease.tap()
+        reveal(app.buttons["explain-letter"]).tap()
+        let send = app.buttons["Send and explain"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        try audit(pinnedAbove: send.frame.minY)
+        send.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["explain-answer"].waitForExistence(timeout: 10))
+        try audit()
+    }
+
     /// Scrolls until the element is on screen: down the page, then back up.
     private func reveal(_ element: XCUIElement) -> XCUIElement {
         var tries = 0
@@ -361,9 +383,11 @@ final class AccessibilityAuditTests: XCTestCase {
     /// flag plain system fonts that do grow (and leave the screen mid-relayout for the contrast check).
     /// `letterPageIsAnImage`: the edit screen shows a whole page, and the audit finds its printed words "potentially
     /// inaccessible" with no element to name. The page is one labelled element ("Letter, 2 pages"), as on every other screen.
-    private func audit(letterPageIsAnImage: Bool = false) throws {
+    /// `pinnedAbove`: the top of a sheet's pinned buttons; text scrolled under them is measured against the cut-off part.
+    private func audit(letterPageIsAnImage: Bool = false, pinnedAbove: CGFloat? = nil) throws {
         try app.performAccessibilityAudit(for: .all.subtracting([.dynamicType, .textClipped])) {
             if letterPageIsAnImage, $0.auditType == .elementDetection, $0.element == nil { return true }
+            if let pinnedAbove, $0.auditType == .contrast, let element = $0.element, element.frame.maxY > pinnedAbove { return true }
             return self.isExpected($0)
         }
     }
