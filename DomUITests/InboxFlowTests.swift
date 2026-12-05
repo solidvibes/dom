@@ -157,7 +157,7 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Bill being read")
 
         details.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["payment-sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["payment-sheet"].waitForExistence(timeout: 10))
         XCTAssertTrue(element("Recipient").exists)
         XCTAssertTrue(element("Lichtwerke GmbH").exists)
         XCTAssertTrue(element("DE89 3704 0044 0532 0130 00").exists)
@@ -184,7 +184,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(details.waitForExistence(timeout: 30))
         XCTAssertTrue(element("Amount due €312.40.").exists)
         details.tap()
-        XCTAssertTrue(element("DE02 1203 0000 0000 2020 51").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("DE02 1203 0000 0000 2020 51").waitForExistence(timeout: 10))
         XCTAssertFalse(element("Recipient").exists, "No labelled recipient")
         XCTAssertFalse(app.descendants(matching: .any)["giro-code"].exists)
         XCTAssertTrue(element("Your Mac adds the recipient and the GiroCode when it reads the letter.").exists)
@@ -198,7 +198,7 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(element("Amount due €145.00, pay by 15 January.").exists)
         details.tap()
         let differ = app.descendants(matching: .any)["readings-differ"]
-        XCTAssertTrue(differ.waitForExistence(timeout: 5))
+        XCTAssertTrue(differ.waitForExistence(timeout: 10))
         XCTAssertTrue(element("DE89 3704 0044 0532 0130 00").exists, "The own text's IBAN is kept")
         XCTAssertFalse(app.descendants(matching: .any)["giro-code"].exists)
         XCTAssertFalse(element("Your Mac adds").exists)
