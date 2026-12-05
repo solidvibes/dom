@@ -39,39 +39,6 @@ struct TextReaderLayoutTests {
         #expect(layout.pageCount == 2 && layout.needsOCR)
     }
 
-    @Test func aPageWithItsOwnTextIsAlsoReadByVision() async throws {
-        let (url, temp) = try pdf([long])
-        let read = try await TextReader().read(pdfAt: url)
-        withExtendedLifetime(temp) {}
-        #expect(read.text.contains("Kestrel Versicherung"))
-        #expect(!read.usedOCR)
-        #expect(read.second?.vision.contains("Kestrel") == true)
-        #expect(read.second?.runnerUps == [])
-    }
-
-    @Test func aScanPageKeepsRunnerUpsOnlyForLinesWithADigit() async throws {
-        let (url, temp) = try pdf([nil])
-        let words = try await TextReader().read(pdfAt: url)
-        #expect(words.usedOCR)
-        #expect(words.second == SecondReading())
-
-        let image = try TextReaderImage.page(["Kestrel Versicherung Musterstadt", "IBAN DE89 3704 0044 0532 0130 00"])
-        let scan = temp.url.appending(path: "Scan.pdf")
-        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let context = try #require(CGContext(scan as CFURL, mediaBox: &box, nil))
-        context.beginPDFPage(nil)
-        context.draw(image, in: box)
-        context.endPDFPage()
-        context.closePDF()
-        let read = try await TextReader().read(pdfAt: scan)
-        withExtendedLifetime(temp) {}
-        #expect(read.usedOCR)
-        #expect(read.text.contains("Kestrel"))
-        #expect(read.second?.vision == "")
-        #expect(read.second?.runnerUps.allSatisfy { $0.contains(where: \.isNumber) } == true)
-        #expect(read.second?.runnerUps.contains { $0.contains("Kestrel") } == false)
-    }
-
     @Test func ownTextSharingFewWordsWithVisionIsBroken() {
         let vision = "Stadtwerke Musterstadt GmbH Rechnung Nr. 4711"
         #expect(TextReader.isBroken("abcdbefghf ijkbfgkbcdb lmno pfqrsjst", vision: vision))
@@ -85,25 +52,5 @@ struct TextReaderLayoutTests {
         let temp = try TempFolder()
         let url = try temp.file("Letter.pdf", "not a pdf")
         #expect(throws: TextReadingError.unreadable) { try TextReader().layout(pdfAt: url) }
-    }
-}
-
-enum TextReaderImage {
-    /// A white A4 page with the lines drawn as pixels, like a scan.
-    static func page(_ lines: [String]) throws -> CGImage {
-        let scale: CGFloat = 3
-        let context = try #require(CGContext(
-            data: nil, width: Int(595 * scale), height: Int(842 * scale), bitsPerComponent: 8,
-            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
-        let font = CTFontCreateWithName("Helvetica" as CFString, 20 * scale, nil)
-        for (index, text) in lines.enumerated() {
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
-            context.textPosition = CGPoint(x: 50 * scale, y: (750 - CGFloat(index) * 40) * scale)
-            CTLineDraw(line, context)
-        }
-        return try #require(context.makeImage())
     }
 }

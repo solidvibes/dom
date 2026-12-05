@@ -120,6 +120,19 @@ struct TextReaderTests {
         let own = try #require(PDFDocument(url: url)?.page(at: 0)?.string)
         #expect(result.text == own)
         #expect(result.second?.vision.contains("Stadtwerke Musterstadt") == true)
+        #expect(result.second?.runnerUps == [])
+    }
+
+    @Test func aScanKeepsRunnerUpsOnlyForLinesWithADigit() async throws {
+        let temp = try TempFolder()
+        let url = temp.url.appending(path: "scan.pdf")
+        try Self.makePDF([.image(["Kestrel Versicherung Musterstadt", "IBAN DE89 3704 0044 0532 0130 00"])], at: url)
+        let result = try await TextReader().read(pdfAt: url)
+        #expect(result.usedOCR)
+        #expect(result.text.contains("Kestrel"))
+        #expect(result.second?.vision == "")
+        #expect(result.second?.runnerUps.allSatisfy { $0.contains(where: \.isNumber) } == true)
+        #expect(result.second?.runnerUps.contains { $0.contains("Kestrel") } == false)
     }
 
     @Test func lockedAndBroken() async throws {
