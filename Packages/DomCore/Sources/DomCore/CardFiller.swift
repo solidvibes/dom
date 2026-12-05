@@ -215,7 +215,7 @@ public enum CardFiller {
         if let match = instances.first(where: { $0.field(instanceField)?.text.map(Card.normalised) == identity }) ?? unnamed {
             return match.file.line
         }
-        guard card.sources.slots["\(key)·\(identity)"]?.removed == nil, !instances.isEmpty || !card.isRemoved(key) else { return nil }
+        guard card.sources.slots["\(key)·\(identity)"].map(\.wasTakenOff) != true, !instances.isEmpty || !card.isRemoved(key) else { return nil }
         let name = reading.values[section.keyField ?? instanceField] ?? reading.values[instanceField]!
         card.file.addSection("\(section.name)\(CardFile.instanceSeparator)\(name)", labels: section.fields.map(\.label))
         return card.file.sections.last?.line
@@ -339,7 +339,7 @@ public enum CardFiller {
 }
 
 extension Card {
-    /// The kind's starter sections for its top folder that the card lacks, except one the owner removed (its key or
+    /// The kind's starter sections for its top folder that the card lacks, except one the owner took off (its key or
     /// any of its `key·*` instances): the card step may add them as Dom's own.
     public var missingStarterSections: [CardSection] {
         guard let kind else { return [] }
@@ -349,10 +349,15 @@ extension Card {
             .compactMap { CardSections.section($0) }
     }
 
-    /// The owner removed the section with this key, or one of its instances.
+    /// The owner took the section with this key, or one of its instances, off the card.
     func isRemoved(_ key: String) -> Bool {
-        sources.slots.contains { $0.value.removed != nil && $0.key.components(separatedBy: "·")[0] == key }
+        sources.slots.contains { $0.value.wasTakenOff && $0.key.components(separatedBy: "·")[0] == key }
     }
+}
+
+extension CardSources.Slot {
+    /// For a section not on the card: removed in the app, or deleted or renamed by hand after Dom wrote to it.
+    var wasTakenOff: Bool { removed != nil || !fields.isEmpty }
 }
 
 extension CardSlot {

@@ -423,6 +423,37 @@ struct CardFillerTests {
         #expect(me(noID).missingStarterSections.map(\.key) == ["address", "idCard"])
     }
 
+    @Test func aSectionDeletedOrRenamedByHandIsNeverAddedAgain() {
+        let letter = CardSample.letter(1, 2026)
+        let filled = CardFiller.fill(me(), with: CardReading(letter: letter, slot: "idCard", values: ["number": "L01X00T00"]), now: now)
+        let section = "## ID card\nExpires on: 2031-03-03\nNumber: L01X00T00\n"
+        #expect(filled.file.text.contains(section))
+        let reading = CardReading(letter: CardSample.letter(2, 2026), slot: "idCard", values: ["number": "L01X00T47"])
+
+        let deleted = CardSample.card(filled.file.text.replacingOccurrences(of: section + "\n", with: ""), path: filled.path, sources: filled.sources)
+        #expect(deleted.missingStarterSections.map(\.key) == ["address"])
+        #expect(!CardFiller.fill(deleted, with: reading, now: now).file.text.contains("## ID card"))
+
+        let renamed = CardSample.card(filled.file.text.replacingOccurrences(of: "## ID card", with: "## Personalausweis"), path: filled.path, sources: filled.sources)
+        #expect(!CardFiller.fill(renamed, with: reading, now: now).file.text.contains("## ID card"))
+
+        let address = CardReading(letter: letter, slot: "address", values: ["address": "Lindenstr. 12, 10115 Berlin"])
+        let withAddress = CardFiller.fill(me(), with: address, now: now)
+        let noAddress = CardSample.card(
+            withAddress.file.text.replacingOccurrences(of: "\n## Address · Lindenstr. 12, 10115 Berlin\nAddress: Lindenstr. 12, 10115 Berlin\nMoved in:\nMoved out:\n", with: ""),
+            path: withAddress.path, sources: withAddress.sources
+        )
+        #expect(!noAddress.file.text.contains("## Address"))
+        #expect(!CardFiller.fill(noAddress, with: address, now: now).file.text.contains("## Address"))
+    }
+
+    @Test func aReadingWithoutAnAddressNeverBlocksTheAddressSection() {
+        let movedInOnly = CardFiller.fill(me(), with: CardReading(letter: CardSample.letter(1, 2026), slot: "address", values: ["movedIn": "2023-08-01"]), now: now)
+        #expect(!movedInOnly.file.text.contains("## Address"))
+        let address = CardReading(letter: CardSample.letter(2, 2026), slot: "address", values: ["address": "Lindenstr. 12, 10115 Berlin"])
+        #expect(CardFiller.fill(movedInOnly, with: address, now: now).file.text.contains("## Address · Lindenstr. 12, 10115 Berlin"))
+    }
+
     @Test func aNameInAnotherOrderIsTheSamePerson() {
         let me = CardSample.card(Self.oldMe, path: "Other/Me.md")
         let reading = CardReading(letter: CardSample.letter(1, 2026), slot: "idCard", values: ["number": "L01X00T47"], identity: ["name": "EXAMPLE ALEX"])
