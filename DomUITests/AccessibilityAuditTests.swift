@@ -362,14 +362,14 @@ final class AccessibilityAuditTests: XCTestCase {
         guard let element = issue.element, issue.auditType == .contrast else { return false }
         let top = app.navigationBars.firstMatch
         let tabs = app.descendants(matching: .any)["Tabs"]
-        if element.elementType != .staticText, element.frame.minY < top.frame.maxY, !top.buttons[element.label].exists {
-            // A row (one combined element) scrolled (even partly) under the top bar, faded by the scroll edge effect.
-            return true
-        }
         switch element.elementType {
         case .button where ["Edit", "Done", "Cancel", "Save", "Add", "Open PDF"].contains(element.label) && app.navigationBars.buttons[element.label].exists:
             // Measured against the bar's glass edge: it fails even as black on white. Any bar: with a sheet over
             // Settings, the first bar is the one behind it.
+            return true
+        case .button where element.frame.minY < top.frame.maxY && !top.buttons[element.label].exists:
+            // A row read as one button (the Me page's) scrolled (even partly) under the top bar, faded on purpose
+            // by the system's scroll edge effect, like the text below.
             return true
         case .searchField:
             // The system search field's grey placeholder.
