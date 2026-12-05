@@ -135,10 +135,12 @@ public enum LetterCleaner {
 
     // MARK: 2. IBAN
 
-    private static let ibanCandidate = expression("(?<![A-Za-z0-9])[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]){11,30}(?![a-z0-9])", caseSensitive: true)
+    /// Groups split by up to two spaces, a tab or a hyphen, as OCR and some letters print them ("DE89  3704", "DE 89-3704").
+    private static let ibanCandidate = expression("(?<![A-Za-z0-9])[A-Z]{2} ?[0-9]{2}(?:[ \\t-]{0,2}[A-Z0-9]){11,30}(?![a-z0-9])", caseSensitive: true)
+    private static let ibanSeparators: Set<UInt16> = [0x20, 0x09, 0x2D]
 
     /// Whether or not the checksum holds: an OCR slip must not leak it. A known country's IBAN ends at its length, so
-    /// a capitalised word after it stays; a longer run with no space at that length (a Zählpunkt) is not an IBAN.
+    /// a capitalised word after it stays; a longer run with no separator at that length (a Zählpunkt) is not an IBAN.
     private static func ibans(_ text: String, _ ranges: inout Ranges) {
         let string = text as NSString
         for match in matches(ibanCandidate, text) {
@@ -149,12 +151,12 @@ public enum LetterCleaner {
             }
             var seen = 0
             var end = 0
-            for (offset, unit) in candidate.utf16.enumerated() where unit != 0x20 {
+            for (offset, unit) in candidate.utf16.enumerated() where !ibanSeparators.contains(unit) {
                 seen += 1
                 end = offset + 1
                 if seen == length { break }
             }
-            if seen == length, end < match.range.length, string.character(at: match.range.location + end) != 0x20 { continue }
+            if seen == length, end < match.range.length, !ibanSeparators.contains(string.character(at: match.range.location + end)) { continue }
             ranges.add(seen == length ? NSRange(location: match.range.location, length: end) : match.range, .iban)
         }
     }
@@ -193,8 +195,8 @@ public enum LetterCleaner {
     private static let taxNumberLabels = ["Steuernummer", "Steuernr.", "St.-Nr.", "Tax number"]
     private static let numberLabels = [
         "Kundennummer", "Kd.-Nr.", "Kunden-Nr.", "Vertragsnummer", "Vertragsnr.", "Vertragskonto", "Versicherungsnummer",
-        "Versicherungsnr.", "Vers.-Nr.", "Versicherungsschein-Nr.", "Versicherungsscheinnummer", "Policennummer",
-        "Mitgliedsnummer", "Mitgliedsnr.", "Versichertennummer", "Rentenversicherungsnummer", "Sozialversicherungsnummer",
+        "Versicherungsnr.", "Versicherungs-Nr.", "Vers.-Nr.", "Versicherungsschein-Nr.", "Versicherungsscheinnummer", "Policennummer",
+        "Mitgliedsnummer", "Mitgliedsnr.", "Mitglieds-Nr.", "Personalnummer", "Personal-Nr.", "Kassenzeichen", "Buchungszeichen", "Patientennummer", "Fallnummer", "Kartennummer", "Versichertennummer", "Rentenversicherungsnummer", "Sozialversicherungsnummer",
         "Beitragsnummer", "Aktenzeichen", "Az.", "Geschäftszeichen", "Gesch.-Z.", "Unser Zeichen", "Ihr Zeichen",
         "Rechnungsnummer", "Rechnungsnr.", "Rechnungs-Nr.", "Kontonummer", "Konto-Nr.", "BLZ", "Mandatsreferenz",
         "Zählernummer", "Zählpunkt", "Personalausweis", "Ausweisnummer", "Reisepass", "Pass-Nr.", "Kfz-Kennzeichen",
@@ -408,7 +410,7 @@ public enum LetterCleaner {
     private static let particle = "(?:von|van|de|zu|der|den|vom|zum)"
     private static let title = "(?:(?:Dr|Prof)\\.[ \\t]*)*"
     private static let salutations = [
-        "Sehr[ \\t]+geehrter?[ \\t]+(?:Frau|Herr)", "Frau", "Herrn?", "Guten[ \\t]+Tag", "Hallo", "Lieber?",
+        "Sehr[ \\t]+geehrter?[ \\t]+(?:Frau|Herr)", "Frau", "Herrn?", "Guten[ \\t]+Tag", "Hallo", "Lieber?", "Hi", "Hello",
         "Dear(?:[ \\t]+(?:Mr|Mrs|Ms|Miss|Dr)\\.?)?", "Mrs?\\.", "Ms\\.", "z\\.[ \\t]?Hd\\.?", "Dr\\.",
     ].joined(separator: "|")
     private static let fields = [
@@ -460,7 +462,7 @@ public enum LetterCleaner {
 
     private static let streetSuffix = "(?i:straße|strasse|str\\.|weg|platz|allee|gasse|ring|damm|ufer|chaussee|steig|pfad|hof|berg)"
     private static let street = expression(
-        "(?<![\\p{L}\\p{N}])\\p{Lu}[\\p{L}-]*\(streetSuffix)[ \\t]+\\d{1,4}(?:[ \\t]?[a-zA-Z](?![\\p{L}]))?(?:[ \\t]?-[ \\t]?\\d{1,4}[a-z]?)?(?![\\p{N}])",
+        "(?<![\\p{L}\\p{N}])\\p{Lu}[\\p{L}-]*\(streetSuffix)(?:[ \\t]+|(?<=\\.))\\d{1,4}(?:[ \\t]?[a-zA-Z](?![\\p{L}]))?(?:[ \\t]?-[ \\t]?\\d{1,4}[a-z]?)?(?![\\p{N}])",
         caseSensitive: true
     )
     private static let streetWord = expression(

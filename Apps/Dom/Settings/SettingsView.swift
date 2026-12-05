@@ -49,6 +49,7 @@ struct SettingsView: View {
                     topics
                     reading
                     calendars
+                    ExplainSettings()
                 }
                 .domList()
                 #endif
@@ -94,6 +95,7 @@ struct SettingsView: View {
                 page {
                     general
                     calendars
+                    ExplainSettings()
                 }
             }
         }
