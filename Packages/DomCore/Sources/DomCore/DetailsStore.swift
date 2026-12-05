@@ -110,14 +110,47 @@ public struct DetailsStore: Sendable {
     /// device wrote is never replaced. Returns whether it wrote.
     @discardableResult
     public func addText(_ text: String, for id: DocumentID) throws -> Bool {
-        let url = folder.textURL(for: id)
+        try addOnce(Data(text.utf8), at: folder.textURL(for: id))
+    }
+
+    /// A letter's second reading, as far as this device has it.
+    public enum SavedSecondReading: Equatable, Sendable {
+        case reading(SecondReading)
+        /// Only iCloud's placeholder is here; the download has started.
+        case downloading
+        /// None, or one this version can't read.
+        case none
+    }
+
+    /// The second reading of a letter; for an iCloud placeholder, starts the download.
+    public func savedSecondText(for id: DocumentID) -> SavedSecondReading {
+        let url = folder.secondTextURL(for: id)
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
+            return (try? JSONDecoder().decode(SecondReading.self, from: Coordinated.read(url))).map { .reading($0) } ?? .none
+        }
+        guard fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false)) else { return .none }
+        try? fileManager.startDownloadingUbiquitousItem(at: url)
+        return .downloading
+    }
+
+    /// Writes the second reading only when neither its file nor its iCloud placeholder is there, never replacing one.
+    /// Only the device that just wrote the letter's text calls it, from the same read. Returns whether it wrote.
+    @discardableResult
+    public func addSecondText(_ reading: SecondReading, for id: DocumentID) throws -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try addOnce(try encoder.encode(reading), at: folder.secondTextURL(for: id))
+    }
+
+    private func addOnce(_ data: Data, at url: URL) throws -> Bool {
         let fileManager = FileManager.default
         guard !fileManager.fileExists(atPath: url.path(percentEncoded: false)),
               !fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false))
         else { return false }
         try fileManager.createDirectory(at: folder.textFolder, withIntermediateDirectories: true)
         do {
-            try Coordinated.create(url, with: Data(text.utf8))
+            try Coordinated.create(url, with: data)
         } catch CocoaError.fileWriteFileExists {
             return false
         }

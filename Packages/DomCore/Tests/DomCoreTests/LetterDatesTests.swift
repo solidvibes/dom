@@ -30,4 +30,26 @@ struct LetterDatesTests {
         #expect(!LetterDates.mentions(FactPeriod(count: 30, unit: .day), in: "within 130 days"))
         #expect(!LetterDates.mentions(FactPeriod(count: 14, unit: .day), in: "within 14 weeks"))
     }
+
+    @Test func readsADayInGermanOrEnglish() {
+        for text in [
+            "zahlbar bis 17.12.2026", "17.12.26", "Due date: 2026-12-17", "bis zum 17. Dezember 2026", "17. Dez. 2026",
+            "December 17, 2026", "Dec 17th 2026", "by 17 December 2026", "17.\u{00a0}12.\u{00a0}2026",
+        ] {
+            #expect(LetterDates.day(in: text) == due, "\(text)")
+        }
+        #expect(LetterDates.day(in: "4. März 2027") == Day(year: 2027, month: 3, day: 4))
+        #expect(LetterDates.day(in: "1 May 2027") == Day(year: 2027, month: 5, day: 1))
+    }
+
+    @Test func readsTheFirstDayOnly() {
+        #expect(LetterDates.day(in: "vom 28.10.2026, zahlbar bis 17.12.2026") == Day(year: 2026, month: 10, day: 28))
+        #expect(LetterDates.day(in: "31.02.2026 oder 17.12.2026") == due, "A day that doesn't exist is skipped")
+    }
+
+    @Test func readsNoDayWithoutAYearOrWithAnUnclearOrder() {
+        for text in ["bis 17.12.", "17 December", "12/17/2026", "17/12/2026", "Kundennummer 117.12.2026", "Betrag 84,20", "1.234,56 €", "14 Tage", ""] {
+            #expect(LetterDates.day(in: text) == nil, "\(text)")
+        }
+    }
 }

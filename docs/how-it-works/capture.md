@@ -20,10 +20,15 @@ The backlog of old mail needs to go fast; nothing should end up in Photos. Plan:
 
 ### Read on the iPhone
 **Status:** Built (decision of 2026-12-04, "iPhone reads first"). The Mac reads this text instead of reading the PDF again.
-- Right after a scan or an import, and at every app open, the iPhone reads the whole PDF's text (the PDF's own text, else Apple's text recognition, first 30 pages), one letter at a time, while the app is open; a letter started just before the app goes away gets time to finish. Photos are left to the Mac. A letter shared through Share → Dom is read at the next app open, not inside the extension.
+- Right after a scan or an import, and at every app open, the iPhone reads the whole PDF's text (first 30 pages, read the same way as on the Mac: see "Two readings" in `sorter.md`), one letter at a time, while the app is open; a letter started just before the app goes away gets time to finish. Photos are left to the Mac. A letter shared through Share → Dom is read at the next app open, not inside the extension.
 - It saves the text in `.dom/text/<id>.txt`, and only when no text is there yet (or on its way from iCloud). The iPhone writes nothing else about the letter.
 - Only letters the Mac hasn't started on are read (no details yet, not the one the Mac is reading now). A PDF that can't be read (broken, locked) is tried again at the next launch. An empty text is saved too, so a letter is read once.
 - Dom on the Mac never reads a PDF for this: it shows the guess from a saved text only.
+
+### The iPhone reads more
+**Status:** Planned (plan `2026-12-05-iphone-reads-more`, Phase 3).
+- Right after the text, the iPhone saves the same read's second reading in `.dom/text/<id>.second.json` (only when it made the text, only when none is there). Cut off between the two, the letter has no second reading; checks then use the text alone.
+- From the saved texts it works out, with no model, a bill's labelled total and pay-by day, its payment details, and an official decision's last day to object (counted from the scan's creation day, only within 14 days). Worked out on each device, never stored. Shown on the Being read card: see `inbox-and-filing.md`.
 
 ## Do / Don't
 - Never save to Photos.

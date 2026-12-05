@@ -14,6 +14,7 @@ Documents/Dom/
   .dom/                     hidden
     <id>.json               details of one document
     text/<id>.txt           its text, for search
+    text/<id>.second.json   its second reading, for checks only
     originals/<id>.<ext>    the photo a PDF was made from
     sorter.json             Dom Sorter's heartbeat: Mac name, last sign of life, last read, what it reads now, what waits, what waits for iCloud
     upcoming.json           which calendars and reminder lists Upcoming shows
@@ -102,6 +103,8 @@ Documents/Dom/
 - `.dom/text/<id>.txt` is written by whichever device reads the PDF first, only when it is missing; never replaced by the first-step read. Known limit: if two devices write at once iCloud keeps one of two texts of the same PDF.
 - `.dom/file-to/<id>.json`: `{"folder":"Apartment/Insurance","card":"<16 hex>","slot":"homeContents","rule":"<rule id>","asked":"<ISO>","cancelled":true}`; `card` and `slot` only for a number, `rule` only for a rule, `cancelled` only after Undo. Written and cancelled only by the apps, read by the reader, never deleted; keys it doesn't know are kept.
 - Details gain `fileRequestDone` (the request's `asked` time), written by the reader only, also for a cancelled request or one it couldn't carry out: a request is carried out at most once, and a later tap is a new request.
+- `.dom/text/<id>.second.json` (plan `2026-12-05-iphone-reads-more`): `{"runnerUps":["…"],"vision":"…"}`, the same read's other reading of the pages with their own text (`vision`) and the runner-up readings of a scan's lines holding a digit (`runnerUps`). Built in Phase 1: the format and its one rule (written only when neither the file nor its iCloud placeholder is there, never replaced; keys it doesn't know are ignored). Planned (Phases 2 and 3): written only by the device that wrote `<id>.txt`, right after it, from the same read; a letter may have none (read before, or cut off between the two). Read only by the checks, never given to the model, search, cards or Tidy up. Personal data: never logged. Older apps ignore it.
+- Planned (Phase 2): `paymentDetails` gains `readingsDiffer`, written only as `true` when the two readings hold two different valid IBANs.
 - Known limits: a text saved for a letter that never reaches the reader stays in `.dom/text/` (small, Dom's own). So does a request for a letter taken out of Inbox, or filed some other way, before the Mac read it: it is never acted on and never deleted.
 
 ## Do / Don't

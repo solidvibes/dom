@@ -134,4 +134,51 @@ struct PaymentDetailsTests {
         let read = try decoder.decode(DocumentDetails.self, from: Data(odd.utf8))
         #expect(read.paymentDetails == PaymentDetails(recipient: "IHK", directDebit: true))
     }
+
+    @Test func readingsDifferIsWrittenOnlyWhenTrueAndReadsBack() throws {
+        let plain = try JSONEncoder().encode(PaymentDetails(iban: "DE89370400440532013000"))
+        #expect(!String(decoding: plain, as: UTF8.self).contains("readingsDiffer"))
+        let flagged = PaymentDetails(iban: "DE89370400440532013000", readingsDiffer: true)
+        #expect(try JSONDecoder().decode(PaymentDetails.self, from: JSONEncoder().encode(flagged)) == flagged)
+        let old = try JSONDecoder().decode(PaymentDetails.self, from: Data(#"{"iban":"DE89370400440532013000","readingsDiffer":"yes"}"#.utf8))
+        #expect(old == PaymentDetails(iban: "DE89370400440532013000"))
+    }
+
+    @Test func secondReadingFillsWhatTheTextLacks() {
+        let second = SecondReading(vision: "BIC: COBADEFFXXX\nVerwendungszweck: RE-2026-1234\nEmpfänger: Lichtwerke GmbH")
+        let found = LetterPayment.find(in: "IBAN DE89 3704 0044 0532 0130 00", second: second, sender: nil)
+        #expect(found == PaymentDetails(
+            iban: "DE89370400440532013000", bic: "COBADEFFXXX", recipient: "Lichtwerke GmbH", reference: "RE-2026-1234"
+        ))
+        let ownWins = LetterPayment.find(in: "IBAN DE89 3704 0044 0532 0130 00\nVerwendungszweck: RE-1", second: second, sender: nil)
+        #expect(ownWins?.reference == "RE-1")
+    }
+
+    @Test func aRunnerUpOnlyFixesAnIBANThatFailsItsChecksum() {
+        let runnerUps = SecondReading(runnerUps: ["IBAN DE89 3704 0044 0532 0130 00", "Verwendungszweck: RE-9"])
+        let fixed = LetterPayment.find(in: "IBAN DE89 3704 0044 0532 0130 08", second: runnerUps, sender: nil)
+        #expect(fixed?.iban == "DE89370400440532013000")
+        #expect(fixed?.reference == nil, "A runner-up never sets a reference")
+        let kept = LetterPayment.find(in: "IBAN DE02 1203 0000 0000 2020 51", second: runnerUps, sender: nil)
+        #expect(kept?.iban == "DE02120300000000202051")
+        #expect(kept?.readingsDiffer == nil, "A runner-up never counts as a disagreement")
+        #expect(LetterPayment.find(in: "IBAN DE89 3704 0044 0532 0130 08", second: SecondReading(runnerUps: ["DE89 3704 0044 0532 0130 80"]), sender: nil) == nil)
+    }
+
+    @Test func onlyTwoDifferentValidIBANsDisagree() {
+        let text = "IBAN DE89 3704 0044 0532 0130 00\nVerwendungszweck: RE-1"
+        let differ = LetterPayment.find(in: text, second: SecondReading(vision: "IBAN DE02 1203 0000 0000 2020 51"), sender: nil)
+        #expect(differ?.iban == "DE89370400440532013000", "The own text's IBAN is kept")
+        #expect(differ?.readingsDiffer == true)
+        let same = LetterPayment.find(in: text, second: SecondReading(vision: "IBAN DE8937040044053201 3000\nVerwendungszweck: RE-2"), sender: nil)
+        #expect(same?.readingsDiffer == nil, "Spacing and other values never disagree")
+        let misread = LetterPayment.find(in: text, second: SecondReading(vision: "IBAN DE89 3704 0044 0532 0130 08"), sender: nil)
+        #expect(misread?.readingsDiffer == nil, "A Vision IBAN failing its checksum is a misread")
+        let both = LetterPayment.find(
+            in: text + "\nIBAN DE02 1203 0000 0000 2020 51",
+            second: SecondReading(vision: "IBAN DE02 1203 0000 0000 2020 51\nIBAN DE89 3704 0044 0532 0130 00"), sender: nil
+        )
+        #expect(both?.readingsDiffer == nil, "Both readings hold the same two IBANs, in another order")
+    }
 }
+

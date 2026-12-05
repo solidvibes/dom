@@ -2,7 +2,7 @@ import Foundation
 
 /// The currency a letter writes next to its money: a symbol ($, €, £) or an ISO 4217 code (USD, EUR) right before
 /// or after a number. Read from the letter's own text, so the model's guess never wins over what is printed.
-enum LetterCurrency {
+public enum LetterCurrency {
     /// Symbols that name one currency. Longer ones first, so "US$" is not read as "$". "kr" and "Fr." are left out:
     /// several countries use them.
     static let symbols: [(String, String)] = [
@@ -23,7 +23,7 @@ enum LetterCurrency {
 
     /// The currency written by the amount; when the amount is not found, the one currency the letter uses. `nil` when
     /// the text names none, or more than one with nothing to tell them apart.
-    static func detect(in text: String, minor: Int64) -> String? {
+    public static func detect(in text: String, minor: Int64) -> String? {
         let range = NSRange(text.startIndex..., in: text)
         let mentions: [(currency: String, minor: Int64?)] = pattern.matches(in: text, range: range).compactMap { match in
             let before = match.range(at: 1).location != NSNotFound
@@ -39,14 +39,14 @@ enum LetterCurrency {
         return atAmount.isEmpty && all.count == 1 ? all.first : nil
     }
 
-    static func currency(_ marker: String) -> String? {
+    public static func currency(_ marker: String) -> String? {
         if let symbol = symbols.first(where: { $0.0 == marker }) { return symbol.1 }
         return codes.contains(marker) ? marker : nil
     }
 
     /// "45", "45.00", "45,00", "1,234.56", "1.234,56", "1'234.50" in minor units. The last "." or "," is the decimal
     /// mark when one or two digits follow it.
-    static func minor(_ number: String) -> Int64? {
+    public static func minor(_ number: String) -> Int64? {
         let digits = number.replacingOccurrences(of: "'", with: "")
         var whole = digits
         var fraction = ""

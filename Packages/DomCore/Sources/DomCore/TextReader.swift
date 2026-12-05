@@ -1,17 +1,23 @@
 import CoreGraphics
 import Foundation
+import os
 import PDFKit
 import Vision
 
 public struct ReadText: Equatable, Sendable {
+    /// The text for the model and every search: per page the own text, or Vision's reading where the page has none or
+    /// its own text is broken.
     public var text: String
     public var pageCount: Int
     public var usedOCR: Bool
+    /// The same read's other reading; `nil` for a text read before (a saved one).
+    public var second: SecondReading?
 
-    public init(text: String, pageCount: Int, usedOCR: Bool) {
+    public init(text: String, pageCount: Int, usedOCR: Bool, second: SecondReading? = nil) {
         self.text = text
         self.pageCount = pageCount
         self.usedOCR = usedOCR
+        self.second = second
     }
 }
 
@@ -20,12 +26,17 @@ public enum TextReadingError: Error, Equatable {
     case locked
 }
 
-/// The text of a PDF: each page's own text, or Apple's text recognition (German and English) for a page without one.
+/// The text of a PDF, read two ways in one pass. A page with its own text is also read by Apple's text recognition
+/// (German and English); the own text is the text unless it is broken, and the other reading goes to `second`. A page
+/// without its own text is recognised once; runner-up readings of its lines holding a digit go to `second`.
 public struct TextReader: Sendable {
     public static let maxPages = 30
     static let minCharactersPerPage = 30
     static let renderDPI = 300.0
     static let maxRenderPixels = 3500.0
+    /// Below this share of its words (3+ letters) found in Vision's reading, a page's own text is broken.
+    static let minSharedWords = 0.5
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "DomCore", category: "text")
 
     public init() {}
 
@@ -58,28 +69,77 @@ public struct TextReader: Sendable {
 
     private func read(_ document: PDFDocument, pages limit: Int) async throws -> ReadText {
         guard !document.isLocked else { throw TextReadingError.locked }
+        let clock = ContinuousClock()
+        let start = clock.now
         var pages: [String] = []
-        var usedOCR = false
+        var visionPages: [String] = []
+        var runnerUps: [String] = []
+        var recognised = 0
         for index in 0..<min(document.pageCount, limit) {
             guard let page = document.page(at: index) else { continue }
-            let text = page.string ?? ""
-            if text.filter({ !$0.isWhitespace }).count >= Self.minCharactersPerPage {
-                pages.append(text)
+            let own = page.string ?? ""
+            if Self.characters(own) >= Self.minCharactersPerPage {
+                let vision = try? await recognizeText(on: page).lines.joined(separator: "\n")
+                try Task.checkCancellation()
+                if let vision, Self.isBroken(own, vision: vision) {
+                    pages.append(vision)
+                    visionPages.append(own)
+                    recognised += 1
+                } else {
+                    pages.append(own)
+                    if let vision { visionPages.append(vision) }
+                }
             } else {
-                pages.append(try await recognizeText(on: page))
-                usedOCR = true
+                let read = try await recognizeText(on: page)
+                pages.append(read.lines.joined(separator: "\n"))
+                runnerUps += read.runnerUps
+                recognised += 1
             }
         }
-        return ReadText(text: pages.joined(separator: "\n\n"), pageCount: document.pageCount, usedOCR: usedOCR)
+        let seconds = (clock.now - start) / .seconds(1)
+        Self.log.info("read \(pages.count, privacy: .public) pages, \(recognised, privacy: .public) from recognition, in \(seconds, format: .fixed(precision: 1), privacy: .public) s")
+        return ReadText(
+            text: pages.joined(separator: "\n\n"), pageCount: document.pageCount, usedOCR: recognised > 0,
+            second: SecondReading(vision: visionPages.joined(separator: "\n\n"), runnerUps: runnerUps)
+        )
     }
 
-    private func recognizeText(on page: PDFPage) async throws -> String {
+    static func characters(_ text: String) -> Int {
+        text.filter { !$0.isWhitespace }.count
+    }
+
+    /// Fewer than half the own text's words (3+ letters, case and accents folded) are in Vision's reading, while
+    /// Vision read enough: a font without a proper Unicode map. A page whose own text has no such words is not broken.
+    static func isBroken(_ own: String, vision: String) -> Bool {
+        guard characters(vision) >= minCharactersPerPage else { return false }
+        let ownWords = words(own)
+        guard !ownWords.isEmpty else { return false }
+        let visionWords = Set(words(vision))
+        return Double(ownWords.filter(visionWords.contains).count) < minSharedWords * Double(ownWords.count)
+    }
+
+    private static func words(_ text: String) -> [String] {
+        LetterDates.folded(text).split { !$0.isLetter }.filter { $0.count >= 3 }.map(String.init)
+    }
+
+    /// Each line's best reading, and for a line holding a digit its other readings.
+    private func recognizeText(on page: PDFPage) async throws -> (lines: [String], runnerUps: [String]) {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.recognitionLanguages = [Locale.Language(identifier: "de-DE"), Locale.Language(identifier: "en-US")]
         let observations = try await request.perform(on: try render(page))
-        return observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        var lines: [String] = []
+        var runnerUps: [String] = []
+        for observation in observations {
+            let candidates = observation.topCandidates(3).map(\.string)
+            guard let best = candidates.first else { continue }
+            lines.append(best)
+            if best.contains(where: \.isNumber) {
+                runnerUps += candidates.dropFirst().filter { $0 != best }
+            }
+        }
+        return (lines, runnerUps)
     }
 
     private func render(_ page: PDFPage) throws -> CGImage {

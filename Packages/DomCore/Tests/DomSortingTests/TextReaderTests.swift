@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreText
 import DomCore
 import Foundation
+import PDFKit
 import Testing
 
 struct TextReaderTests {
@@ -94,6 +95,31 @@ struct TextReaderTests {
         #expect(result.usedOCR)
         #expect(result.text.contains("Rechnung Nr. 4711"))
         #expect(result.text.contains("policy renewal"))
+    }
+
+    @Test func brokenOwnTextGivesWayToVision() async throws {
+        let temp = try TempFolder()
+        let url = temp.url.appending(path: "broken.pdf")
+        try BrokenTextPDF.make(Self.germanLetter).write(to: url)
+        let own = try #require(PDFDocument(url: url)?.page(at: 0)?.string)
+        #expect(own.filter { !$0.isWhitespace }.count >= 30, "The page has its own text")
+        #expect(!own.contains("Stadtwerke"), "Its own text is nonsense")
+
+        let result = try await TextReader().read(pdfAt: url)
+        #expect(result.usedOCR)
+        #expect(result.text.contains("Stadtwerke Musterstadt"))
+        #expect(result.text.contains("Rechnung"))
+        #expect(result.second?.vision == own, "The broken own text is kept as the second reading")
+    }
+
+    @Test func aGoodOwnTextStaysTheText() async throws {
+        let temp = try TempFolder()
+        let url = temp.url.appending(path: "text.pdf")
+        try Self.makePDF([.text(Self.germanLetter)], at: url)
+        let result = try await TextReader().read(pdfAt: url)
+        let own = try #require(PDFDocument(url: url)?.page(at: 0)?.string)
+        #expect(result.text == own)
+        #expect(result.second?.vision.contains("Stadtwerke Musterstadt") == true)
     }
 
     @Test func lockedAndBroken() async throws {

@@ -71,6 +71,12 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **The Mac does the filing.** When it reads the letter it names it once in Inbox, then files it into the tapped folder, never replacing anything, once. If it can't (the letter or folder changed meanwhile), the letter stays Ready to file in Inbox with the tapped folder as its suggestion.
 - The iPhone never renames or moves a letter itself. A rule at the top of a letter stays a suggestion until you tap File.
 
+### Bills and deadlines before the Mac
+**Status:** Planned (plan `2026-12-05-iphone-reads-more`, Phase 3).
+- Under the folder chip of a Being read card (iPhone and Mac), from the saved texts with no model: "€84.20 · pay by 17 Dec" for a labelled total or pay-by day (either part alone; none for a direct debit), else "Object by 4 Jan" with the to-do dot for an official decision. No "To pay" word: the Mac's reading still sets the mark. An IBAN alone (every business letter's footer) shows nothing.
+- **Payment details** (next to File, when there is an IBAN and a total or pay-by day) opens a sheet with the Payment rows. Recipient only when the letter labels one; a GiroCode only then. "Found on your iPhone. Your Mac adds the rest when it reads the letter." or "Your Mac adds the recipient and the GiroCode when it reads the letter." Two readings with different valid IBANs: no GiroCode, and "Dom read two different IBANs on this letter. Check it against the letter."
+- Reminders stay the Mac's: it makes them when it reads the letter.
+
 ## Do / Don't
 - Never move a file without your tap (on the iPhone, File is that tap, carried out by the Mac). Never replace a file.
 - Never touch your own documents that Dom didn't bring in.

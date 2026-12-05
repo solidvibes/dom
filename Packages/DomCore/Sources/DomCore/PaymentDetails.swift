@@ -12,17 +12,24 @@ public struct PaymentDetails: Codable, Equatable, Sendable {
     public var reference: String?
     /// The letter says it is taken by direct debit: nothing to transfer. Written only when true.
     public var directDebit: Bool?
+    /// The own text and Vision's reading each hold a valid IBAN, and they differ: the owner checks it against the
+    /// letter. Written only when true.
+    public var readingsDiffer: Bool?
 
-    public init(iban: String? = nil, bic: String? = nil, recipient: String? = nil, reference: String? = nil, directDebit: Bool? = nil) {
+    public init(
+        iban: String? = nil, bic: String? = nil, recipient: String? = nil, reference: String? = nil, directDebit: Bool? = nil,
+        readingsDiffer: Bool? = nil
+    ) {
         self.iban = iban
         self.bic = bic
         self.recipient = recipient
         self.reference = reference
         self.directDebit = directDebit
+        self.readingsDiffer = readingsDiffer
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case iban, bic, recipient, reference, directDebit
+        case iban, bic, recipient, reference, directDebit, readingsDiffer
     }
 
     public init(from decoder: Decoder) throws {
@@ -32,6 +39,7 @@ public struct PaymentDetails: Codable, Equatable, Sendable {
         recipient = try? container.decodeIfPresent(String.self, forKey: .recipient)
         reference = try? container.decodeIfPresent(String.self, forKey: .reference)
         directDebit = try? container.decodeIfPresent(Bool.self, forKey: .directDebit)
+        readingsDiffer = try? container.decodeIfPresent(Bool.self, forKey: .readingsDiffer)
     }
 
     /// "DE89 3704 0044 0532 0130 00".
@@ -48,17 +56,33 @@ public enum LetterPayment {
     /// `nil` when the letter has neither a valid IBAN nor says it is paid by direct debit. `sender` is the recipient
     /// when the letter labels none.
     public static func find(in text: String, sender: String?) -> PaymentDetails? {
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        find(in: text, second: nil, sender: sender)
+    }
+
+    /// The own text wins; Vision's reading only fills a value the text lacks; a runner-up only gives an IBAN when
+    /// neither reading has a valid one. Direct debit is read from the own text only.
+    public static func find(in text: String, second: SecondReading?, sender: String?) -> PaymentDetails? {
+        let lines = lines(of: text)
+        let vision = Self.lines(of: second?.vision ?? "")
         let directDebit = isDirectDebit(text)
-        let iban = iban(in: lines)
+        let textIBAN = ibans(in: lines).first
+        let visionIBANs = ibans(in: vision)
+        let iban = textIBAN ?? visionIBANs.first ?? ibans(in: second?.runnerUps ?? []).first
         guard iban != nil || directDebit else { return nil }
+        let readingsDiffer = textIBAN.map { !visionIBANs.isEmpty && !visionIBANs.contains($0) } ?? false
         return PaymentDetails(
             iban: iban,
-            bic: iban == nil ? nil : bic(in: lines),
-            recipient: (labelled(recipientLabels, in: lines, read: freeText) ?? sender).map { String($0.prefix(GiroCode.maxName)) },
-            reference: reference(in: lines),
-            directDebit: directDebit ? true : nil
+            bic: iban == nil ? nil : bic(in: lines) ?? bic(in: vision),
+            recipient: (labelled(recipientLabels, in: lines, read: freeText) ?? labelled(recipientLabels, in: vision, read: freeText) ?? sender)
+                .map { String($0.prefix(GiroCode.maxName)) },
+            reference: reference(in: lines) ?? reference(in: vision),
+            directDebit: directDebit ? true : nil,
+            readingsDiffer: readingsDiffer ? true : nil
         )
+    }
+
+    private static func lines(of text: String) -> [String] {
+        text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
     }
 
     // MARK: IBAN
@@ -75,22 +99,20 @@ public enum LetterPayment {
     /// The owner's own account, printed on a direct debit or a refund, is not where to pay.
     private static let ownAccount = expression("\\b(Ihre?|Ihrem|your)\\s+(IBAN|Konto|Bankverbindung|account)")
 
-    /// The first IBAN with a valid checksum, printed with or without spaces, on a line that isn't the owner's account.
-    static func iban(in lines: [String]) -> String? {
-        for line in lines where !matches(ownAccount, line) {
-            for match in ibanCandidate.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
-                guard let range = Range(match.range, in: line) else { continue }
+    /// The IBANs with a valid checksum, in reading order, printed with or without spaces, on lines that aren't the
+    /// owner's account.
+    static func ibans(in lines: [String]) -> [String] {
+        lines.filter { !matches(ownAccount, $0) }.flatMap { line in
+            ibanCandidate.matches(in: line, range: NSRange(line.startIndex..., in: line)).compactMap { match -> String? in
+                guard let range = Range(match.range, in: line) else { return nil }
                 let compact = line[range].filter { $0 != " " }
                 if let length = ibanLengths[String(compact.prefix(2))] {
                     let iban = String(compact.prefix(length))
-                    if iban.count == length, isValidIBAN(iban) { return iban }
-                } else if let iban = stride(from: compact.count, through: 15, by: -1).lazy
-                    .map({ String(compact.prefix($0)) }).first(where: isValidIBAN) {
-                    return iban
+                    return iban.count == length && isValidIBAN(iban) ? iban : nil
                 }
+                return stride(from: compact.count, through: 15, by: -1).lazy.map { String(compact.prefix($0)) }.first(where: isValidIBAN)
             }
         }
-        return nil
     }
 
     /// ISO 13616: the first four characters moved to the end, letters as 10–35, the number mod 97 is 1.
