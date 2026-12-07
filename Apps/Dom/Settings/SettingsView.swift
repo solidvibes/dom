@@ -155,7 +155,7 @@ struct SettingsView: View {
         let groups = Self.groups(model.rules.rules + model.cardDoors)
         Section {
             if groups.isEmpty {
-                Text("No rules yet. When you file a letter somewhere else, Dom asks whether to remember it.")
+                Text("No rules yet. When you pick another folder for a letter, Make this a rule… makes one.")
                     .foregroundStyle(DomTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .leading)

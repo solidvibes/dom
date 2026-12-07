@@ -135,6 +135,27 @@ final class FolderHomeTests: XCTestCase {
         screenshot("Car subfolders")
     }
 
+    func testWhatGoesHereListsTheRulesAndAddsOne() throws {
+        openFolder("Apartment")
+        XCTAssertTrue(element("What goes here").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["From Lichtwerke Europe"].exists)
+        XCTAssertTrue(row("Insurance").label.contains("Has 40112993"), "A subfolder shows the rule that leads into it")
+        screenshot("What goes here")
+        let add = reveal(app.buttons["add-condition"])
+        add.tap()
+        let sender = app.textFields["Sender"]
+        XCTAssertTrue(sender.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Folder"].value as? String, "Apartment")
+        sender.tap()
+        sender.typeText("Stadtwerke")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["From Stadtwerke"].waitForExistence(timeout: 5))
+        let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
+        let rules = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["rules"] as? [[String: Any]])
+        XCTAssertEqual(rules.last?["name"] as? String, "Stadtwerke")
+        XCTAssertEqual(rules.last?["folder"] as? String, "Apartment")
+    }
+
     func testAThirdLevelFolderHasNoNewFolderRow() {
         openFolder("Car")
         openSubfolder("Insurance")

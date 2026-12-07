@@ -91,7 +91,7 @@ public struct RuleDraft: Equatable, Sendable, Identifiable {
         case nil: .none
         }
         numbers = Self.numbers(in: text ?? "", linked: details.accountNumber?.shown)
-        number = numbers.first?.shown ?? ""
+        number = details.accountNumber?.shown ?? numbers.first?.shown ?? ""
         asIsType = type
         asIsSender = sender
         if let tick, has(tick) { ticked = [tick] }

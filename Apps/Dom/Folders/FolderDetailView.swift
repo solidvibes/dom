@@ -1,8 +1,9 @@
 import DomCore
 import SwiftUI
 
-/// One folder: a tidy-up card when it is an old folder, its cards (the folder home on the iPhone, a list on the Mac), its subfolders, type filters from its documents, documents grouped by year, your own files by name.
-/// The last subfolder row, New folder, makes one inside it at once, down to 3 levels.
+/// One folder: a tidy-up card when it is an old folder, its cards (the folder home on the iPhone, a list on the Mac),
+/// What goes here (the rules that lead into it), its subfolders, type filters from its documents, documents grouped by
+/// year, your own files by name. The last subfolder row, New folder, makes one inside it at once, down to 3 levels.
 struct FolderDetailView: View {
     @Environment(AppModel.self) private var model
     /// The folder path, such as `Work/Norvik GmbH`.
@@ -14,6 +15,7 @@ struct FolderDetailView: View {
     @State private var isWorking = false
     @FocusState private var isNameFocused: Bool
     @State private var isAskingReadAgain = false
+    @State private var editingRule: RuleDraft?
 
     private var items: [LibraryItem] { model.library?.items(in: name) ?? [] }
 
@@ -62,13 +64,27 @@ struct FolderDetailView: View {
                 .domRows()
             }
             #endif
+            if let folder = FolderPath(path: name) {
+                whatGoesHere(folder)
+            }
             if !subfolders.isEmpty || canAddFolder {
                 Section {
                     ForEach(subfolders, id: \.self) { path in
                         RouteLink(.folder(path)) {
                             HStack(spacing: 8) {
-                                Label(FolderPath(path: path)?.name ?? path, systemImage: "folder")
-                                    .fixedSize(horizontal: false, vertical: true)
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(FolderPath(path: path)?.name ?? path)
+                                        if let doors = doorLine(path) {
+                                            Text(doors)
+                                                .font(.subheadline)
+                                                .foregroundStyle(DomTheme.muted)
+                                        }
+                                    }
+                                } icon: {
+                                    Image(systemName: "folder")
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
                                 Text(model.library?.items(under: path).count ?? 0, format: .number)
                                     .foregroundStyle(DomTheme.muted)
@@ -123,6 +139,7 @@ struct FolderDetailView: View {
             }
         }
         .refreshable { await model.refresh() }
+        .sheet(item: $editingRule) { RuleSheet(draft: $0) }
         .navigationTitle(title)
         .toolbar {
             #if os(iOS)
@@ -143,6 +160,90 @@ struct FolderDetailView: View {
             type = nil
             stopNaming()
         }
+    }
+
+    // MARK: What goes here
+
+    /// The rules that lead into this folder, in walk order, then Dom's suggested ones; "+ Add a condition" makes a new
+    /// rule here. A tap opens the rule, or a card's number its card.
+    private func whatGoesHere(_ folder: FolderPath) -> some View {
+        let doors = (model.rules.rules + model.cardDoors).filter { Self.isSame($0.folder, folder) }.sorted(by: SortingRule.ranks)
+        let ideas = model.ruleIdeas.filter { Self.isSame($0.folder, folder) }
+        return Section {
+            if doors.isEmpty, ideas.isEmpty {
+                Text("No rules. Letters land here when the AI picks it or you file them.")
+                    .foregroundStyle(DomTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            ForEach(doors) { door in
+                DoorRow(door: door) {
+                    if case .card(let card, let slot) = door.source {
+                        model.navigation.show(.card(card, slot: slot))
+                    } else {
+                        editingRule = RuleDraft(door)
+                    }
+                }
+            }
+            ForEach(ideas) { idea in
+                ideaRow(idea)
+            }
+            Button {
+                editingRule = RuleDraft(folder: folder)
+            } label: {
+                Label("Add a condition", systemImage: "plus")
+                    .foregroundStyle(DomTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens a new rule for letters that go into \(folder.name).")
+            .accessibilityIdentifier("add-condition")
+        } header: {
+            SectionHeader(title: "What goes here")
+        }
+        .domRows()
+    }
+
+    /// "Has HRB 12345" over "Dom suggests · 9 letters here", with Add and No thanks.
+    private func ideaRow(_ idea: RuleIdea) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(idea.rule.summary)
+                    .foregroundStyle(DomTheme.ink)
+                Text("Dom suggests · \(idea.count == 1 ? "1 letter" : "\(idea.count) letters") here")
+                    .font(.subheadline)
+                    .foregroundStyle(DomTheme.muted)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 8) {
+                Button("Add") {
+                    Task {
+                        if let problem = await model.filing.addIdea(idea, fromCard: false) {
+                            model.notice = Notice(title: "Couldn't save the rule", message: problem)
+                        }
+                    }
+                }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityLabel("Add \(idea.rule.summary)")
+                Button("No thanks") { Task { await model.filing.declineIdea(idea) } }
+                    .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
+                    .accessibilityLabel("No thanks to \(idea.rule.summary)")
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A subfolder's own rules, muted under its name: "From Kestrel or Has 40112993".
+    private func doorLine(_ path: String) -> String? {
+        guard let folder = FolderPath(path: path) else { return nil }
+        let doors = (model.rules.rules + model.cardDoors).filter { Self.isSame($0.folder, folder) }.sorted(by: SortingRule.ranks)
+        return doors.isEmpty ? nil : doors.map(\.summary).joined(separator: " or ")
+    }
+
+    private static func isSame(_ a: FolderPath, _ b: FolderPath) -> Bool {
+        a.path.caseInsensitiveCompare(b.path) == .orderedSame
     }
 
     /// Folders can go 3 levels deep.
