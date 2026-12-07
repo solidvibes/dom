@@ -13,6 +13,12 @@ struct FirstRunView: View {
         case .builtOn: builtOn
         case .dueDates: dueDates
         case .birthdays: birthdays
+        case .sendFiles:
+            #if os(macOS)
+            SendFilesView()
+            #else
+            EmptyView()
+            #endif
         case .reading:
             #if os(macOS)
             ReadingSetupView(reader: model.reading)

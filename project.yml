@@ -59,6 +59,8 @@ targetTemplates:
     settings:
       base:
         INFOPLIST_FILE: Apps/Dom/Info.plist
+        # Open With and the Dock icon take PDFs, photos and folders on the Mac only; the iPhone keeps its own plist.
+        INFOPLIST_FILE[sdk=macosx*]: Apps/Dom/InfoMac.plist
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

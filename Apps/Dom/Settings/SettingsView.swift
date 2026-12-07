@@ -94,6 +94,7 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") {
                 page {
                     general
+                    gettingFilesIn
                     calendars
                     ExplainSettings()
                 }
@@ -335,6 +336,28 @@ struct SettingsView: View {
     private var general: some View {
         Section {
             OpenAtLoginRow(loginItem: model.reading.loginItem)
+        }
+        .domRows()
+    }
+
+    private var gettingFilesIn: some View {
+        Section {
+            LabeledContent {
+                Button("Open…") { ShareSettings.open() }
+                    .accessibilityLabel("Open Share settings")
+            } label: {
+                Text("Share menu")
+                Text("Tick \(Flavor.current.appName) under Sharing")
+            }
+            LabeledContent {
+                Text("Always on")
+                    .foregroundStyle(DomTheme.muted)
+            } label: {
+                Text("Open With and the Dock")
+                Text("Right-click › Open With, or drop files on \(Flavor.current.appName) in the Dock.")
+            }
+        } header: {
+            SectionHeader(title: "Getting files in")
         }
         .domRows()
     }

@@ -53,15 +53,15 @@ final class AppModel {
         case lost, wrongFolder, cantUse, notInICloud
     }
 
-    /// First open with no folder: what Dom is, what it is built on, the folder, reading (Mac), then Reminders and
+    /// First open with no folder: what Dom is, what it is built on, the folder, how to send files to Dom and reading (Mac), then Reminders and
     /// Calendar and Contacts, each skipped once its question was answered.
     enum FirstRun: String, Equatable {
-        case welcome, builtOn, folder, reading, dueDates, birthdays
+        case welcome, builtOn, folder, sendFiles, reading, dueDates, birthdays
 
         /// The steps after this one, in order.
         var later: [FirstRun] {
             #if os(macOS)
-            let all: [FirstRun] = [.welcome, .builtOn, .folder, .reading, .dueDates, .birthdays]
+            let all: [FirstRun] = [.welcome, .builtOn, .folder, .sendFiles, .reading, .dueDates, .birthdays]
             #else
             let all: [FirstRun] = [.welcome, .builtOn, .folder, .dueDates, .birthdays]
             #endif
@@ -72,7 +72,7 @@ final class AppModel {
             switch self {
             case .dueDates: AccessKind.reminders.isUndecided || AccessKind.calendar.isUndecided
             case .birthdays: AccessKind.contacts.isUndecided
-            case .welcome, .builtOn, .folder, .reading: true
+            case .welcome, .builtOn, .folder, .sendFiles, .reading: true
             }
         }
     }
@@ -119,6 +119,9 @@ final class AppModel {
     let reading = ReaderModel()
     /// Files shared to Dom from other Mac apps, waiting in the App Group.
     @ObservationIgnored private var sharedWatcher: InboxWatcher?
+    /// Files from Open With or the Dock icon, gathered for a moment so one open of several files is one batch.
+    @ObservationIgnored private var outsideFiles: [URL] = []
+    @ObservationIgnored private var outsideBatch: Task<Void, Never>?
     #endif
     private(set) var firstRun: FirstRun?
     /// Where each Being read letter goes judging by its saved text alone, by item ID. Worked out, never stored.
@@ -561,6 +564,45 @@ final class AppModel {
         guard !isSample, let folder else { return }
         let added = await Task.detached { ShareQueue.moveIntoInbox(folder) }.value
         if added > 0 { await refresh() }
+    }
+
+    /// Open With in Finder or Mail, or files and folders dropped on Dom's Dock icon.
+    func receiveOutside(_ file: URL) {
+        outsideFiles.append(file)
+        outsideBatch?.cancel()
+        outsideBatch = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let files = outsideFiles
+            outsideFiles = []
+            await openFromOutside(files)
+        }
+    }
+
+    /// Copies them into Inbox like a drop on the window and shows Inbox. While the sample letters are open or no folder is
+    /// chosen they wait in the App Group, as Share → Dom does, and go in once the folder is chosen.
+    private func openFromOutside(_ files: [URL]) async {
+        navigation.sidebar = .inbox
+        navigation.listPath = []
+        if folder != nil, !isSample {
+            await addToInbox(files)
+            return
+        }
+        let (accepted, skipped) = await Task.detached { InboxWriter.acceptable(in: files) }.value
+        var kept = 0
+        for file in accepted where (try? ShareQueue.add(file, named: file.lastPathComponent)) != nil { kept += 1 }
+        let left = skipped + accepted.count - kept
+        let app = Flavor.current.appName
+        let leftOut = left == 1 ? "1 file wasn't taken: \(app) takes PDFs and photos up to 100 MB." : "\(left) files weren't taken: \(app) takes PDFs and photos up to 100 MB."
+        if kept > 0 {
+            let when = isSample ? "you leave the sample letters" : "you choose your \(Flavor.current.folderName) folder"
+            notice = Notice(
+                title: kept == 1 ? "1 file is waiting" : "\(kept) files are waiting",
+                message: "\(app) adds \(kept == 1 ? "it" : "them") to Inbox once \(when)." + (left > 0 ? " " + leftOut : "")
+            )
+        } else if left > 0 {
+            notice = Notice(title: left == 1 ? "1 file wasn't taken" : "\(left) files weren't taken", message: "\(app) takes PDFs and photos up to 100 MB.")
+        }
     }
     #endif
 

@@ -12,10 +12,11 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
   1. **Welcome to Dom**: Any document, one Inbox; Sorted by local intelligence (your own devices read each one; nothing goes to a server); Nothing forgotten.
   2. **Built on what you already have**: Your own iCloud; Apple's own apps; Open source and free; "Built with Solid Vibes" links to solidvibes.dev.
   3. **Where your documents live**: Dom suggests iCloud Drive › Documents › Dom; **Choose Folder** takes any folder. A folder called Dom (Dom Test: "Dom Test"), or one holding an Inbox (Dom only), is used as it is; any other gets a Dom folder made inside it, or its existing one used. Only that folder is ever made. Dom refuses Dom Test's folder and Dom Test refuses a real Dom folder ("That is the real Dom folder. Choose another folder."); on the iPhone a folder outside iCloud Drive is refused ("That folder is only on this iPhone, so your Mac can't read it. Choose a folder in iCloud Drive."). Dom keeps access from then on.
-  4. Mac only: **Sort on this Mac** (the model and Open at login; Read New Letters on This Mac or Not Now).
-  5. **Never miss a due date**: Allow Reminders and Calendar (Apple's two questions) or Not Now.
-  6. **Birthdays in Upcoming**: Allow Contacts or Not Now.
-  Screens 5 and 6 are skipped once their question was answered. Then Inbox. Camera is asked at the first scan. Anyone who already has a folder never sees this.
+  4. Mac only: **Send files to Dom** (Right-click › Open With and the Dock work now, Share › Dom needs one tick in System Settings; Open Share Settings or Later; `capture.md`).
+  5. Mac only: **Sort on this Mac** (the model and Open at login; Read New Letters on This Mac or Not Now).
+  6. **Never miss a due date**: Allow Reminders and Calendar (Apple's two questions) or Not Now.
+  7. **Birthdays in Upcoming**: Allow Contacts or Not Now.
+  Screens 6 and 7 are skipped once their question was answered. Then Inbox. Camera is asked at the first scan. Anyone who already has a folder never sees this.
 - **Try with Sample Letters** under Choose Folder (iPhone and Mac) opens a fresh copy of made-up letters kept inside the app (a US household, `Samples/Dom`, written by `SampleLetterMaker`), with "Sample letters · Choose your Dom folder" along the bottom; tapping it goes back to the folder pick. You can look around, edit and file, but only the copy changes: nothing is read on the Mac, Reminders and Calendar aren't touched (to-do switches flip without writing), Upcoming shows a made-up calendar, Folders says its folders hold the sample letters, and no real folder is opened or remembered. The next launch asks for the folder again; each try starts from the original samples.
 - **Me** (iPhone): a round ink button with your initials in the Inbox toolbar, next to Settings, read out as "Me", opens the Me page (`folder-home.md`).
 - Inbox opens with a sentence: a greeting by the time of day (morning 5–12, afternoon 12–18, evening otherwise) and what waits ("Good evening. 2 letters are ready to file, 1 needs a look.", "Nothing to file yet. 1 letter is being read.").

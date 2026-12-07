@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- On the Mac, Dom appears in right-click › Open With for PDFs and photos and takes files and folders dropped on its Dock icon, and the first run shows how to switch on Share › Dom.
+
 ## 1.1.0 — 2026-12-07
 
 - A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.
