@@ -154,4 +154,41 @@ struct ReadingRequestTests {
         #expect(request.notes["Car/Insurance"] != nil)
         #expect(request.notes["Car/Repairs & Service"] == nil)
     }
+
+    // MARK: Inside a folder the doors reached
+
+    func choices(_ request: ReadingRequest) -> [String] {
+        guard case .object(let schema) = request.schema, case .object(let properties) = schema["properties"],
+              case .object(let folder) = properties["suggestedFolder"], case .array(let values) = folder["enum"]
+        else { return [] }
+        return values.compactMap { if case .string(let value) = $0 { value } else { nil } }
+    }
+
+    @Test func withinAnAreaOnlyItsPlacesAndItsNewTopic() {
+        let request = ReadingRequest(topics: .starter, folders: ["Apartment", "Car", "Work"], today: today, within: FolderPath(path: "car"))
+        #expect(request.places.first == "Car")
+        #expect(request.places.allSatisfy { $0 == "Car" || $0.hasPrefix("Car/") })
+        #expect(choices(request).last == "Car/+ new topic")
+        #expect(!request.systemPrompt.contains("- Apartment"))
+        #expect(!request.systemPrompt.contains("+ new employer\n"))
+    }
+
+    @Test func withinAFolderWithoutTopicsOnlyThatFolder() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Apartment", "Example Ventures", "Work"], today: today, within: FolderPath(path: "Example Ventures")
+        )
+        #expect(request.places == ["Example Ventures"])
+        #expect(choices(request) == ["Example Ventures"], "No new topic: the model can't invent a subfolder there")
+    }
+
+    @Test func withinAnEmployerOnlyItsTopicsAndNoNewEmployer() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Work", "Work/Norvik GmbH", "Work/Example GmbH"], today: today, within: FolderPath(path: "Work/Norvik GmbH")
+        )
+        #expect(request.places.first == "Work/Norvik GmbH")
+        #expect(!request.places.contains("Work"))
+        #expect(!request.places.contains { $0.hasPrefix("Work/Example GmbH") })
+        #expect(choices(request).contains("Work/Norvik GmbH/Payroll"))
+        #expect(!choices(request).contains { $0.hasSuffix(ReadingRequest.newEmployer) || $0.hasSuffix(ReadingRequest.newTopic) })
+    }
 }

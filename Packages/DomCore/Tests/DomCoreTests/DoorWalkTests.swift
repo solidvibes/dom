@@ -157,6 +157,21 @@ struct DoorWalkTests {
         #expect(pick("Lichtwerke", nil, "Apartment/Energy") == "Apartment/Energy", "No door fits: the model's pick")
     }
 
+    @Test func thePickNeverEntersAFolderWhoseOwnDoorsSayNo() {
+        let card = SortingRule(
+            id: "card", folder: FolderPath(path: "Example Ventures/Insurance")!, when: .init(number: "40-112-993"), source: .card(CardID.random(), slot: "insurance")
+        )
+        guard case .card(let id, let slot) = card.source else { return }
+        let number = NumberSlot(card: id, topFolder: "Example Ventures", slot: slot, field: "policyNumber")
+        let walk = Self.walk([Self.door("company", "Example Ventures", .init(addressee: "Example Ventures"))], cardDoors: [card])
+        let toYou = walk.walk(text: "", number: number, answer: DoorWalk.Answer(addressee: "Max Mustermann", folder: FolderPath(path: "Example Ventures/Tax")))
+        #expect(toYou.folder == nil, "The company's door says no: its card door inside is never reached")
+        #expect(toYou.doors.isEmpty)
+        let toIt = walk.walk(text: "", number: number, answer: DoorWalk.Answer(addressee: "Example Ventures GmbH", folder: FolderPath(path: "Example Ventures/Tax")))
+        #expect(toIt.folder?.path == "Example Ventures/Insurance")
+        #expect(toIt.doors.map(\.id) == ["company", "card"])
+    }
+
     @Test func fileAsIsOnlyWhenTheWalkIsCertain() {
         let tax = Self.door(
             "tax", "Bank & Tax/Tax", .init(words: "Steuerbescheid"),

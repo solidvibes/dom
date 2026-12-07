@@ -223,7 +223,7 @@ struct TidyUpkeep {
                 set(kept, for: details.id, run: &run)
                 continue
             }
-            switch RuleSuggestion.target(of: rule, suggested: nil, topics: topics, folders: folders) {
+            switch RuleSuggestion.target(of: rule.folder, suggested: nil, topics: topics, folders: folders) {
             case .folder(let path):
                 set(RuleGuess(folder: details.folder, rules: fingerprint, list: none, addressee: addressee, to: path), for: details.id, run: &run)
             case .askTopic(let parent, let choices):

@@ -23,7 +23,7 @@ struct NumberReaderTests {
         let asker = CardReader(
             folder: h.folder, store: store, cards: cards, reader: h.model, textReader: FakeTextReader(), timeout: 5, recordedURL: url
         )
-        return NumberReader(folder: h.folder, store: store, cards: cards, asker: asker, recordedURL: url)
+        return NumberReader(folder: h.folder, store: store, cards: cards, asker: asker)
     }
 
     /// The flat with its home contents insurance from a made-up insurer.
@@ -83,8 +83,8 @@ struct NumberReaderTests {
         #expect(read.outcome == .known)
         let number = try #require(read.result.accountNumber)
         #expect(number == AccountNumber(shown: Self.policy, field: "policyNumber", card: flat.id, slot: "homeContents"))
-        #expect(read.result.suggestedFolder == "Apartment/Insurance")
-        #expect(read.result.suggestedByRule == nil)
+        #expect(read.result.suggestedFolder == "Other", "The card door decides the folder, in the walk")
+        #expect(read.result.suggestedByRule == "rule-1")
         #expect(read.result.labels == ["Home contents insurance", "Flat Lindenstraße", "Heimschutz"])
         #expect(h.model.calls.isEmpty)
     }
@@ -111,7 +111,7 @@ struct NumberReaderTests {
         )
         #expect(kept.outcome == .known)
         #expect(kept.result.accountNumber == AccountNumber(shown: Self.policy, field: "policyNumber", card: flat.id, slot: "homeContents"))
-        #expect(kept.result.suggestedFolder == "Apartment/Insurance")
+        #expect(kept.result.suggestedFolder == "Other")
         #expect(kept.result.labels == ["Home contents insurance", "Flat Lindenstraße", "Heimschutz"])
     }
 
@@ -141,8 +141,8 @@ struct NumberReaderTests {
         let number = try #require(read.result.accountNumber)
         #expect(number == AccountNumber(shown: Self.newPolicy, field: "policyNumber", guess: .init(card: flat.id, slot: "homeContents")))
         #expect(number.isOpen)
-        #expect(read.result.suggestedFolder == "Apartment/Insurance")
-        #expect(read.result.suggestedByRule == nil)
+        #expect(read.result.suggestedFolder == "Apartment", "Asking never moves the letter")
+        #expect(read.result.suggestedByRule == "rule-1")
         #expect(read.result.labels == ["Home contents insurance", "Flat Lindenstraße", "Heimschutz"])
         #expect(h.model.pickCalls.count == 1)
         #expect(!h.model.pickCalls[0][0].content.contains("\"new\""))
@@ -253,13 +253,13 @@ struct NumberReaderTests {
         let details = try #require(linking.written.first)
         #expect(details.id == waiting.id)
         #expect(details.accountNumber == AccountNumber(shown: Self.newPolicy, field: "policyNumber", card: flat.id, slot: "homeContents"))
-        #expect(details.suggestedFolder == "Apartment/Insurance")
+        #expect(details.suggestedFolder == "Other", "The doors' upkeep moves it")
         #expect(details.labels == ["Home contents insurance", "Flat Lindenstraße", "Heimschutz"])
         #expect(try store.read(waiting.id) == details)
         #expect(reader.linkWaiting(try store.all()).written.isEmpty, "Linked letters are not looked at again")
     }
 
-    @Test func aWaitingQuestionMovesItsFolderTag() async throws {
+    @Test func aWaitingQuestionLeavesItsFolderTagToTheDoors() async throws {
         let flat = try flat(number: Self.newPolicy)
         var waiting = try letter(
             "Tagged.pdf", number: AccountNumber(shown: Self.newPolicy, field: "policyNumber"), text: Self.labelled(Self.newPolicy)
@@ -271,7 +271,7 @@ struct NumberReaderTests {
         let linking = reader.linkWaiting(try store.all())
 
         #expect(linking.written.first?.accountNumber?.card == flat.id)
-        #expect(try h.tags("Tagged.pdf") == ["Apartment › Insurance"])
+        #expect(try h.tags("Tagged.pdf") == ["Other"])
     }
 
     @Test func aWaitingQuestionLosesItWhenTheNumberIsIgnoredMeanwhile() async throws {

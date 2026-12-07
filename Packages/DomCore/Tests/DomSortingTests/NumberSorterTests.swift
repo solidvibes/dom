@@ -71,7 +71,7 @@ struct NumberSorterTests {
             shown: Self.customer, field: "customerNumber", guess: .init(card: flat.id, slot: "electricity")
         ))
         #expect(details.accountNumber?.isOpen == true)
-        #expect(details.suggestedFolder == "Apartment/Energy")
+        #expect(details.suggestedFolder == "Apartment", "Asking never moves the letter")
         #expect(details.labels == ["Electricity", "Flat Lindenstraße", "Lichtwerke"])
         #expect(h.model.pickCalls.count == 1)
     }
@@ -105,6 +105,9 @@ struct NumberSorterTests {
         let details = try only()
         #expect(details.accountNumber?.card == flat.id)
         #expect(details.accountNumber?.guess == nil)
+        #expect(details.suggestedFolder == "Apartment/Energy", "Its card door moves it in the same pass")
+        #expect(try h.tags(details.fileName).contains("Apartment › Energy"))
+        #expect(try !h.tags(details.fileName).contains("Apartment"))
         #expect(h.model.calls.count == 2, "The reading and the guess; linking reads the saved text")
     }
 

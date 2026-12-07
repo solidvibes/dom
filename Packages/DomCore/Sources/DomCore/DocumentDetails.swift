@@ -187,6 +187,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var suggestedFolder: String?
     /// The id of the rule that set `suggestedFolder`; removed when no rule did.
     public var suggestedByRule: String?
+    /// The id of the rule that filed the letter as-is: named by the rule, not read by the model. Removed by a model read.
+    public var readByRule: String?
     public var reminder: ExternalItem?
     public var calendarEvent: ExternalItem?
     public var paperCopy: PaperCopy?
@@ -303,6 +305,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         toDo = optional(.toDo)
         suggestedFolder = optional(.suggestedFolder)
         suggestedByRule = optional(.suggestedByRule)
+        readByRule = optional(.readByRule)
         reminder = optional(.reminder)
         calendarEvent = optional(.calendarEvent)
         paperCopy = optional(.paperCopy)
@@ -342,7 +345,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
              deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
-             fileRequestDone, paymentDetails, forYou, appointment
+             fileRequestDone, paymentDetails, forYou, appointment, readByRule
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))

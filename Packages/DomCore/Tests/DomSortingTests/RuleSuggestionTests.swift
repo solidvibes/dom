@@ -300,7 +300,7 @@ struct RuleSuggestionTests {
         let topics = TopicList.starter
         func target(_ folder: String, suggested: String?) -> RuleSuggestion.Target {
             RuleSuggestion.target(
-                of: SortingRule(kind: .from, name: "Made-up", folder: FolderPath(path: folder)!), suggested: suggested, topics: topics, folders: folders
+                of: FolderPath(path: folder)!, suggested: suggested, topics: topics, folders: folders
             )
         }
         #expect(target("car/kestrel", suggested: "Car/Insurance") == .folder("Car/Kestrel"))

@@ -17,7 +17,7 @@ public struct ReadingRequest: Sendable {
     public static let newEmployer = "+ new employer"
     /// The places the model picks from: each top folder, its topics, and employer folders with the work topics
     /// (`Car`, `Car/Insurance`, `Work/Norvik GmbH/Payroll`). Old folders aren't places. Top folders are always
-    /// kept; places past 100 are left out.
+    /// kept; places past 100 are left out. Asked inside a folder a door reached, only that folder and the places in it.
     public let places: [String]
     /// Every folder on disk, without Inbox: for label rules and the disk spelling of a new folder.
     public let folders: [String]
@@ -29,14 +29,21 @@ public struct ReadingRequest: Sendable {
     public let labels: [String]
     public let today: Day
 
-    /// `folders` come from `DomFolder.folderPaths()`.
-    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day) {
-        let places = topics.places(in: folders).map(\.path)
-        let tops = places.filter { !$0.contains("/") }
-        let kept = Set(tops + places.filter { $0.contains("/") }.prefix(max(0, Self.maxPlaces - tops.count)))
+    /// `folders` come from `DomFolder.folderPaths()`. `within` is the folder the doors reached before the model
+    /// (`DoorWalk`): the places are limited to it and the places in it.
+    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil) {
+        var places = topics.places(in: folders).map(\.path)
+        if let within {
+            let own = places.first { $0.caseInsensitiveCompare(within.path) == .orderedSame } ?? within.matched(in: folders).path
+            places = [own] + places.filter { place in
+                place != own && FolderPath(path: place).map(within.contains) == true
+            }
+        }
+        let roots = Self.roots(of: places)
+        let kept = Set(roots + places.filter { !roots.contains($0) }.prefix(max(0, Self.maxPlaces - roots.count)))
         self.places = places.filter(kept.contains)
         self.folders = folders
-        notes = Self.budgeted(self.places.filter { !$0.contains("/") } + self.places.filter { $0.contains("/") }) { place in
+        notes = Self.budgeted(roots + self.places.filter { !roots.contains($0) }) { place in
             FolderPath(path: place).flatMap(topics.note(for:))
         }
         employerArea = topics.employerArea
@@ -57,9 +64,15 @@ public struct ReadingRequest: Sendable {
         return kept
     }
 
+    /// The places with no place above them: the top folders, or the folder asked within.
+    static func roots(of places: [String]) -> [String] {
+        places.filter { place in !places.contains { place.hasPrefix($0 + "/") } }
+    }
+
     /// The new-topic or new-employer choice of a top folder: `Work/+ new employer`, `Car/+ new topic` when Car
-    /// has topics, `nil` for an area without topics.
+    /// has topics, `nil` for an area without topics and for a folder below the top.
     private func newChoice(_ top: String) -> String? {
+        guard !top.contains("/") else { return nil }
         if top.caseInsensitiveCompare(employerArea) == .orderedSame { return top + "/" + Self.newEmployer }
         return places.contains { $0.hasPrefix(top + "/") } ? top + "/" + Self.newTopic : nil
     }
@@ -71,7 +84,7 @@ public struct ReadingRequest: Sendable {
     /// What `suggestedFolder` may be: places without places under them, and per area its new-topic or
     /// new-employer choice after its topics.
     public var choices: [String] {
-        places.filter { !$0.contains("/") }.flatMap { top in
+        Self.roots(of: places).flatMap { top in
             group(top).filter { p in !places.contains { $0.hasPrefix(p + "/") } } + [newChoice(top)].compactMap { $0 }
         }
     }
@@ -79,7 +92,7 @@ public struct ReadingRequest: Sendable {
     public var systemPrompt: String {
         let hints = Dictionary(uniqueKeysWithValues: DomFolder.builtInFolders.map { ($0.name, $0.hint) })
         let employerPrefix = employerArea + "/"
-        let folderLines = places.filter { !$0.contains("/") }
+        let folderLines = Self.roots(of: places)
             .flatMap { top in
                 group(top).map { name in
                     let note = notes[name].map { " — \($0)" } ?? ""

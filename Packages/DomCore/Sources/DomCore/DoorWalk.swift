@@ -79,7 +79,8 @@ public struct DoorWalk: Sendable {
         walk(pick: nil) { $0.fit(text: text, number: number, guess: mode == .guess) }
     }
 
-    /// After the model: every door is decided, and where no door fits the model's folder is followed one level.
+    /// After the model: every door is decided, and where no door fits the model's folder is followed one level, unless
+    /// that folder has doors of its own (none of which fit), so a deeper door always includes its parents'.
     public func walk(text: String, number: NumberSlot?, answer: Answer) -> Path {
         walk(pick: answer.folder) { $0.fit(text: text, number: number, answer: answer) }
     }
@@ -96,13 +97,18 @@ public struct DoorWalk: Sendable {
                 }
                 path.folder = first.door.folder.prefix(depth)
                 if first.door.folder.depth == depth { path.doors.append(first.door) }
-            } else if let pick, pick.depth >= depth, path.folder.map({ $0.contains(pick) }) ?? true {
+            } else if let pick, pick.depth >= depth, path.folder.map({ $0.contains(pick) }) ?? true, !hasOwnDoor(pick.prefix(depth)) {
                 path.folder = pick.prefix(depth)
             } else {
                 return path
             }
         }
         return path
+    }
+
+    /// A folder with doors of its own lets a letter in only through one of them, also when the model picks it.
+    private func hasOwnDoor(_ folder: FolderPath) -> Bool {
+        doors.contains { $0.folder.depth == folder.depth && Self.key($0.folder) == Self.key(folder) }
     }
 
     /// The doors that let the letter into the folders one level inside `folder` (the top level for `nil`) and don't

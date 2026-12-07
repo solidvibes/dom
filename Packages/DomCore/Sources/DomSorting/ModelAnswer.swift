@@ -27,6 +27,10 @@ public struct ReadResult: Equatable, Sendable {
     public var paymentDetails: PaymentDetails? = nil
     /// Both times printed next to the due date.
     public var appointment: Appointment? = nil
+    /// The id of the rule that filed the letter as-is, without the model (`AsIsReading`).
+    public var readByRule: String? = nil
+    /// A rule on the letter's way says no reminder: a first read sets `reminderOff`.
+    public var reminderOff = false
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {

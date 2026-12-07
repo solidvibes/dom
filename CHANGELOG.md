@@ -6,6 +6,7 @@ One plain sentence per entry.
 ## Unreleased
 
 - Rules follow your folders; the order in Settings is gone: when two rules fit, the one with more conditions wins, and a To rule wins a tie with a From rule.
+- A rule can file a letter as-is: Dom names it without the AI, still reminds you of a pay-by date or objection period printed on it, and when a rule sends a letter to a folder the AI only picks inside that folder.
 
 ## 1.1.0 — 2026-12-07
 
