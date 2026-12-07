@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- One rule sheet makes and changes every rule: tick what a letter must have, pick the folder, add labels, paid, no reminder or file as-is, and see how many of your letters it fits; Settings lists the rules and your cards' numbers under their folders, with what to check.
 - Rules follow your folders; the order in Settings is gone: when two rules fit, the one with more conditions wins, and a To rule wins a tie with a From rule.
 - A rule can file a letter as-is: Dom names it without the AI, still reminds you of a pay-by date or objection period printed on it, and when a rule sends a letter to a folder the AI only picks inside that folder.
 - The folder list opens folders in place, with one button for where the letter goes and a New folder row inside each folder; folder pages show full subfolder names and a New folder row.

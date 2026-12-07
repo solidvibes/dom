@@ -20,9 +20,6 @@ struct SettingsView: View {
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if !model.rules.rules.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) { EditButton() }
-                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
@@ -55,7 +52,7 @@ struct SettingsView: View {
                 #endif
             }
         }
-        .sheet(item: $editing) { RuleEditor(draft: $0) }
+        .sheet(item: $editing) { RuleSheet(draft: $0) }
         .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
         .alert(
             "Couldn't change your rules",
@@ -152,26 +149,34 @@ struct SettingsView: View {
 
     // MARK: Sorting rules
 
+    /// Your rules and the cards' numbers, under the folder each leads to, in tree order; inside a folder in walk order.
     @ViewBuilder
     private var rules: some View {
-        let rules = model.rules.ranked
+        let groups = Self.groups(model.rules.rules + model.cardDoors)
         Section {
-            if rules.isEmpty {
+            if groups.isEmpty {
                 Text("No rules yet. When you file a letter somewhere else, Dom asks whether to remember it.")
                     .foregroundStyle(DomTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .leading)
             }
-            ForEach(rules) { rule in
-                ruleRow(rule)
-            }
-            .onDelete { offsets in
-                let ids = offsets.map { rules[$0].id }
-                change {
-                    for id in ids {
-                        if let message = await model.organize.removeRule(id: id) { return message }
+            ForEach(groups, id: \.folder.path) { group in
+                Text(group.folder.display)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DomTheme.muted)
+                    .frame(minHeight: 32, alignment: .bottomLeading)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(group.doors) { door in
+                    doorRow(door)
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { group.doors[$0] }.filter { !$0.isCardDoor }.map(\.id)
+                    change {
+                        for id in ids {
+                            if let message = await model.organize.removeRule(id: id) { return message }
+                        }
+                        return nil
                     }
-                    return nil
                 }
             }
             Button {
@@ -188,64 +193,54 @@ struct SettingsView: View {
             SectionHeader(title: "Sorting rules")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                if !rules.isEmpty {
+                if !groups.isEmpty {
                     Text("Rules follow your folders. When two fit, the one with more conditions wins.")
                 }
-                Text("Letters with a number Dom knows go where the number says; your rules sort the rest.")
+                Text("A number one of your cards knows is a rule too. Change it on the card.")
             }
             .foregroundStyle(DomTheme.muted)
         }
         .domRows()
     }
 
-    /// A From or To rule opens in the editor; any other door can only be deleted here.
-    private func ruleRow(_ rule: SortingRule) -> some View {
-        let state = state(of: rule)
-        let editable = rule.fromOrTo != nil
-        return Button {
-            if editable { editing = RuleDraft(rule) }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(rule.summary)
-                    .foregroundStyle(DomTheme.ink)
-                Text(rule.folder.display)
-                    .font(.subheadline)
-                    .foregroundStyle(DomTheme.muted)
-                if let state {
-                    Label(state.text, systemImage: state.isProblem ? "exclamationmark.circle" : "folder.badge.plus")
-                        .font(.subheadline)
-                        .foregroundStyle(state.isProblem ? DomTheme.ink : DomTheme.muted)
-                }
+    /// Doors by folder: folders in tree order, doors in walk order.
+    static func groups(_ doors: [SortingRule]) -> [(folder: FolderPath, doors: [SortingRule])] {
+        Dictionary(grouping: doors) { $0.folder.path.lowercased() }
+            .values
+            .map { doors in (folder: doors[0].folder, doors: doors.sorted(by: SortingRule.ranks)) }
+            .sorted { a, b in
+                a.folder.components.lexicographicallyPrecedes(b.folder.components) { $0.localizedStandardCompare($1) == .orderedAscending }
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(.rect)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(rule.summary), \(rule.folder.components.joined(separator: ", "))")
-            .accessibilityValue(state?.text ?? "")
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(editable ? "Opens the rule" : "")
-        .accessibilityActions {
-            Button("Delete") { change { await model.organize.removeRule(id: rule.id) } }
-        }
-        .contextMenu {
-            if editable {
-                Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
-            }
-            Button("Delete Rule", systemImage: "trash", role: .destructive) {
-                change { await model.organize.removeRule(id: rule.id) }
-            }
-        }
     }
 
-    /// "Folder not found" when its top folder is gone (Dom skips the rule); "Not made yet" when the folder isn't made
-    /// and isn't a topic on the list.
-    private func state(of rule: SortingRule) -> (text: String, isProblem: Bool)? {
-        let paths = model.library?.folderPaths ?? []
-        if !rule.isTopOnDisk(paths) { return ("Folder not found", true) }
-        let path = rule.folder.matched(in: paths)
-        if !paths.contains(path.path) && !model.topics.isOnList(path, folders: paths) { return ("Not made yet", false) }
-        return nil
+    /// A tap opens the rule, or a card rule's card; a card rule is changed only on its card.
+    private func doorRow(_ door: SortingRule) -> some View {
+        DoorRow(door: door, namesFolder: true) { open(door) }
+            .deleteDisabled(door.isCardDoor)
+            .accessibilityActions {
+                if !door.isCardDoor {
+                    Button("Delete") { change { await model.organize.removeRule(id: door.id) } }
+                }
+            }
+            .contextMenu {
+                if !door.isCardDoor {
+                    Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(door) }
+                    Button("Delete Rule", systemImage: "trash", role: .destructive) {
+                        change { await model.organize.removeRule(id: door.id) }
+                    }
+                }
+            }
+    }
+
+    private func open(_ door: SortingRule) {
+        guard case .card(let card, let slot) = door.source else {
+            editing = RuleDraft(door)
+            return
+        }
+        #if os(iOS)
+        dismiss()
+        #endif
+        model.navigation.show(.card(card, slot: slot))
     }
 
     private func change(_ action: @escaping () async -> String?) {
