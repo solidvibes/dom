@@ -145,8 +145,18 @@ struct RuleUpkeep {
                 outcome.complete = false
                 break
             }
-            let text = try? String(contentsOf: folder.textURL(for: details.id), encoding: .utf8)
-            let path = doors.walk.walk(text: text ?? "", number: Self.linked(details), answer: DoorWalk.Answer(
+            let text: String
+            switch store.savedText(for: details.id) {
+            case .text(let saved):
+                text = saved
+            case .downloading:
+                // Walked on an empty text its word and number doors would say no: walked once the text is here.
+                outcome.complete = false
+                continue
+            case .none:
+                text = ""
+            }
+            let path = doors.walk.walk(text: text, number: Self.linked(details), answer: DoorWalk.Answer(
                 sender: details.sender, senderFull: details.senderFull, addressee: details.addressee, type: details.type,
                 amount: details.amount, payment: details.payment, folder: details.suggestedFolder.flatMap(FolderPath.init(path:))
             ))

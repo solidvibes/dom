@@ -233,6 +233,24 @@ struct RuleSuggestionTests {
         #expect(try h.tags(first.fileName).first == "Apartment › Energy")
     }
 
+    @Test func aWordsDoorIsWalkedOnTheSavedTextOnceItIsHere() async throws {
+        let first = try await readOne("Made-up electricity bill, Abschlag")
+        let text = h.folder.textURL(for: first.id)
+        let placeholder = CloudPlaceholder.placeholderURL(for: text)
+        try FileManager.default.moveItem(at: text, to: placeholder)
+        let door = SortingRule(folder: FolderPath(path: "Apartment/Energy")!, when: .init(words: "Abschlag"))
+        try RuleStore(folder: h.folder).add(door)
+        let sorter = h.sorter()
+        await sorter.sortInbox()
+        #expect(try suggestion(first.id) == "Apartment", "Only iCloud's placeholder: left for a later pass")
+
+        try FileManager.default.moveItem(at: placeholder, to: text)
+        await sorter.sortInbox()
+        let details = try #require(try DetailsStore(folder: h.folder).read(first.id))
+        #expect(details.suggestedFolder == "Apartment/Energy")
+        #expect(details.suggestedByRule == door.id)
+    }
+
     @Test(.timeLimit(.minutes(1))) func aPauseDuringUpkeepStopsItAndTheNextPassFinishesIt() async throws {
         let ids = try await readInOrder(["Made-up electricity bill", "Made-up electricity bill, second"])
         try addRule(.to, "Max Mustermann", "Car")
