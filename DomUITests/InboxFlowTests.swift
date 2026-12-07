@@ -319,16 +319,16 @@ final class InboxFlowTests: XCTestCase {
         let folderRow = app.buttons["Folder: Apartment"]
         scrollTo(folderRow)
         folderRow.tap()
-        let newFolder = element("New folder…")
         XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
-        scrollTo(newFolder)
-        XCTAssertTrue(newFolder.isHittable)
+        app.buttons["disclose-Apartment"].tap()
+        let newFolder = app.buttons["new-folder-in-Apartment"]
+        XCTAssertTrue(newFolder.waitForExistence(timeout: 5))
         newFolder.tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertTrue(element("A new folder in Apartment joins its topics.").exists)
-        name.tap()
-        name.typeText("Parking")
+        name.typeText("Parking\n")
+        XCTAssertTrue(app.buttons["Apartment, Parking. Made when you file"].waitForExistence(timeout: 5))
         app.buttons["Choose"].tap()
 
         let fileButton = app.buttons["File in new topic “Parking”"]
@@ -364,26 +364,26 @@ final class InboxFlowTests: XCTestCase {
         let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Work")).firstMatch
         XCTAssertTrue(work.waitForExistence(timeout: 5))
         work.tap()
-        let newSubfolder = app.buttons["New subfolder"]
-        XCTAssertTrue(newSubfolder.waitForExistence(timeout: 5))
-        newSubfolder.tap()
-        let name = app.alerts.textFields["Name"]
+        let newFolder = app.buttons["new-folder"]
+        XCTAssertTrue(newFolder.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["New subfolder"].exists, "The toolbar button is gone")
+        newFolder.tap()
+        let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.typeText("Travel")
-        app.alerts.buttons["Add"].tap()
+        name.typeText("Travel\n")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Travel")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "Work/Travel").path(percentEncoded: false)))
+        XCTAssertTrue(newFolder.waitForExistence(timeout: 5), "The New folder row comes back after the field closes")
 
-        newSubfolder.tap()
+        newFolder.tap()
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.typeText("norvik gmbh")
-        app.alerts.buttons["Add"].tap()
+        name.typeText("norvik gmbh\n")
         XCTAssertTrue(element("There's already a folder called").waitForExistence(timeout: 5))
-        app.alerts.buttons["OK"].tap()
+        screenshot("New folder, name taken")
 
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Norvik GmbH")).firstMatch.tap()
-        XCTAssertTrue(newSubfolder.waitForExistence(timeout: 5), "Level 2 can have subfolders")
-        screenshot("New subfolder")
+        XCTAssertTrue(app.buttons["new-folder"].waitForExistence(timeout: 5), "Level 2 can have subfolders")
+        screenshot("New folder")
     }
 
     func testRemoveALabel() throws {
@@ -476,7 +476,9 @@ final class InboxFlowTests: XCTestCase {
         search.typeText("bank")
         let bank = app.buttons["Bank & Tax"]
         XCTAssertTrue(bank.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Move here"].isEnabled, "A pick is needed first")
         bank.tap()
+        app.buttons["Move here"].tap()
 
         XCTAssertTrue(element("Moved to Bank & Tax").waitForExistence(timeout: 5))
         XCTAssertTrue(exists("Bank & Tax", renewal))
@@ -496,15 +498,13 @@ final class InboxFlowTests: XCTestCase {
         scrollTo(moveTo)
         XCTAssertTrue(app.buttons["Folder: Apartment"].exists, "Inbox letters keep the folder row and File in")
         moveTo.tap()
-        let search = app.searchFields["Search folders"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("Garden")
-        XCTAssertTrue(element("No folder called “Garden”").waitForExistence(timeout: 5))
-        element("New folder…").tap()
-        let choose = app.buttons["Choose"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
+        XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
+        app.buttons["disclose-Apartment"].tap()
+        app.buttons["new-folder-in-Apartment"].tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Garden\n")
+        app.buttons["File here"].tap()
 
         let filed = expectation(for: NSPredicate { _, _ in
             let tops = (try? FileManager.default.contentsOfDirectory(atPath: self.folder.path(percentEncoded: false))) ?? []

@@ -93,20 +93,6 @@ final class RuleOfferTests: XCTestCase {
         screenshot("Filing names the rule")
     }
 
-    func testSearchWithoutAMatchOffersANewFolder() {
-        open("Lichtwerke")
-        openPicker("Folder: Apartment")
-        let search = app.searchFields["Search folders"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("Garden")
-        XCTAssertTrue(element("No folder called “Garden”").waitForExistence(timeout: 5))
-        element("New folder…").tap()
-        let name = app.textFields["Name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertEqual(name.value as? String, "Garden")
-    }
-
     func testRecentShowsTheLastFolder() {
         open("Norvik GmbH")
         let fileButton = app.buttons["File in Payroll"]
@@ -151,6 +137,7 @@ final class RuleOfferTests: XCTestCase {
         let found = app.buttons[result]
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         found.tap()
+        app.buttons["Choose"].tap()
     }
 
     private func rules() throws -> [[String: Any]] {

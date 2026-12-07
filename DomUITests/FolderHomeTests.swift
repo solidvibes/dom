@@ -126,6 +126,29 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(element("Lindenstr. 12").waitForExistence(timeout: 5))
     }
 
+    func testSubfoldersAreOneListEndingInNewFolder() {
+        openFolder("Car")
+        XCTAssertTrue(row("Insurance").exists)
+        XCTAssertTrue(row("Repairs & Service").exists, "The full name shows")
+        XCTAssertTrue(reveal(app.buttons["new-folder"]).exists)
+        XCTAssertFalse(app.buttons["New subfolder"].exists)
+        screenshot("Car subfolders")
+    }
+
+    func testAThirdLevelFolderHasNoNewFolderRow() {
+        openFolder("Car")
+        openSubfolder("Insurance")
+        let newFolder = reveal(app.buttons["new-folder"])
+        XCTAssertTrue(newFolder.exists, "Level 2 holds a level 3 folder")
+        newFolder.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Claims\n")
+        openSubfolder("Claims")
+        XCTAssertTrue(element("Nothing in Claims yet").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["new-folder"].exists, "Level 3 is the deepest")
+    }
+
     func testAFolderWithoutCardsSaysSo() {
         openFolder("Work")
         openSubfolder("Norvik GmbH")

@@ -2,16 +2,17 @@ import DomCore
 import SwiftUI
 
 /// One folder: a tidy-up card when it is an old folder, its cards (the folder home on the iPhone, a list on the Mac), its subfolders, type filters from its documents, documents grouped by year, your own files by name.
-/// "New subfolder" makes one inside it, down to 3 levels.
+/// The last subfolder row, New folder, makes one inside it at once, down to 3 levels.
 struct FolderDetailView: View {
     @Environment(AppModel.self) private var model
     /// The folder path, such as `Work/Norvik GmbH`.
     let name: String
     @State private var type: String?
-    @State private var isAdding = false
+    @State private var isNaming = false
     @State private var newName = ""
     @State private var problem: String?
     @State private var isWorking = false
+    @FocusState private var isNameFocused: Bool
     @State private var isAskingReadAgain = false
 
     private var items: [LibraryItem] { model.library?.items(in: name) ?? [] }
@@ -61,17 +62,27 @@ struct FolderDetailView: View {
                 .domRows()
             }
             #endif
-            if !subfolders.isEmpty {
+            if !subfolders.isEmpty || canAddFolder {
                 Section {
                     ForEach(subfolders, id: \.self) { path in
                         RouteLink(.folder(path)) {
-                            LabeledContent {
+                            HStack(spacing: 8) {
+                                Label(FolderPath(path: path)?.name ?? path, systemImage: "folder")
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
                                 Text(model.library?.items(under: path).count ?? 0, format: .number)
                                     .foregroundStyle(DomTheme.muted)
-                            } label: {
-                                Label(FolderPath(path: path)?.name ?? path, systemImage: "folder")
+                                #if os(macOS)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(DomTheme.muted)
+                                    .accessibilityHidden(true)
+                                #endif
                             }
                         }
+                    }
+                    if canAddFolder {
+                        newFolderRow
                     }
                 }
                 .domRows()
@@ -91,6 +102,16 @@ struct FolderDetailView: View {
                     SectionHeader(title: String(group.year), count: group.items.count)
                 }
             }
+            if items.isEmpty, subfolders.isEmpty, model.load == .loaded {
+                ContentUnavailableView {
+                    Label("Nothing in \(title) yet", systemImage: "folder")
+                } description: {
+                    Text("Letters you file here show up in this list.")
+                        .foregroundStyle(DomTheme.muted)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
             if type == nil, !ownFiles.isEmpty {
                 Section {
                     ForEach(ownFiles) { item in
@@ -101,28 +122,9 @@ struct FolderDetailView: View {
                 }
             }
         }
-        .overlay {
-            if items.isEmpty, subfolders.isEmpty, model.load == .loaded {
-                ContentUnavailableView {
-                    Label("Nothing in \(title) yet", systemImage: "folder")
-                } description: {
-                    Text("Letters you file here show up in this list.")
-                        .foregroundStyle(DomTheme.muted)
-                }
-            }
-        }
         .refreshable { await model.refresh() }
         .navigationTitle(title)
         .toolbar {
-            if let path = FolderPath(path: name), path.depth < FolderPath.maxDepth {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New subfolder", systemImage: "folder.badge.plus") {
-                        newName = ""
-                        isAdding = true
-                    }
-                    .disabled(isWorking)
-                }
-            }
             #if os(iOS)
             if home.kind != nil, !home.lettersToReadAgain.isEmpty {
                 ToolbarItem(placement: .secondaryAction) {
@@ -137,30 +139,62 @@ struct FolderDetailView: View {
         #if os(iOS)
         .readFolderAgainAlert(home, isPresented: $isAskingReadAgain, model: model)
         #endif
-        .alert("New subfolder", isPresented: $isAdding) {
-            TextField("Name", text: $newName)
-            Button("Add") { addSubfolder() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("A folder inside \(title).")
+        .onChange(of: name) {
+            type = nil
+            stopNaming()
         }
-        .alert(
-            "Couldn't add the folder",
-            isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
-            presenting: problem
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { problem in
-            Text(problem)
+    }
+
+    /// Folders can go 3 levels deep.
+    private var canAddFolder: Bool { (FolderPath(path: name)?.depth ?? FolderPath.maxDepth) < FolderPath.maxDepth }
+
+    @ViewBuilder
+    private var newFolderRow: some View {
+        if isNaming {
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Name", text: $newName)
+                    .focused($isNameFocused)
+                    .submitLabel(.done)
+                    .onSubmit(addSubfolder)
+                    .disabled(isWorking)
+                    .frame(minHeight: 44)
+                    .task { isNameFocused = true }
+                    .onChange(of: isNameFocused) { if !isNameFocused, newName.isEmpty { stopNaming() } }
+                    .onChange(of: newName) { problem = nil }
+                if let problem {
+                    Text(problem)
+                        .font(.subheadline)
+                        .foregroundStyle(DomTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            Button {
+                newName = ""
+                isNaming = true
+            } label: {
+                Label("New folder", systemImage: "plus")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("new-folder")
         }
-        .onChange(of: name) { type = nil }
+    }
+
+    private func stopNaming() {
+        isNaming = false
+        newName = ""
+        problem = nil
     }
 
     private func addSubfolder() {
+        guard !FileNamer.clean(newName).isEmpty else { return }
         isWorking = true
         Task {
             problem = await model.organize.addSubfolder(newName, in: name)
             isWorking = false
+            if problem == nil { stopNaming() }
         }
     }
 
