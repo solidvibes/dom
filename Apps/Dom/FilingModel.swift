@@ -205,8 +205,8 @@ final class FilingModel {
         "Always put letters \(offer.preposition) \(offer.name) in \(offer.folder.display)?"
     }
 
-    /// Always changes that name's rule, or adds one (a From rule at the bottom, a To rule at the top: who a letter
-    /// is for outranks who sent it), then says whether it wins for this letter.
+    /// Always changes that name's rule, or adds one (who a letter is for outranks who sent it), then says whether it
+    /// wins for this letter.
     /// Just this once writes no rule, and Dom won't offer that name and folder as a rule idea later.
     func answerRuleOffer(always: Bool) async {
         guard let offer = ruleOffer, let folder = app.folder else { return }
@@ -221,11 +221,11 @@ final class FilingModel {
         do {
             if let id = offer.existing, var rule = store.read().rule(id: id) {
                 rule.folder = offer.folder
+                rule.id = try store.update(rule) ?? rule.id
                 saved = rule
-                try store.update(rule)
             } else {
                 saved = SortingRule(kind: offer.kind, name: offer.name, folder: offer.folder)
-                if offer.kind == .to { try store.addAtTop(saved) } else { try store.add(saved) }
+                try store.add(saved)
             }
         } catch {
             ruleOffer = nil
@@ -238,7 +238,7 @@ final class FilingModel {
         )
         let message = switch winner {
         case let rule? where rule.id != saved.id:
-            "Saved. Your rule “\(rule.title)” comes first for this letter. Change the order in Settings."
+            "Saved. Your rule “\(rule.summary)” still wins for this letter."
         default:
             "Saved. Dom puts the next letter \(offer.preposition) \(offer.name) in \(offer.folder.display)."
         }
@@ -263,14 +263,19 @@ final class FilingModel {
         return ideas
     }
 
+    /// "from Kestrel", "to Example Ventures", "from Kestrel of type Invoice"
+    static func ideaWho(_ idea: RuleIdea) -> String {
+        "\(idea.kind == .from ? "from" : "to") \(idea.name)" + (idea.type.map { " of type \($0)" } ?? "")
+    }
+
     /// "Always put letters from Kestrel in Car?" or "Always put letters to Example Ventures in Example Ventures?"
     static func ideaQuestion(_ idea: RuleIdea) -> String {
-        "Always put letters \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)?"
+        "Always put letters \(ideaWho(idea)) in \(idea.folder.display)?"
     }
 
     /// "4 letters from them are there already."
     static func ideaReason(_ idea: RuleIdea) -> String {
-        "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already."
+        idea.type == nil ? "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already." : "\(idea.count) of them are there already."
     }
 
     /// Adds the idea as a rule at the bottom; on the Inbox card, says what it does for a few seconds.
@@ -285,7 +290,7 @@ final class FilingModel {
             return problem
         }
         guard fromCard else { return nil }
-        let message = "Saved. Dom puts the next letter \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)."
+        let message = "Saved. Dom puts the next letter \(Self.ideaWho(idea)) in \(idea.folder.display)."
         ideaSaved = message
         AccessibilityNotification.Announcement(message).post()
         Task {

@@ -132,7 +132,6 @@ struct RuleSuggestionTests {
         let to = SortingRule(kind: .to, name: "Example Ventures", folder: FolderPath(path: "Example Ventures")!)
         let store = RuleStore(folder: h.folder)
         try store.add(to)
-        try store.move(fromOffsets: [1], toOffset: 0)
         let details = try await readOne("Made-up tax letter to the company")
         #expect(details.addressee == "Example Ventures GmbH")
         #expect(details.suggestedFolder == "Example Ventures")
@@ -258,7 +257,7 @@ struct RuleSuggestionTests {
             "Made-up electricity bill", "Made-up electricity bill, second", "Made-up car insurance letter",
         ])
         try addRule(.from, "Kestrel", "Other")
-        try addRule(.to, "Max Mustermann", "Car")
+        try addRule(.from, "Lichtwerke", "Car")
         h.model.topicAnswer = #"{"topic": "Fines"}"#
         let gate = TopicGate(h.model)
         let sorter = gatedSorter(gate)

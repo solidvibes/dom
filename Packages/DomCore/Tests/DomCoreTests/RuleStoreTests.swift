@@ -26,13 +26,13 @@ struct RuleStoreTests {
         try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
     }
 
-    @Test func addAtTopPutsTheRuleFirstInOneWrite() throws {
+    @Test func aToRuleIsWrittenFirstSoOlderBuildsTryItFirst() throws {
         let f = try DomFixture()
         let store = RuleStore(folder: f.folder)
         try store.add(rule("a", name: "HKV", "Car"))
-        try store.addAtTop(rule("b", .to, name: "Example Ventures", "Apartment"))
+        try store.add(rule("b", .to, name: "Example Ventures", "Apartment"))
         #expect(store.read().rules.map(\.id) == ["b", "a"])
-        #expect(store.read().rules.first?.kind == .to)
+        #expect(store.read().rules.first?.fromOrTo?.kind == .to)
     }
 
     // MARK: Reading
@@ -88,7 +88,7 @@ struct RuleStoreTests {
         try store.add(rule("e", .to, name: "Example Ventures", "Example Ventures"))
         guard case .array(let rules)? = try fields(f.folder.rulesURL)["rules"] else { Issue.record("rules shape"); return }
         #expect(rules.count == 2)
-        #expect(store.read().rules.map(\.id) == ["a", "e"])
+        #expect(store.read().rules.map(\.id) == ["e", "a"], "Written in rank order: a To rule first")
     }
 
     @Test func unknownKeysSurviveAWrite() throws {
@@ -105,26 +105,24 @@ struct RuleStoreTests {
 
     // MARK: Changing
 
-    @Test func addUpdateRemoveAndMove() throws {
+    @Test func addUpdateAndRemove() throws {
         let f = try DomFixture()
-        let store = RuleStore(folder: f.folder)
+        let current = current
+        let store = RuleStore(folder: f.folder, conflicts: .iCloud) { current }
         try store.add(rule("a", name: "HKV", "Car/Insurance"))
         try store.add(rule("b", .to, name: "Example Ventures", "Example Ventures"))
         try store.add(rule("c", name: "Finanzamt", "Bank & Tax/Tax"))
-        #expect(store.read().rules.map(\.id) == ["a", "b", "c"])
+        #expect(store.read().rules.map(\.id) == ["b", "a", "c"])
+        #expect(store.read().rules.allSatisfy { $0.created == current })
 
         try store.update(rule("a", name: "HKV Group", "Car"))
-        #expect(store.read().rules.first == rule("a", name: "HKV Group", "Car"))
-        try store.update(rule("zzz", name: "Nobody", "Car"))
+        let a = try #require(store.read().rule(id: "a"))
+        #expect(a.fromOrTo?.name == "HKV Group" && a.folder.path == "Car" && a.created == current)
+        #expect(try store.update(rule("zzz", name: "Nobody", "Car")) == nil)
         #expect(store.read().rules.count == 3)
 
-        try store.move(fromOffsets: [1], toOffset: 0)
-        #expect(store.read().rules.map(\.id) == ["b", "a", "c"])
-        try store.move(fromOffsets: [0], toOffset: 3)
-        #expect(store.read().rules.map(\.id) == ["a", "c", "b"])
-
         try store.remove(id: "c")
-        #expect(store.read().rules.map(\.id) == ["a", "b"])
+        #expect(store.read().rules.map(\.id) == ["b", "a"])
     }
 
     @Test func renameFolderPointsRulesAtTheNewPath() throws {
@@ -176,7 +174,7 @@ struct RuleStoreTests {
 
         let rules = store.read().rules
         #expect(rules.map(\.id) == ["b", "a", "c"])
-        #expect(rules.first?.name == "ADAC Club")
+        #expect(rules.first?.fromOrTo?.name == "ADAC Club")
         #expect(fake.resolved == [other])
     }
 
@@ -191,7 +189,7 @@ struct RuleStoreTests {
 
         let rules = store.read().rules
         #expect(rules.map(\.id) == ["a", "b", "c"])
-        #expect(rules[1].name == "ADAC")
+        #expect(rules[1].fromOrTo?.name == "ADAC")
     }
 
     @Test func aCopyIsMergedByIDAndLeftInPlace() throws {
@@ -202,7 +200,7 @@ struct RuleStoreTests {
         let copyBytes = try Data(contentsOf: copy)
 
         let store = RuleStore(folder: f.folder)
-        #expect(store.read().rules.map(\.name) == ["HKV Group", "ADAC"])
+        #expect(store.read().rules.map(\.fromOrTo?.name) == ["HKV Group", "ADAC"])
         try store.add(rule("c", name: "Kestrel", "Car/Insurance"))
         #expect(RuleStore(folder: f.folder).read().rules.map(\.id) == ["a", "b", "c"])
         #expect(try Data(contentsOf: copy) == copyBytes)
@@ -290,10 +288,10 @@ struct RuleStoreTests {
         let copy = f.folder.dataFolder.appending(path: "rules 2.json")
         try FileManager.default.copyItem(at: f.folder.rulesURL, to: copy)
         try RuleStore(folder: f.folder, conflicts: .iCloud) { current + 60 }.remove(id: "a")
-        let edited = rule("a", name: "ADAC Club", "Car")
-        try write([entry("a", edited.name, "Car", extra: ["updated": .string((current + 120).formatted(.iso8601))])], to: copy)
+        try write([entry("a", "ADAC Club", "Car", extra: ["updated": .string((current + 120).formatted(.iso8601))])], to: copy)
 
-        #expect(RuleStore(folder: f.folder).read().rules == [edited])
+        #expect(RuleStore(folder: f.folder).read().rules.map(\.id) == ["a"])
+        #expect(RuleStore(folder: f.folder).read().rules.first?.fromOrTo?.name == "ADAC Club")
     }
 
     @Test func aFileWithoutRemovalsWritesNoTombstones() throws {

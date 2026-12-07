@@ -16,7 +16,7 @@ public enum AddresseeCheck {
         let yours = names.map(Self.nameWords).filter { $0.joined().count >= 2 }
         guard !words.isEmpty, !yours.isEmpty else { return false }
         if isHousehold(words) || LegalForm.has(addressee) { return false }
-        if rules.rules.contains(where: { $0.kind == .to && $0.fits(addressee) }) { return false }
+        if rules.toRules.contains(where: { $0.fits(addressee) }) { return false }
         let named = words.filter { !titles.contains($0) }
         guard !named.isEmpty else { return false }
         return !yours.contains { fits($0, in: named) }

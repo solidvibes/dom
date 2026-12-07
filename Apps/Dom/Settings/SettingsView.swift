@@ -121,7 +121,7 @@ struct SettingsView: View {
                 ForEach(ideas) { idea in
                     VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(idea.rule.title)
+                            Text(idea.rule.summary)
                                 .foregroundStyle(DomTheme.ink)
                             Text("\(idea.folder.display) · \(idea.count) letters")
                                 .font(.subheadline)
@@ -131,10 +131,10 @@ struct SettingsView: View {
                         HStack(spacing: 8) {
                             Button("Add") { change { await model.filing.addIdea(idea, fromCard: false) } }
                                 .buttonStyle(PrimaryButtonStyle())
-                                .accessibilityLabel("Add \(idea.rule.title)")
+                                .accessibilityLabel("Add \(idea.rule.summary)")
                             Button("No thanks") { Task { await model.filing.declineIdea(idea) } }
                                 .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
-                                .accessibilityLabel("No thanks to \(idea.rule.title)")
+                                .accessibilityLabel("No thanks to \(idea.rule.summary)")
                         }
                     }
                     .padding(.vertical, 4)
@@ -143,7 +143,7 @@ struct SettingsView: View {
             } header: {
                 SectionHeader(title: "Suggested")
             } footer: {
-                Text("Dom spotted these in your folders. Add puts one at the bottom of your rules.")
+                Text("Dom spotted these in your folders. Add makes one a rule.")
                     .foregroundStyle(DomTheme.muted)
             }
             .domRows()
@@ -154,7 +154,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var rules: some View {
-        let rules = model.rules.rules
+        let rules = model.rules.ranked
         Section {
             if rules.isEmpty {
                 Text("No rules yet. When you file a letter somewhere else, Dom asks whether to remember it.")
@@ -162,10 +162,9 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .leading)
             }
-            ForEach(Array(rules.enumerated()), id: \.element.id) { index, rule in
-                ruleRow(rule, at: index, of: rules.count)
+            ForEach(rules) { rule in
+                ruleRow(rule)
             }
-            .onMove { offsets, to in change { await model.organize.moveRules(fromOffsets: offsets, toOffset: to) } }
             .onDelete { offsets in
                 let ids = offsets.map { rules[$0].id }
                 change {
@@ -190,7 +189,7 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if !rules.isEmpty {
-                    Text("Dom checks these from the top. The first one that fits sets the suggestion.")
+                    Text("Rules follow your folders. When two fit, the one with more conditions wins.")
                 }
                 Text("Letters with a number Dom knows go where the number says; your rules sort the rest.")
             }
@@ -199,13 +198,15 @@ struct SettingsView: View {
         .domRows()
     }
 
-    private func ruleRow(_ rule: SortingRule, at index: Int, of count: Int) -> some View {
+    /// A From or To rule opens in the editor; any other door can only be deleted here.
+    private func ruleRow(_ rule: SortingRule) -> some View {
         let state = state(of: rule)
+        let editable = rule.fromOrTo != nil
         return Button {
-            editing = RuleDraft(rule)
+            if editable { editing = RuleDraft(rule) }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(rule.title)
+                Text(rule.summary)
                     .foregroundStyle(DomTheme.ink)
                 Text(rule.folder.display)
                     .font(.subheadline)
@@ -219,27 +220,17 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(rule.title), \(rule.folder.components.joined(separator: ", "))")
+            .accessibilityLabel("\(rule.summary), \(rule.folder.components.joined(separator: ", "))")
             .accessibilityValue(state?.text ?? "")
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens the rule")
+        .accessibilityHint(editable ? "Opens the rule" : "")
         .accessibilityActions {
-            if index > 0 {
-                Button("Move up") { move(index, to: index - 1) }
-            }
-            if index < count - 1 {
-                Button("Move down") { move(index, to: index + 2) }
-            }
             Button("Delete") { change { await model.organize.removeRule(id: rule.id) } }
         }
         .contextMenu {
-            Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
-            if index > 0 {
-                Button("Move Up", systemImage: "arrow.up") { move(index, to: index - 1) }
-            }
-            if index < count - 1 {
-                Button("Move Down", systemImage: "arrow.down") { move(index, to: index + 2) }
+            if editable {
+                Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
             }
             Button("Delete Rule", systemImage: "trash", role: .destructive) {
                 change { await model.organize.removeRule(id: rule.id) }
@@ -255,10 +246,6 @@ struct SettingsView: View {
         let path = rule.folder.matched(in: paths)
         if !paths.contains(path.path) && !model.topics.isOnList(path, folders: paths) { return ("Not made yet", false) }
         return nil
-    }
-
-    private func move(_ index: Int, to offset: Int) {
-        change { await model.organize.moveRules(fromOffsets: IndexSet(integer: index), toOffset: offset) }
     }
 
     private func change(_ action: @escaping () async -> String?) {

@@ -16,11 +16,12 @@ struct RuleDraft: Identifiable {
         name = ""
     }
 
+    /// Only a From or To door (`SortingRule.fromOrTo`) is edited here.
     init(_ rule: SortingRule) {
         id = rule.id
         isNew = false
-        kind = rule.kind
-        name = rule.name
+        kind = rule.fromOrTo?.kind ?? .from
+        name = rule.fromOrTo?.name ?? ""
         folder = rule.folder
     }
 
@@ -28,7 +29,7 @@ struct RuleDraft: Identifiable {
     var rule: SortingRule? {
         guard let folder else { return nil }
         let rule = SortingRule(id: id, kind: kind, name: name, folder: folder)
-        return rule.fits(rule.name) ? rule : nil
+        return rule.fits(rule.fromOrTo?.name) ? rule : nil
     }
 }
 

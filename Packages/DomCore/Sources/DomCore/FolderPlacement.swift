@@ -83,7 +83,7 @@ public struct FolderPlacement: Sendable {
         guard let details = item.details, details.accountNumber == nil else { return nil }
         let chosen = place(path).path
         guard suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,
-              details.suggestedByRule.flatMap(rules.rule(id:))?.kind != .to
+              details.suggestedByRule.flatMap(rules.rule(id:))?.fromOrTo?.kind != .to
         else { return nil }
         if let offer = toOffer(details, chosen: chosen, rules: rules, items: items, cards: cards) { return offer }
         guard let sender = details.sender, SortingRule(kind: .from, name: sender, folder: chosen).fits(sender) else { return nil }
@@ -108,7 +108,7 @@ public struct FolderPlacement: Sendable {
         guard SortingRule(kind: .to, name: name, folder: top).fits(top.top)
                 || SortingRule(kind: .to, name: top.top, folder: top).fits(addressee)
         else { return nil }
-        let existing = rules.rules.first { $0.kind == .to && SortingRule.words(LegalForm.strip($0.name)) == SortingRule.words(name) }
+        let existing = rules.toRules.first { $0.fromOrTo.map { SortingRule.words(LegalForm.strip($0.name)) } == SortingRule.words(name) }
         return RuleOfferCheck(kind: .to, name: name, folder: top, existing: existing?.id)
     }
 }

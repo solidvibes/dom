@@ -61,7 +61,7 @@ final class RuleOfferTests: XCTestCase {
 
         XCTAssertTrue(offer.waitForExistence(timeout: 10))
         app.buttons["Always"].tap()
-        XCTAssertTrue(element("Saved. Your rule “From Lichtwerke Europe” comes first for this letter. Change the order in Settings.").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Saved. Your rule “From Lichtwerke Europe” still wins for this letter.").waitForExistence(timeout: 5))
         screenshot("Rule saved, another comes first")
         XCTAssertEqual(try rules().last?["folder"] as? String, "Health")
     }

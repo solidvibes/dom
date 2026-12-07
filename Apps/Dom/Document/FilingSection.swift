@@ -53,7 +53,7 @@ struct FilingSection: View {
                     )
                 }
                 if let rule = model.suggestingRule(for: item) {
-                    Text("Suggested by your rule: \(rule.title)")
+                    Text("Suggested by your rule: \(rule.summary)")
                         .font(.subheadline)
                         .foregroundStyle(DomTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)

@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Rules follow your folders; the order in Settings is gone: when two rules fit, the one with more conditions wins, and a To rule wins a tie with a From rule.
+
 ## 1.1.0 — 2026-12-07
 
 - A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.

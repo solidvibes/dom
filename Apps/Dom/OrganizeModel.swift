@@ -30,7 +30,7 @@ final class OrganizeModel {
 
     // MARK: Rules
 
-    /// Adds the rule at the bottom, or changes the one with its id.
+    /// Adds the rule, or changes the one with its id.
     func saveRule(_ rule: SortingRule) async -> String? {
         await changeRules { store in
             if store.read().rule(id: rule.id) == nil {
@@ -51,12 +51,6 @@ final class OrganizeModel {
             try store.remove(id: id)
             for idea in freed { try? RuleIdeaChoices.decline(idea.id, in: store.folder) }
         }
-    }
-
-    /// Shown in the new order at once, so a drag doesn't jump back while the file is written.
-    func moveRules(fromOffsets offsets: IndexSet, toOffset: Int) async -> String? {
-        app.rules.rules.move(fromOffsets: offsets, toOffset: toOffset)
-        return await changeRules { try $0.move(fromOffsets: offsets, toOffset: toOffset) }
     }
 
     /// Dom Sorter on this Mac applies the change to Inbox at once.

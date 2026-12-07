@@ -30,13 +30,6 @@ struct Notice: Identifiable {
     }
 }
 
-extension SortingRule {
-    /// "From HKV", "To Example Ventures"
-    var title: String {
-        "\(kind == .from ? "From" : "To") \(name)"
-    }
-}
-
 @MainActor
 @Observable
 final class AppModel {

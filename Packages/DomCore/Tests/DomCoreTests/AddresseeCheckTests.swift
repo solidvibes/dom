@@ -51,6 +51,17 @@ struct AddresseeCheckTests {
         #expect(Self.someoneElse("Frau Jamie Muster", rules: from))
     }
 
+    @Test func onlyTopLevelAddresseeOnlyDoorsCountAsToRules() {
+        let jamie = FolderPath(path: "Jamie")!
+        let typed = SortingRules(rules: [SortingRule(folder: jamie, when: .init(addressee: "Jamie Muster", type: "Invoice"))])
+        #expect(Self.someoneElse("Frau Jamie Muster", rules: typed))
+        let nested = SortingRules(rules: [
+            SortingRule(kind: .from, name: "Kestrel", folder: jamie),
+            SortingRule(kind: .to, name: "Jamie Muster", folder: FolderPath(path: "Jamie/Post")!),
+        ])
+        #expect(Self.someoneElse("Frau Jamie Muster", rules: nested))
+    }
+
     @Test(arguments: [
         "Alex Example", "alex example", "Herrn Alex Example", "Herrn A. Example", "Herr A Example", "Example, Alex",
         "Prof. Dr. Alex Example", "Dipl.-Ing. Alex Example-Muster", "Alex Example Muster", "Mr Alex Example",

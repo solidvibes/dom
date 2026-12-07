@@ -77,7 +77,7 @@ public struct Appointment: Codable, Equatable, Sendable {
 }
 
 /// Money in minor units (cents) and an ISO 4217 code.
-public struct Amount: Codable, Equatable, Sendable {
+public struct Amount: Codable, Hashable, Sendable {
     public var minor: Int64
     public var currency: String
 

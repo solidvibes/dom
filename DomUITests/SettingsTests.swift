@@ -31,7 +31,7 @@ final class SettingsTests: XCTestCase {
     func testShowsRulesTopicsAndDomSorter() {
         XCTAssertTrue(app.buttons["From Lichtwerke Europe, Apartment"].exists)
         XCTAssertTrue(app.buttons["From Finanzamt, Bank & Tax"].exists)
-        XCTAssertTrue(element("Dom checks these from the top.").exists)
+        XCTAssertTrue(element("Rules follow your folders.").exists)
         screenshot("Settings")
         scrollTo(element("Not seen yet"))
         XCTAssertTrue(element("Topics for every employer").exists)

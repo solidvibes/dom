@@ -35,7 +35,7 @@ struct RuleIdeaCard: View {
                     content(title: FilingModel.ideaQuestion(idea), line: FilingModel.ideaReason(idea)) {
                         Button("Always") { Task { await model.filing.addIdea(idea, fromCard: true) } }
                             .buttonStyle(PrimaryButtonStyle(isBusy: model.filing.isSavingIdea))
-                            .accessibilityHint("Dom suggests this folder for the next letter \(idea.kind == .from ? "from" : "to") \(idea.name).")
+                            .accessibilityHint("Dom suggests this folder for the next letter \(FilingModel.ideaWho(idea)).")
                         Button("No thanks") { Task { await model.filing.declineIdea(idea) } }
                             .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
                             .accessibilityHint("Dom won't ask about this again.")
