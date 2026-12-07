@@ -97,7 +97,8 @@ struct FilingSection: View {
                 .sheet(isPresented: $isMoving) {
                     FolderPicker(
                         suggestion: isInInbox ? model.placement.suggestion(for: item) : model.placement.moveSuggestion(for: item),
-                        selection: Binding(get: { FolderPath(path: item.folder) }, set: { if let path = $0 { move(path) } })
+                        selection: Binding(get: { FolderPath(path: item.folder) }, set: { if let path = $0 { move(path) } }),
+                        action: isInInbox ? .fileHere : .moveHere
                     )
                 }
             }

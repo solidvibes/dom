@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- The folder list opens folders in place, with one button for where the letter goes and a New folder row inside each folder; folder pages show full subfolder names and a New folder row.
+
 ## 1.1.0 — 2026-12-07
 
 - A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.

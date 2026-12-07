@@ -53,12 +53,13 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         // The exact header: the Inbox cards behind the sheets say "Suggested folder: …".
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Suggested")).firstMatch.exists)
-        XCTAssertFalse(element("New folder…").exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "New folder")).firstMatch.exists)
         search.tap()
         search.typeText("car ins")
         let found = app.buttons["Car, Insurance"]
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         found.tap()
+        app.buttons["Choose"].tap()
         screenshot("New rule")
         app.buttons["Save"].tap()
 
