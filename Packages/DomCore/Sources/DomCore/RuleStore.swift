@@ -371,16 +371,19 @@ public struct RuleStore: Sendable {
     /// order of the newest list, then ids only older lists have; a door whose tombstone is newer than its last change
     /// is dropped. A `doors` entry without an id is kept only from the newest list.
     ///
-    /// Then the back-fill of `created` for `rules` entries without it: when no list was written by this build, the
-    /// oldest time plus the entry's index in seconds, so today's order stays the last tie-break; otherwise its file's
-    /// modification date, for an entry an older build added since.
+    /// Then the back-fill of `created` for `rules` entries without it: the same id's `created` from another list (an
+    /// older build's version may win without it); else, when no list was written by this build, the oldest time plus
+    /// the entry's index in seconds, so today's order stays the last tie-break; otherwise its file's modification
+    /// date, for an entry an older build added since.
     private static func mergeByID(_ lists: [(rules: Rules, modified: Date)]) -> Rules {
         let newestFirst = lists.sorted { $0.modified > $1.modified }
         var merged = Rules()
+        var created: [String: Date] = [:]
         for (offset, list) in newestFirst.enumerated() {
             merged.written = merged.written || list.rules.written
             merged.removed.merge(list.rules.removed) { max($0, $1) }
             for entry in list.rules.entries {
+                if entry.list == .rules, !entry.createdMissing, let door = entry.door, created[entry.id] == nil { created[entry.id] = door.created }
                 if entry.id.isEmpty {
                     if offset == 0 { merged.entries.append(entry) }
                 } else if let index = merged.entries.firstIndex(where: { $0.id == entry.id }) {
@@ -393,8 +396,8 @@ public struct RuleStore: Sendable {
         merged.entries.removeAll { entry in merged.removed[entry.id].map { $0 > entry.changed } ?? false }
         for (index, position) in merged.entries.indices.filter({ merged.entries[$0].list == .rules }).enumerated()
         where merged.entries[position].createdMissing {
-            let modified = merged.entries[position].modified
-            merged.entries[position].door?.created = merged.written ? modified : .distantPast + Double(index)
+            let entry = merged.entries[position]
+            merged.entries[position].door?.created = created[entry.id] ?? (merged.written ? entry.modified : .distantPast + Double(index))
             merged.entries[position].createdMissing = false
         }
         return merged

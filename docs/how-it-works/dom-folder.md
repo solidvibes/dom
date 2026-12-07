@@ -104,7 +104,7 @@ Documents/Dom/
 - `created` is back-filled once: in a file no doors-aware build wrote yet (no `doors` key and no `created` anywhere), the oldest time plus each rule's place in the file in seconds, so today's order stays the last tie-break; afterwards a rule an older build added gets its file's modification date.
 - Conflict versions and `rules N.json` copies merge both lists by id with their tombstones, as before. `doors` is always written, even empty.
 - **Card doors** (a known number on a card section) are worked out from the cards every time and never written to `rules.json`; the card stays the memory of numbers.
-- Known limits: a simple door left in `rules` under a parent that later gets a door is still applied by 1.1.0 without the parent's condition; after the one move, old ids in `suggestedByRule` and rule-idea keys point at nothing until the next upkeep; when 1.1.0 resolves an iCloud conflict, top-level keys go newest-file-wins, so a door added on another device during that conflict can be lost, and 1.1.0 ignores `doors` held only in a `rules N.json` copy.
+- Known limits: a simple door left in `rules` under a parent that later gets a door is still applied by 1.1.0 without the parent's condition; after the one move, old ids in `suggestedByRule` and rule-idea keys point at nothing until the next upkeep, and a 1.1.0 device that edits the old id before it syncs the move brings it back in `rules` next to the moved door, as with a delete; when 1.1.0 resolves an iCloud conflict, top-level keys go newest-file-wins, so a door added on another device during that conflict can be lost, and 1.1.0 ignores `doors` held only in a `rules N.json` copy.
 
 ### Folder notes
 **Status:** Built (decision of 2026-12-04, "numbers decide", Phase 5).

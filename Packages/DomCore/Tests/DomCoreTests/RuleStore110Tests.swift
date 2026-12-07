@@ -71,6 +71,21 @@ struct RuleStore110Tests {
         #expect(read.rule(id: "a")?.created == .distantPast, "Kept from the first write")
     }
 
+    @Test func anOlderBuildsNewerCopyWithoutCreatedKeepsTheBackFill() throws {
+        let f = try DomFixture()
+        try old(f, at: current).add(Self.rule110("a", .from, "Kestrel", "Car"))
+        try old(f, at: current).add(Self.rule110("b", .from, "Finanzamt", "Bank & Tax"))
+        let copy = f.folder.dataFolder.appending(path: "rules 2.json")
+        try FileManager.default.copyItem(at: f.folder.rulesURL, to: copy)
+        try new(f, at: current + 60).add(SortingRule(id: "c", kind: .from, name: "Lichtwerke", folder: FolderPath(path: "Apartment")!))
+        try setModified(current + 60, f.folder.rulesURL)
+        try setModified(current + 120, copy)
+
+        let read = RuleStore(folder: f.folder).read()
+        #expect(read.rule(id: "a")?.created == .distantPast)
+        #expect(read.rule(id: "b")?.created == .distantPast + 1, "Today's order stays the tie-break")
+    }
+
     // MARK: A file this build wrote, in 1.1.0's hands
 
     @Test func olderBuildsKeepDoorsAndCreatedThroughAWrite() throws {
