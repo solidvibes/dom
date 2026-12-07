@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-07
+
 - A letter with a day and a time window, like a chimney sweep visit, becomes a timed calendar event and a reminder at 19:00 the evening before.
 - A letter for someone else at your address asks "Not for you?" and makes no reminders until you answer.
 - Search remembers your last searches and suggests topics, folders, labels and senders as you type; picking a topic or sender finds all its letters, and typing ID or Ausweis suggests your ID papers from Me.
@@ -19,7 +21,6 @@ One plain sentence per entry.
 - Tax numbers, tax IDs, pension numbers and reference numbers are read, and the Immigration Office, Citizens' Office, Vehicle Registration Office and City Treasury are known senders.
 - A letter you tap to file waits in Inbox until its reminder is saved, so no to-do is lost; a request for a card that is gone no longer files.
 - Moving a letter never takes the name of a file iCloud hasn't downloaded yet, your card edits are no longer lost to a sync at the wrong moment, and filing no longer freezes the screen.
-
 - On the iPhone, letters a known number or one of your rules can sort show where they go right after you scan them, and one tap files them once Dom on your Mac has named them.
 - Account numbers on letters now decide where they go: Dom asks once per new number and remembers it on the card.
 - Filing a letter for your company offers a To rule.
