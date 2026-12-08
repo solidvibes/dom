@@ -19,6 +19,8 @@ struct Notice: Identifiable {
     let title: String
     let message: String
     var access: AccessKind?
+    /// Good news, not a problem: it gets a success tap, not a warning.
+    var isGood = false
 
     static func denied(_ kind: AccessKind) -> Notice {
         Notice(title: kind.deniedTitle, message: kind.deniedMessage, access: kind)

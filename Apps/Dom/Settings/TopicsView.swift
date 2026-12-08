@@ -37,6 +37,9 @@ struct TopicsView: View {
                     Text("No topics yet.")
                         .foregroundStyle(DomTheme.muted)
                         .frame(minHeight: 44, alignment: .leading)
+                    if model.topics.offersCompanyTopics(area) {
+                        CompanyTopicsRow(area: area)
+                    }
                 }
                 ForEach(topics, id: \.self) { topic in
                     row(topic)

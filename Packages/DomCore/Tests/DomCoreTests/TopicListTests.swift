@@ -457,6 +457,48 @@ struct TopicListTests {
         #expect(list.topics(in: path("Example Ventures UG"))?.isEmpty == true, "Own folders are places, never listed topics")
     }
 
+    // MARK: Company topics
+
+    @Test func companyTopicsAreOfferedOnlyToATopFolderThatNeverHadTopics() throws {
+        var list = TopicList.starter
+        #expect(list.offersCompanyTopics("Example Ventures UG"))
+        #expect(list.offersCompanyTopics("example ventures ug"))
+        #expect(!list.offersCompanyTopics("Work"), "The employer area")
+        #expect(!list.offersCompanyTopics("Other"))
+        #expect(!list.offersCompanyTopics("Car"), "It lists topics")
+        _ = list.addTopic("Tax", to: "Example Ventures UG", at: current)
+        #expect(!list.offersCompanyTopics("Example Ventures UG"))
+        var removed = TopicList.starter
+        _ = removed.addTopic("Tax", to: "Garden", at: current)
+        _ = removed.removeTopic("Tax", from: "Garden", at: current.addingTimeInterval(1))
+        #expect(!removed.offersCompanyTopics("Garden"), "A folder whose topics you removed isn't nagged")
+    }
+
+    @Test func addTopicsIsOneWriteForAllSixAndMakesNoFolder() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.addTopics(TopicList.companyTopics, to: "Example Ventures UG")
+        let list = store.read()
+        #expect(list.topics(in: path("Example Ventures UG")) == TopicList.companyTopics)
+        #expect(!list.offersCompanyTopics("Example Ventures UG"))
+        #expect(!FileManager.default.fileExists(atPath: f.folder.root.appending(path: "Example Ventures UG").path(percentEncoded: false)))
+        let written = try Data(contentsOf: f.folder.topicsURL)
+        try store.addTopics(TopicList.companyTopics, to: "example ventures ug")
+        #expect(try Data(contentsOf: f.folder.topicsURL) == written, "Nothing new, nothing written")
+        try store.addTopics(["Tax", "Garden"], to: "Example Ventures UG")
+        #expect(store.read().topics(in: path("Example Ventures UG")) == TopicList.companyTopics + ["Garden"])
+    }
+
+    @Test func addTopicsLiftsARemovalAndSkipsEmptyNames() throws {
+        let f = try DomFixture()
+        let store = TopicStore(folder: f.folder)
+        try store.addTopics(["Tax", "Bank"], to: "Garden")
+        try store.removeTopic("Tax", from: "Garden")
+        #expect(store.read().topics(in: path("Garden")) == ["Bank"])
+        try store.addTopics(["Tax", "  "], to: "Garden")
+        #expect(store.read().topics(in: path("Garden")) == ["Tax", "Bank"])
+    }
+
     // MARK: Notes
 
     @Test func aNoteIsCleanedToOneLineOf150CharactersAndSavedUnderItsKey() throws {

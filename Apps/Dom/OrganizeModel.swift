@@ -98,6 +98,25 @@ final class OrganizeModel {
         return message
     }
 
+    /// Gives a top folder the company topics. The list only: a topic's folder is made when a letter is filed into it.
+    func useCompanyTopics(in area: String) async -> String? {
+        guard let folder = app.folder else { return nil }
+        let message: String?
+        do {
+            try TopicStore(folder: folder).addTopics(TopicList.companyTopics, to: area)
+            app.notice = Notice(
+                title: "Added \(TopicList.companyTopics.count) topics to \(area)",
+                message: "A topic's folder is made when you file a letter into it.",
+                isGood: true
+            )
+            message = nil
+        } catch {
+            message = Self.message(for: error as? TopicStoreError)
+        }
+        await app.refresh()
+        return message
+    }
+
     /// Renames the topic on the list and, where it is made, its folders (every employer folder for a work topic);
     /// letters, suggestions, rules and Recent follow.
     func renameTopic(_ name: String, in area: String, to newName: String) async -> String? {

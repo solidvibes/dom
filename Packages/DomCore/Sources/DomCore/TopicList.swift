@@ -44,6 +44,17 @@ public struct TopicList: Equatable, Sendable {
         workTopics: ["Payroll", "Contract", "Expenses", "Certificates"]
     )
 
+    /// The topics "Use company topics" gives a top folder that holds a company's papers.
+    public static let companyTopics = ["Tax", "Accounting", "Bank", "Registry & Legal", "Contracts", "Invoices & Receipts"]
+
+    /// Whether a top folder may be offered the company topics: not the employer area, not `Other`, and it never had
+    /// topics (none listed, none removed), so a folder whose topics you removed isn't nagged.
+    public func offersCompanyTopics(_ area: String) -> Bool {
+        guard !isEmployerArea(area), area.caseInsensitiveCompare("Other") != .orderedSame, listed(ofArea: area).isEmpty else { return false }
+        let gone = tombstonesKey(area).flatMap { tombstones[$0] } ?? TopicTombstones()
+        return gone.removed.isEmpty && gone.restored.isEmpty
+    }
+
     public func isEmployerArea(_ name: String) -> Bool {
         name.caseInsensitiveCompare(employerArea) == .orderedSame
     }
@@ -149,6 +160,11 @@ public struct TopicList: Equatable, Sendable {
         guard !Self.has(topics[key] ?? [], name) else { return lifted }
         topics[key, default: []].append(name)
         return true
+    }
+
+    /// `addTopic` for each name. Returns whether anything changed.
+    mutating func addTopics(_ names: [String], to area: String, at date: Date) -> Bool {
+        names.reduce(false) { changed, name in addTopic(name, to: area, at: date) || changed }
     }
 
     /// Stops listing a topic: a tombstone dated `date`, so a merge with an older copy keeps it removed. Its folder, if
@@ -516,6 +532,16 @@ public struct TopicStore: Sendable {
         guard loaded.list.addTopic(path.name, to: path.top, at: now()) else { return path.name }
         try save(loaded)
         return path.name
+    }
+
+    /// Adds several topics to a top folder's list in one write (the company topics), from the owner's tap only. List
+    /// only: no folder is made. Names that can't be a folder are left out. Writes only when something changed.
+    public func addTopics(_ names: [String], to area: String) throws {
+        guard let top = FolderPath([area])?.top else { return }
+        let cleaned = names.compactMap { FolderPath.cleanName($0) }
+        var loaded = load()
+        guard loaded.list.addTopics(cleaned, to: top, at: now()) else { return }
+        try save(loaded)
     }
 
     /// Stops listing a topic (a tombstone); its folder, if made, stays and is never an old folder.

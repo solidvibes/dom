@@ -156,6 +156,36 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertEqual(rules.last?["folder"] as? String, "Apartment")
     }
 
+    func testACompanyFolderWithAnAddresseeRuleOffersCompanyTopics() throws {
+        let company = folder.appending(path: "Example Ventures UG", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: company, withIntermediateDirectories: true)
+        let rulesURL = folder.appending(path: ".dom/rules.json")
+        var rules = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: rulesURL)) as? [String: Any])
+        var list = try XCTUnwrap(rules["rules"] as? [[String: Any]])
+        list.append(["folder": "Example Ventures UG", "id": "made-up-rule-example-ventures", "kind": "to", "name": "Example Ventures"])
+        rules["rules"] = list
+        try JSONSerialization.data(withJSONObject: rules).write(to: rulesURL)
+        app.terminate()
+        app.launch()
+        openFolder("Example Ventures UG")
+        let use = reveal(app.buttons["use-company-topics"])
+        XCTAssertTrue(use.exists)
+        XCTAssertTrue(use.label.contains("Use company topics"))
+        screenshot("Use company topics")
+        use.tap()
+        XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        XCTAssertFalse(app.buttons["use-company-topics"].waitForExistence(timeout: 2), "Gone once topics exist")
+    }
+
+    func testAFolderWithoutAnAddresseeRuleOffersNoCompanyTopics() throws {
+        try FileManager.default.createDirectory(at: folder.appending(path: "Garden"), withIntermediateDirectories: true)
+        app.terminate()
+        app.launch()
+        openFolder("Garden")
+        XCTAssertFalse(app.buttons["use-company-topics"].waitForExistence(timeout: 2))
+    }
+
     func testAThirdLevelFolderHasNoNewFolderRow() {
         openFolder("Car")
         openSubfolder("Insurance")
