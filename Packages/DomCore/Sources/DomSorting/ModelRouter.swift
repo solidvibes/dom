@@ -36,12 +36,12 @@ public enum ReadingEngine {
         return installedCount == 0 ? .getModel : .chooseModel
     }
 
-    /// The Ollama model to read with: the chosen one when installed, else the first local one; `nil` when Ollama
-    /// doesn't answer (`installed` is `nil`) or has no local model.
+    /// The Ollama model to read with: the chosen one when installed, else the suggested one (Gemma) when installed,
+    /// else the first local one; `nil` when Ollama doesn't answer (`installed` is `nil`) or has no local model.
     public static func ollamaModel(installed: [String]?, chosen: String?) -> String? {
         guard let local = installed?.filter({ !LocalModel.isCloud($0) }) else { return nil }
         if let chosen, !LocalModel.isCloud(chosen), let name = LocalModel.installedName(of: chosen, in: local) { return name }
-        return local.first
+        return LocalModel.installedName(of: LocalModel.recommended.name, in: local) ?? local.first
     }
 
     /// What can read now, in the order Dom prefers them.

@@ -71,6 +71,8 @@ public struct TopicList: Equatable, Sendable {
 
     /// Every place a letter can go: each top folder on disk, its topics, and in the employer area each employer
     /// folder on disk with the work topics. A place need not exist yet; one that does is spelled as on disk.
+    /// A folder the owner made directly inside a top folder is a place too, except inside the starter areas, the
+    /// employer area and `Other`: Dom's old sender folders live there, and Tidy up moves letters out of them.
     /// `folders` come from `DomFolder.folderPaths()`.
     public func places(in folders: [String]) -> [FolderPath] {
         var places: [FolderPath] = []
@@ -89,9 +91,18 @@ public struct TopicList: Equatable, Sendable {
                 }
             } else {
                 (topics(in: area) ?? []).forEach { insert(area.appending($0)) }
+                if holdsOwnFolders(area.top) {
+                    for own in folders.compactMap(FolderPath.init(path:)) where own.depth == 2 && own.top == area.top && !isRemoved(own) { insert(own) }
+                }
             }
         }
         return places
+    }
+
+    /// A top folder whose subfolders can only be the owner's own: not a starter area (Dom's old sender folders), not
+    /// `Other`. Compared ignoring case.
+    private func holdsOwnFolders(_ top: String) -> Bool {
+        !(Self.starter.topics.keys + ["Other"]).contains { $0.caseInsensitiveCompare(top) == .orderedSame }
     }
 
     public func isOnList(_ path: FolderPath, folders: [String]) -> Bool {

@@ -19,7 +19,8 @@ struct ReadingRequestTests {
         #expect(request.systemPrompt.contains("when suggestedFolder ends in \"+ new topic\" or \"+ new employer\", the new folder's name"))
         #expect(request.systemPrompt.contains("Pick \"<area>/+ new topic\" only when no listed topic in that area fits"))
         #expect(request.systemPrompt.contains("- payment: toPay only when the letter asks the owner to pay money now"))
-        #expect(request.systemPrompt.contains("Always pick the most specific folder: a topic, never just an area or an employer."))
+        #expect(request.systemPrompt.contains("Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own."))
+        #expect(request.systemPrompt.contains("and never for a company, a person or the owner's own company"))
         #expect(!request.systemPrompt.contains("labels"))
     }
 
@@ -45,6 +46,21 @@ struct ReadingRequestTests {
         #expect(properties["payment"] == .object(["type": .string("string"), "enum": .array([.string("toPay"), .string("paid"), .string("none")])]))
         #expect(properties["labels"] == nil)
         #expect(!required.contains(.string("labels")))
+    }
+
+    @Test func aTopFolderWithOnlyHandMadeFoldersIsAChoiceNextToThemWithoutANewTopic() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Apartment", "Example Ventures UG", "Example Ventures UG/Steuer", "Car/Kestrel", "Car"], today: today
+        )
+        #expect(request.places.contains("Example Ventures UG/Steuer"))
+        #expect(!request.places.contains("Car/Kestrel"))
+        #expect(request.topicAreas == ["apartment", "car"])
+        #expect(request.choices.contains("Example Ventures UG"))
+        #expect(request.choices.contains("Example Ventures UG/Steuer"))
+        #expect(!request.choices.contains("Example Ventures UG/+ new topic"))
+        #expect(!request.systemPrompt.contains("Example Ventures UG/+ new topic"))
+        #expect(request.choices.contains("Car/+ new topic"))
+        #expect(!request.choices.contains("Car"))
     }
 
     @Test func oldFoldersAreNotOffered() {

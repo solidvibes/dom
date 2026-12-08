@@ -2,9 +2,9 @@ import DomCore
 import Foundation
 
 /// Where a letter goes in the folder the rules' doors reached. A folder with nothing under it on the list (a topic, an
-/// old folder, Other, an area without topics) is it. The employer area keeps the model's pick inside it, else the area.
-/// An employer folder or an area with topics keeps the model's pick when it is a place inside; otherwise one small
-/// question picks a topic there.
+/// old folder, Other, an area with neither topics nor folders of the owner's) is it. The employer area keeps the model's pick inside it, else the area.
+/// An employer folder, an area with topics or an area with folders of the owner's keeps the model's pick when it is
+/// a place inside; otherwise one small question picks a topic (or one of those folders) there.
 enum RuleSuggestion {
     enum Target: Equatable {
         /// The folder, spelled as on disk.
@@ -34,9 +34,11 @@ enum RuleSuggestion {
                 return .folder(target.path)
             }
         }
-        if target.depth == 1, let list = topics.topics(in: target), !list.isEmpty {
+        if target.depth == 1 {
             if let kept = inside(placesOnly: true) { return .folder(kept) }
-            return .askTopic(in: target, topics: list)
+            if let list = topics.topics(in: target), !list.isEmpty { return .askTopic(in: target, topics: list) }
+            let own = places.filter { $0.depth == 2 && $0.top == target.top }.map(\.name)
+            if !own.isEmpty { return .askTopic(in: target, topics: own) }
         }
         return .folder(target.path)
     }

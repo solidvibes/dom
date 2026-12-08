@@ -52,6 +52,28 @@ struct AsIsReadingTests {
         #expect(result.toDo == "Pay Finanzamt €1,234.56")
     }
 
+    @Test func anOldPaperKeepsItsDetailsButMakesNoToDo() throws {
+        let bill = try read("Datum: 20.10.2024\nSteuerbescheid 2024\nZu zahlen: 1.234,56 EUR\nZahlbar bis 15.11.2024")
+        #expect(bill.toDo == nil)
+        #expect(bill.payment == nil)
+        #expect(bill.amount == Amount(minor: 123_456, currency: "EUR"))
+        #expect(bill.dueDate == Day(year: 2024, month: 11, day: 15)!)
+        #expect(bill.suggestedFolder == "Bank & Tax/Tax")
+        let decision = try read("""
+        Datum: 20.10.2024
+        Steuerbescheid für 2023
+        Gegen diesen Bescheid kann innerhalb eines Monats Einspruch eingelegt werden.
+        """)
+        #expect(decision.toDo == nil)
+        #expect(decision.dueDate == nil)
+    }
+
+    @Test func anOldPaperThatPrintsADeadlineAheadKeepsItsToDo() throws {
+        let result = try read("Datum: 20.10.2024\nSteuerbescheid 2024\nZu zahlen: 1.234,56 EUR\nZahlbar bis 15.11.2026")
+        #expect(result.payment == .toPay)
+        #expect(result.toDo == "Pay Finanzamt €1,234.56")
+    }
+
     @Test func nothingPrintedMeansNothingToDo() throws {
         let result = try read("Steuerbescheid 2025, zur Kenntnis.")
         #expect(result.toDo == nil)

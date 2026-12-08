@@ -105,6 +105,14 @@ struct ReadingEngineTests {
         #expect(ReadingEngine.ollamaModel(installed: nil, chosen: "mistral") == nil)
     }
 
+    @Test func ollamaPrefersGemmaOnlyWhenNoModelIsChosen() {
+        let installed = ["llama3.2:3b", "mistral:latest", "gemma4:12b"]
+        #expect(ReadingEngine.ollamaModel(installed: installed, chosen: "mistral") == "mistral:latest")
+        #expect(ReadingEngine.ollamaModel(installed: installed, chosen: nil) == "gemma4:12b")
+        #expect(ReadingEngine.ollamaModel(installed: installed, chosen: "gone") == "gemma4:12b")
+        #expect(ReadingEngine.ollamaModel(installed: ["llama3.2:3b", "mistral:latest"], chosen: nil) == "llama3.2:3b")
+    }
+
     @Test func elseTheBuiltInModel() {
         #expect(ReadingEngine.choose(preferred: nil, available: ReadingEngine.available(ollamaModel: nil, builtInReady: true)) == .builtIn)
     }

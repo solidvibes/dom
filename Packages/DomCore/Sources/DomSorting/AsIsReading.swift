@@ -12,7 +12,10 @@ enum AsIsReading {
     ) -> ReadResult {
         let printed = LetterDates.day(in: text).flatMap { $0 >= ModelAnswer.earliestDay && $0 <= today.adding(years: 5) ? $0 : nil }
         let scanDay = TextFindings.scanDay(fileCreated: fileCreated, letterDate: printed, addedAt: addedAt)
-        let findings = TextFindings.find(text: text, second: second, scanDay: scanDay, today: today)
+        let letterDate = OldPaper.letterDate(model: nil, text: text, second: second, fallback: Day(date: fileCreated ?? addedAt))
+        let isOld = OldPaper.isOld(letterDate, today: today)
+        var findings = TextFindings.find(text: text, second: second, scanDay: scanDay, today: today)
+        if isOld { findings.objectBy = nil }
         let reached = (path.folder ?? path.doors.last?.folder).map { $0.matched(in: doors.folders).path }
         var result = ReadResult(
             sender: asIs.sender, senderFull: nil, type: asIs.type, subject: nil, documentDate: printed ?? scanDay, amount: findings.total,
@@ -27,6 +30,7 @@ enum AsIsReading {
             result.toDo = LetterObjection.toDo
         }
         if let reached { result = ModelAnswer.refiled(result, to: reached, employerArea: doors.topics.employerArea) }
+        if isOld { ModelAnswer.forgetStale(&result, today: today) }
         if let door = path.cardDoor, case .card(let id, let slot) = door.source, let number, number.slot.card == id, number.slot.slot == slot,
            let card = doors.cards.first(where: { $0.id == id }) {
             result.accountNumber = AccountNumber(shown: number.shown, field: number.slot.field, card: id, slot: slot)
