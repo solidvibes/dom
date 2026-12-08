@@ -130,7 +130,9 @@ final class SettingsTests: XCTestCase {
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Car insurance")
         XCTAssertTrue(app.alerts.staticTexts["The folder and its 2 letters move with it."].exists)
         screenshot("Rename a topic")
-        app.alerts.buttons["Rename"].tap()
+        let rename = app.alerts.buttons["Rename"]
+        rename.tap()
+        if !waitForGone(rename) { rename.tap() }
 
         XCTAssertTrue(app.staticTexts["Car insurance"].waitForExistence(timeout: 10))
         XCTAssertEqual(try names(in: "Car/Car insurance").count, 2)
@@ -232,6 +234,12 @@ final class SettingsTests: XCTestCase {
         let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         return try XCTUnwrap(object["rules"] as? [[String: Any]])
+    }
+
+    /// The first tap on an alert button can be taken by the keyboard's text suggestion.
+    private func waitForGone(_ element: XCUIElement) -> Bool {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        return XCTWaiter.wait(for: [gone], timeout: 2) == .completed
     }
 
     private func scrollTo(_ element: XCUIElement) {

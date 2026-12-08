@@ -49,7 +49,9 @@ final class RuleSheetTests: XCTestCase {
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         found.tap()
         app.buttons["Choose"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rule-fits").firstMatch.waitForExistence(timeout: 5))
+        let fits = app.descendants(matching: .any).matching(identifier: "rule-fits").firstMatch
+        scrollTo(fits)
+        XCTAssertTrue(fits.waitForExistence(timeout: 5))
         screenshot("Rule sheet with two conditions")
         app.buttons["Save"].tap()
 
