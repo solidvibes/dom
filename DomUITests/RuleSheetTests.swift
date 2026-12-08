@@ -91,7 +91,9 @@ final class RuleSheetTests: XCTestCase {
         XCTAssertEqual(sender.value as? String, "Norvik GmbH")
         XCTAssertEqual(app.switches["From"].value as? String, "1", "The sender is ticked")
         XCTAssertEqual(app.buttons["Folder"].value as? String, "Car, Insurance")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rule-fits").firstMatch.waitForExistence(timeout: 5))
+        let fits = app.descendants(matching: .any).matching(identifier: "rule-fits").firstMatch
+        scrollTo(fits)
+        XCTAssertTrue(fits.waitForExistence(timeout: 5), "The last section, under what else happens")
         screenshot("Rule sheet from a letter")
         app.buttons["Save"].tap()
 

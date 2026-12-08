@@ -96,6 +96,7 @@ struct FolderDetailView: View {
                                 #endif
                             }
                         }
+                        .accessibilityIdentifier("subfolder")
                     }
                     if canAddFolder {
                         newFolderRow

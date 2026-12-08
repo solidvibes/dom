@@ -296,7 +296,9 @@ final class InboxFlowTests: XCTestCase {
 
         app.buttons["Folder: Work, Norvik GmbH, Payroll"].tap()
         XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("Made when you file").exists)
+        let payroll = app.buttons["Work, Norvik GmbH, Payroll. Made when you file"]
+        scrollTo(payroll)
+        XCTAssertTrue(payroll.exists, "The suggestion's folder is open, its topic made when you file")
         screenshot("Folder picker")
         app.buttons["Cancel"].tap()
 
@@ -322,7 +324,8 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
         app.buttons["disclose-Apartment"].tap()
         let newFolder = app.buttons["new-folder-in-Apartment"]
-        XCTAssertTrue(newFolder.waitForExistence(timeout: 5))
+        scrollTo(newFolder)
+        XCTAssertTrue(newFolder.isHittable, "The last row of an open folder")
         newFolder.tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -500,7 +503,10 @@ final class InboxFlowTests: XCTestCase {
         moveTo.tap()
         XCTAssertTrue(element("Suggested").waitForExistence(timeout: 5))
         app.buttons["disclose-Apartment"].tap()
-        app.buttons["new-folder-in-Apartment"].tap()
+        let newFolder = app.buttons["new-folder-in-Apartment"]
+        scrollTo(newFolder)
+        XCTAssertTrue(newFolder.isHittable, "The last row of an open folder")
+        newFolder.tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.typeText("Garden\n")

@@ -53,8 +53,8 @@ final class FolderPickerTests: XCTestCase {
     func testANewFolderIsANameFieldAndIsMadeWhenYouFile() {
         openMoveTo("Lichtwerke")
         app.buttons["disclose-Car"].tap()
-        let new = app.buttons["new-folder-in-Car"]
-        XCTAssertTrue(new.waitForExistence(timeout: 5))
+        let new = reveal(app.buttons["new-folder-in-Car"])
+        XCTAssertTrue(new.isHittable, "The last row of an open folder")
         new.tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -73,20 +73,21 @@ final class FolderPickerTests: XCTestCase {
     func testANameThatIsTooLongSaysSo() {
         openMoveTo("Lichtwerke")
         app.buttons["disclose-Car"].tap()
-        app.buttons["new-folder-in-Car"].tap()
+        reveal(app.buttons["new-folder-in-Car"]).tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.typeText(String(repeating: "a", count: 41) + "\n")
         XCTAssertTrue(element("Folder names can be up to 40 characters.").exists)
-        XCTAssertFalse(app.buttons["File here"].isEnabled)
+        XCTAssertTrue(name.exists, "The field stays open to fix the name")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car, aaaa")).firstMatch.exists, "Nothing new is picked")
     }
 
     func testASecondLevelFolderOpensToItsOwnNewFolderRow() {
         openMoveTo("Lichtwerke")
         app.buttons["disclose-Car"].tap()
-        XCTAssertTrue(app.buttons["new-folder-in-Car"].waitForExistence(timeout: 5))
         app.buttons["disclose-Car/Insurance"].tap()
-        XCTAssertTrue(app.buttons["new-folder-in-Car/Insurance"].waitForExistence(timeout: 5), "Level 2 holds a level 3 folder")
+        XCTAssertTrue(reveal(app.buttons["new-folder-in-Car/Insurance"]).exists, "Level 2 holds a level 3 folder")
+        XCTAssertTrue(reveal(app.buttons["new-folder-in-Car"]).exists)
     }
 
     func testTypingShowsFullPathsAndNothingFoundOffersNoNewFolder() {
@@ -129,6 +130,17 @@ final class FolderPickerTests: XCTestCase {
         let moveTo = app.buttons["Move to…"]
         for _ in 0..<6 where !moveTo.isHittable { app.swipeUp() }
         moveTo.tap()
+    }
+
+    /// Picker rows below the fold aren't in the tree until the list scrolls to them.
+    @discardableResult
+    private func reveal(_ element: XCUIElement) -> XCUIElement {
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        return element
     }
 
     private func element(_ text: String) -> XCUIElement {
