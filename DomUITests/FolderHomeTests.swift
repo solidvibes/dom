@@ -120,10 +120,54 @@ final class FolderHomeTests: XCTestCase {
     func testASubfolderShowsTheCardsItsLettersFilled() {
         openFolder("Apartment")
         openSubfolder("Insurance")
-        XCTAssertFalse(element("Lindenstr. 12").waitForExistence(timeout: 3))
+        XCTAssertFalse(cardTitle("Lindenstr. 12").waitForExistence(timeout: 3), "What goes here names the card; its cards don't show it")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openSubfolder("Rent")
-        XCTAssertTrue(element("Lindenstr. 12").waitForExistence(timeout: 5))
+        XCTAssertTrue(cardTitle("Lindenstr. 12").waitForExistence(timeout: 5))
+    }
+
+    func testSubfoldersAreOneListEndingInNewFolder() {
+        openFolder("Car")
+        XCTAssertTrue(subfolder("Insurance").exists)
+        XCTAssertTrue(subfolder("Repairs & Service").exists, "The full name shows")
+        XCTAssertTrue(reveal(app.buttons["new-folder"]).exists)
+        XCTAssertFalse(app.buttons["New subfolder"].exists)
+        screenshot("Car subfolders")
+    }
+
+    func testWhatGoesHereListsTheRulesAndAddsOne() throws {
+        openFolder("Apartment")
+        XCTAssertTrue(reveal(element("What goes here")).exists, "Under the folder's cards")
+        XCTAssertTrue(reveal(app.buttons["From Lichtwerke Europe"]).exists)
+        XCTAssertTrue(subfolder("Insurance").label.contains("Has 40112993"), "A subfolder shows the rule that leads into it")
+        screenshot("What goes here")
+        let add = reveal(app.buttons["add-condition"])
+        add.tap()
+        let sender = app.textFields["Sender"]
+        XCTAssertTrue(sender.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Folder"].value as? String, "Apartment")
+        sender.tap()
+        sender.typeText("Stadtwerke")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.buttons["From Stadtwerke"].waitForExistence(timeout: 5))
+        let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
+        let rules = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["rules"] as? [[String: Any]])
+        XCTAssertEqual(rules.last?["name"] as? String, "Stadtwerke")
+        XCTAssertEqual(rules.last?["folder"] as? String, "Apartment")
+    }
+
+    func testAThirdLevelFolderHasNoNewFolderRow() {
+        openFolder("Car")
+        openSubfolder("Insurance")
+        let newFolder = reveal(app.buttons["new-folder"])
+        XCTAssertTrue(newFolder.exists, "Level 2 holds a level 3 folder")
+        newFolder.tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Claims\n")
+        openSubfolder("Claims")
+        XCTAssertTrue(element("Nothing in Claims yet").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["new-folder"].exists, "Level 3 is the deepest")
     }
 
     func testAFolderWithoutCardsSaysSo() {
@@ -217,10 +261,19 @@ final class FolderHomeTests: XCTestCase {
         reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch)
     }
 
+    /// A subfolder row, not a card row whose section has the same name.
+    private func subfolder(_ name: String) -> XCUIElement {
+        reveal(app.buttons.matching(identifier: "subfolder").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch)
+    }
+
+    private func cardTitle(_ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "card-title").matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
     private func openSubfolder(_ name: String) {
-        let subfolder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        XCTAssertTrue(reveal(subfolder).exists)
-        subfolder.tap()
+        let folderRow = subfolder(name)
+        XCTAssertTrue(folderRow.exists)
+        folderRow.tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
     }
 

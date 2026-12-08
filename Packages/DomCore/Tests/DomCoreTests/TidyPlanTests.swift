@@ -218,19 +218,16 @@ struct TidyPlanTests {
         #expect(suggestion.isNew)
     }
 
-    @Test func aRuleCardNeedsItsRuleToStillComeFirst() throws {
+    @Test func aRuleCardNeedsItsRule() throws {
         let t = try TidyFixture()
         let rule = try t.addCompany()
         try t.companyLetter("A.pdf")
         #expect(try t.suggestions().count == 1)
 
         let rules = RuleStore(folder: t.f.folder)
-        let first = SortingRule(kind: .from, name: "Lichtwerke", folder: FolderPath(path: "Apartment")!)
-        try rules.add(first)
-        try rules.move(fromOffsets: IndexSet(integer: 1), toOffset: 0)
-        #expect(try t.suggestions().isEmpty, "A From rule that fits comes first")
+        try rules.add(SortingRule(kind: .from, name: "Lichtwerke", folder: FolderPath(path: "Apartment")!))
+        #expect(try t.suggestions().count == 1, "A To rule outranks a From rule at a tie")
 
-        try rules.remove(id: first.id)
         try rules.remove(id: rule.id)
         #expect(try t.suggestions().isEmpty, "The rule is gone")
     }

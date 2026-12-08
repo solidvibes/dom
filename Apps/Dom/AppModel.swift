@@ -30,13 +30,6 @@ struct Notice: Identifiable {
     }
 }
 
-extension SortingRule {
-    /// "From HKV", "To Example Ventures"
-    var title: String {
-        "\(kind == .from ? "From" : "To") \(name)"
-    }
-}
-
 @MainActor
 @Observable
 final class AppModel {
@@ -87,8 +80,15 @@ final class AppModel {
     private(set) var library: Library?
     /// The topics per area, read with the folder; the starter list until the first refresh.
     private(set) var topics = TopicList.starter
-    /// The owner's sorting rules, read with the folder; Settings changes the order at once, before the file is written.
+    /// The owner's sorting rules, read with the folder; a delete in Settings shows at once, before the file is written.
     var rules = SortingRules()
+    /// The cards' known numbers as doors on their folders (`CardDoors`), and what each door fits with the letters you
+    /// have (`DoorCheck`, by door id): worked out off the main actor after a refresh that changed what they come from.
+    private(set) var cardDoors: [SortingRule] = []
+    private(set) var doorResults: [String: DoorCheck.Result] = [:]
+    /// The check behind `doorResults`, for the rule sheet's count while a rule is being changed.
+    @ObservationIgnored private(set) var doorCheck: DoorCheck?
+    @ObservationIgnored private var doorInputs: DoorInputs?
     /// Rules Dom spotted in the folders, most letters first (`RuleIdeas`).
     var ruleIdeas: [RuleIdea] = []
     /// Suggested moves from Dom Sorter's guesses, number cards first, then most letters first.
@@ -273,6 +273,7 @@ final class AppModel {
                 load = .loaded
                 refreshes += 1
                 Task { await readNewLetters() }
+                Task { await checkDoors() }
             } else {
                 load = .failed
             }
@@ -447,6 +448,39 @@ final class AppModel {
         return .text(text)
     }
     #endif
+
+    /// What the card doors and door checks are worked out from.
+    private struct DoorInputs: Equatable {
+        let rules: SortingRules
+        let cards: [Card]
+        let details: [DocumentDetails]
+        let folders: [String]
+        let topics: TopicList
+        let texts: Int
+    }
+
+    /// Card doors and door checks, again only when the rules, cards, letters, folders, topics or saved texts changed.
+    private func checkDoors() async {
+        guard let library else { return }
+        let inputs = DoorInputs(
+            rules: rules, cards: cards, details: library.items.compactMap(\.details), folders: library.folderPaths, topics: topics,
+            texts: searchIndex.textCount
+        )
+        guard inputs != doorInputs else { return }
+        doorInputs = inputs
+        let items = library.items, index = searchIndex, placement = placement
+        let (doors, check) = await Task.detached { () -> ([SortingRule], DoorCheck) in
+            let numbers = CardNumbers(cards: inputs.cards, letters: inputs.details)
+            let doors = CardDoors.doors(numbers: numbers, cards: inputs.cards, placement: placement)
+            let letters = DoorCheck.letters(items: items) { index.text(for: $0) }
+            return (doors, DoorCheck(rules: inputs.rules, cardDoors: doors, folders: inputs.folders, topics: inputs.topics, letters: letters))
+        }.value
+        let results = await Task.detached { check.checkAll() }.value
+        guard doorInputs == inputs else { return }
+        cardDoors = doors
+        doorCheck = check
+        doorResults = results
+    }
 
     /// The rule that set this letter's suggestion, while it is still one of the owner's rules.
     func suggestingRule(for item: LibraryItem) -> SortingRule? {

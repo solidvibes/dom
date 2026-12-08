@@ -1,51 +1,76 @@
 import Foundation
 
-/// A rule Dom offers because the owner's folders already show it: "From Kestrel → Car", with how many letters agree.
+/// A door Dom offers because the owner's folders already show it: "From Kestrel → Car", with how many letters agree.
+/// A sender whose letters split across top folders can give "From Kestrel + type Invoice" ideas instead.
 public struct RuleIdea: Equatable, Hashable, Sendable, Identifiable {
     public let kind: SortingRule.Kind
     /// The sender or addressee, spelled as most of the letters spell it.
     public let name: String
+    /// Only for a sender + type idea: the type, spelled as most of its letters spell it.
+    public let type: String?
     /// The deepest folder all its letters share.
     public let folder: FolderPath
     public let count: Int
 
-    public var id: String { Self.key(kind: kind, name: name, folder: folder) }
+    public init(kind: SortingRule.Kind, name: String, type: String? = nil, folder: FolderPath, count: Int) {
+        self.kind = kind
+        self.name = name
+        self.type = type
+        self.folder = folder
+        self.count = count
+    }
 
-    public var rule: SortingRule { SortingRule(kind: kind, name: name, folder: folder) }
+    public var id: String { Self.key(kind: kind, name: name, type: type, folder: folder) }
 
-    /// The same idea whatever the case or accents: `from\tkestrel\tcar/insurance`.
-    public static func key(kind: SortingRule.Kind, name: String, folder: FolderPath) -> String {
-        [kind.rawValue, SortingRule.words(name).joined(separator: " "), SortingRule.words(folder.path).joined(separator: " ")]
+    /// The suggested door; accepted, it becomes the owner's.
+    public var rule: SortingRule {
+        let when = switch kind {
+        case .from: SortingRule.Conditions(sender: name, type: type)
+        case .to: SortingRule.Conditions(addressee: name)
+        }
+        return SortingRule(folder: folder, when: when, source: .idea)
+    }
+
+    /// The same idea whatever the case or accents: `from\tkestrel\tcar insurance`, and a fourth part for a sender +
+    /// type idea (`…\tinvoice`), so a No thanks from before still matches its idea.
+    public static func key(kind: SortingRule.Kind, name: String, type: String? = nil, folder: FolderPath) -> String {
+        ([kind.rawValue, SortingRule.words(name).joined(separator: " "), SortingRule.words(folder.path).joined(separator: " ")]
+            + (type.map { [SortingRule.words($0).joined(separator: " ")] } ?? []))
             .joined(separator: "\t")
     }
 }
 
-/// A filed letter as rule ideas see it: where it is and who it is from and to.
+/// A filed letter as rule ideas see it: where it is, who it is from and to, and its type.
 public struct FiledLetter: Sendable {
     public var folder: String
     public var sender: String?
     public var senderFull: String?
     public var addressee: String?
+    public var type: String?
 
-    public init(folder: String, sender: String?, senderFull: String? = nil, addressee: String? = nil) {
+    public init(folder: String, sender: String?, senderFull: String? = nil, addressee: String? = nil, type: String? = nil) {
         self.folder = folder
         self.sender = sender
         self.senderFull = senderFull
         self.addressee = addressee
+        self.type = type
     }
 }
 
-/// Finds rules the folders already show. A sender (From) or addressee (To) becomes an idea when at least `minimum`
-/// filed letters have it and all of them sit inside one top folder; the idea points at their deepest shared folder.
-/// Left out: names no rule could fit, the most common addressee (the owner), names a rule of the same kind already
-/// fits, and ideas the owner declined.
+/// Finds doors the folders already show. A sender (From) or addressee (To) becomes an idea when at least `minimum`
+/// filed letters have it and all of them sit inside one top folder; the idea points at their deepest shared folder. A
+/// sender whose letters split across top folders gives a sender + type idea for each type whose letters do sit inside
+/// one. Left out: names no door could fit, the most common addressee (the owner), letters a door of the same shape
+/// already fits, and ideas the owner declined.
 public enum RuleIdeas {
     public static let minimum = 2
 
     public static func find(items: [LibraryItem], rules: SortingRules, declined: Set<String>) -> [RuleIdea] {
         let filed = items.compactMap { item -> FiledLetter? in
             guard item.status == .filed, let details = item.details else { return nil }
-            return FiledLetter(folder: item.folder, sender: details.sender, senderFull: details.senderFull, addressee: details.addressee)
+            return FiledLetter(
+                folder: item.folder, sender: details.sender, senderFull: details.senderFull, addressee: details.addressee, type: details.type
+            )
         }
         return find(filed, rules: rules, declined: declined)
     }
@@ -54,14 +79,12 @@ public enum RuleIdeas {
         let owners = mostCommon(letters.compactMap(\.addressee))
         let from = ideas(.from, letters, name: \.sender, rules: rules)
         let to = ideas(.to, letters, name: \.addressee, rules: rules).filter { !owners.contains(SortingRule.words($0.name)) }
-        return (from + to)
+        return (from + to + senderAndType(letters, rules: rules))
             .filter { !declined.contains($0.id) }
-            .sorted { ($0.count, $1.name.lowercased()) > ($1.count, $0.name.lowercased()) }
+            .sorted { ($0.count, $1.name.lowercased(), $1.type?.lowercased() ?? "") > ($1.count, $0.name.lowercased(), $0.type?.lowercased() ?? "") }
     }
 
-    private static func ideas(
-        _ kind: SortingRule.Kind, _ letters: [FiledLetter], name: KeyPath<FiledLetter, String?>, rules: SortingRules
-    ) -> [RuleIdea] {
+    private static func groups(_ letters: [FiledLetter], by name: KeyPath<FiledLetter, String?>) -> [[FiledLetter]] {
         var groups: [[String]: [FiledLetter]] = [:]
         for letter in letters {
             guard let value = letter[keyPath: name] else { continue }
@@ -69,8 +92,14 @@ public enum RuleIdeas {
             guard words.joined().count >= 2 else { continue }
             groups[words, default: []].append(letter)
         }
-        let sameKind = rules.rules.filter { $0.kind == kind }
-        return groups.values.compactMap { group -> RuleIdea? in
+        return Array(groups.values)
+    }
+
+    private static func ideas(
+        _ kind: SortingRule.Kind, _ letters: [FiledLetter], name: KeyPath<FiledLetter, String?>, rules: SortingRules
+    ) -> [RuleIdea] {
+        let sameKind = rules.rules.filter { $0.fromOrTo?.kind == kind }
+        return groups(letters, by: name).compactMap { group -> RuleIdea? in
             guard group.count >= minimum,
                   let folder = sharedFolder(group.map(\.folder)),
                   let spelling = spelling(group.compactMap { $0[keyPath: name] })
@@ -82,6 +111,33 @@ public enum RuleIdeas {
             }
             guard !covered else { return nil }
             return RuleIdea(kind: kind, name: SortingRule.cleanName(spelling), folder: folder, count: group.count)
+        }
+    }
+
+    /// For a sender whose letters sit in more than one top folder: per type, an idea when its letters share one.
+    /// Covered when a From door or a door on sender and type already fits one of them.
+    private static func senderAndType(_ letters: [FiledLetter], rules: SortingRules) -> [RuleIdea] {
+        let doors = rules.rules.filter { rule in
+            rule.fromOrTo?.kind == .from || (rule.when.count == 2 && rule.when.sender != nil && rule.when.type != nil)
+        }
+        return groups(letters, by: \.sender).flatMap { sender -> [RuleIdea] in
+            guard sender.count >= minimum, sharedFolder(sender.map(\.folder)) == nil,
+                  let name = spelling(sender.compactMap(\.sender))
+            else { return [] }
+            return groups(sender, by: \.type).compactMap { group -> RuleIdea? in
+                guard group.count >= minimum,
+                      let folder = sharedFolder(group.map(\.folder)),
+                      let type = spelling(group.compactMap(\.type))
+                else { return nil }
+                let covered = group.contains { letter in
+                    let answer = DoorWalk.Answer(sender: letter.sender, senderFull: letter.senderFull, type: letter.type)
+                    return doors.contains { $0.fit(text: "", number: nil, answer: answer) == .yes }
+                }
+                guard !covered else { return nil }
+                return RuleIdea(
+                    kind: .from, name: SortingRule.cleanName(name), type: SortingRule.cleanName(type), folder: folder, count: group.count
+                )
+            }
         }
     }
 

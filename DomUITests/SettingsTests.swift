@@ -31,7 +31,10 @@ final class SettingsTests: XCTestCase {
     func testShowsRulesTopicsAndDomSorter() {
         XCTAssertTrue(app.buttons["From Lichtwerke Europe, Apartment"].exists)
         XCTAssertTrue(app.buttons["From Finanzamt, Bank & Tax"].exists)
-        XCTAssertTrue(element("Dom checks these from the top.").exists)
+        XCTAssertTrue(element("Rules follow your folders.").exists)
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Has 40112993")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The Lindenstr. 12 card's policy number is a rule")
+        XCTAssertTrue((card.value as? String)?.contains("From your Lindenstr. 12 card") == true)
         screenshot("Settings")
         scrollTo(element("Not seen yet"))
         XCTAssertTrue(element("Topics for every employer").exists)
@@ -41,7 +44,7 @@ final class SettingsTests: XCTestCase {
     func testAddARule() throws {
         let add = app.buttons["Add a rule…"]
         add.tap()
-        let name = app.textFields["Name"]
+        let name = app.textFields["Sender"]
         // A tap while the Settings sheet is still rising is dropped.
         if !name.waitForExistence(timeout: 2) { add.tap() }
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -53,12 +56,13 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         // The exact header: the Inbox cards behind the sheets say "Suggested folder: …".
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Suggested")).firstMatch.exists)
-        XCTAssertFalse(element("New folder…").exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "New folder")).firstMatch.exists)
         search.tap()
         search.typeText("car ins")
         let found = app.buttons["Car, Insurance"]
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         found.tap()
+        app.buttons["Choose"].tap()
         screenshot("New rule")
         app.buttons["Save"].tap()
 
@@ -72,26 +76,18 @@ final class SettingsTests: XCTestCase {
 
     func testChangeARuleToTo() throws {
         app.buttons["From Finanzamt, Bank & Tax"].tap()
-        let to = app.buttons["To"]
-        XCTAssertTrue(to.waitForExistence(timeout: 5))
+        let from = app.switches["From"]
+        XCTAssertTrue(from.waitForExistence(timeout: 5))
+        from.tap()
+        let to = app.textFields["Name on the address"]
         to.tap()
+        to.typeText("Finanzamt")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.buttons["To Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
         let rules = try rules()
         XCTAssertEqual(rules.count, 2)
-        XCTAssertEqual(rules.last?["id"] as? String, "made-up-rule-finanzamt")
-        XCTAssertEqual(rules.last?["kind"] as? String, "to")
-    }
-
-    func testMoveARuleDown() throws {
-        app.buttons["From Lichtwerke Europe, Apartment"].press(forDuration: 1)
-        let moveDown = app.buttons["Move Down"]
-        XCTAssertTrue(moveDown.waitForExistence(timeout: 5))
-        moveDown.tap()
-        let moved = expectation(for: NSPredicate { _, _ in
-            (try? self.rules().map { $0["id"] as? String }) == ["made-up-rule-finanzamt", "made-up-rule-lichtwerke"]
-        }, evaluatedWith: nil)
-        wait(for: [moved], timeout: 5)
+        XCTAssertEqual(rules.first?["id"] as? String, "made-up-rule-finanzamt", "Still a simple rule with its id; a To rule ranks first")
+        XCTAssertEqual(rules.first?["kind"] as? String, "to")
     }
 
     func testDeleteARule() throws {
@@ -134,7 +130,9 @@ final class SettingsTests: XCTestCase {
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Car insurance")
         XCTAssertTrue(app.alerts.staticTexts["The folder and its 2 letters move with it."].exists)
         screenshot("Rename a topic")
-        app.alerts.buttons["Rename"].tap()
+        let rename = app.alerts.buttons["Rename"]
+        rename.tap()
+        if !waitForGone(rename) { rename.tap() }
 
         XCTAssertTrue(app.staticTexts["Car insurance"].waitForExistence(timeout: 10))
         XCTAssertEqual(try names(in: "Car/Car insurance").count, 2)
@@ -236,6 +234,12 @@ final class SettingsTests: XCTestCase {
         let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         return try XCTUnwrap(object["rules"] as? [[String: Any]])
+    }
+
+    /// The first tap on an alert button can be taken by the keyboard's text suggestion.
+    private func waitForGone(_ element: XCUIElement) -> Bool {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        return XCTWaiter.wait(for: [gone], timeout: 2) == .completed
     }
 
     private func scrollTo(_ element: XCUIElement) {

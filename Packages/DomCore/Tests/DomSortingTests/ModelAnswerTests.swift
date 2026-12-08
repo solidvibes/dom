@@ -38,6 +38,26 @@ struct ModelAnswerTests {
         )
     }
 
+    func validate(_ json: String, within: String) throws -> ReadResult {
+        let folders = ["Apartment", "Car", "Work", "Work/Norvik GmbH", "Example Ventures"]
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today, within: FolderPath(path: within))
+        return try ModelAnswer.validate(
+            json, places: request.places, employerArea: request.employerArea, folders: folders, today: today, fallbackDate: fileDay,
+            scanDay: { _ in fileDay }, text: "Please pay €84.20 by 15.11.2026."
+        )
+    }
+
+    @Test func insideAFolderOnlyItsPlacesAndChoices() throws {
+        #expect(try validate(answer(), within: "Example Ventures").suggestedFolder == "Example Ventures", "A pick outside becomes the folder")
+        let newTopic = ["suggestedFolder": "\"Example Ventures/+ new topic\"", "newSubfolder": "\"Kestrel\""]
+        #expect(try validate(answer(newTopic), within: "Example Ventures").suggestedFolder == "Example Ventures")
+        let newEmployer = ["suggestedFolder": "\"Work/+ new employer\"", "newSubfolder": "\"Example GmbH\""]
+        #expect(try validate(answer(newEmployer), within: "Work/Norvik GmbH").suggestedFolder == "Work/Norvik GmbH")
+        #expect(try validate(answer(newEmployer), within: "Work").suggestedFolder == "Work/Example GmbH")
+        let garden = ["suggestedFolder": "\"Car/+ new topic\"", "newSubfolder": "\"Garden\""]
+        #expect(try validate(answer(garden), within: "Car").suggestedFolder == "Car/Garden")
+    }
+
     @Test func valid() throws {
         let result = try validate(answer())
         #expect(result == ReadResult(

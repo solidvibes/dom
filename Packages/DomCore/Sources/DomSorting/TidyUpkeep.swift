@@ -183,7 +183,7 @@ struct TidyUpkeep {
         failed: inout Set<DocumentID>, model: @Sendable () async -> String?, timeout: TimeInterval,
         shouldStop: @Sendable () async -> Bool
     ) async {
-        let toRules = rules.rules.filter { $0.kind == .to && $0.isTopOnDisk(folders) }
+        let toRules = rules.toRules.filter { $0.isTopOnDisk(folders) }
         guard !toRules.isEmpty else {
             run.outcome.pruned += run.guesses.ruleGuesses.count
             run.guesses.pruneRules { _, _ in false }
@@ -217,13 +217,13 @@ struct TidyUpkeep {
             }
             let fromQuestion = details.addressee == nil
             guard let rule = rules.firstMatch(sender: details.sender, senderFull: details.senderFull, addressee: addressee, folders: folders),
-                  rule.kind == .to, !rule.folder.matched(in: folders).contains(from)
+                  rule.fromOrTo?.kind == .to, !rule.folder.matched(in: folders).contains(from)
             else {
                 let kept = fromQuestion ? RuleGuess(folder: details.folder, rules: fingerprint, list: none, addressee: addressee, to: nil) : nil
                 set(kept, for: details.id, run: &run)
                 continue
             }
-            switch RuleSuggestion.target(of: rule, suggested: nil, topics: topics, folders: folders) {
+            switch RuleSuggestion.target(of: rule.folder, suggested: nil, topics: topics, folders: folders) {
             case .folder(let path):
                 set(RuleGuess(folder: details.folder, rules: fingerprint, list: none, addressee: addressee, to: path), for: details.id, run: &run)
             case .askTopic(let parent, let choices):

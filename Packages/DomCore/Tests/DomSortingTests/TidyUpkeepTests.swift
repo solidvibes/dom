@@ -463,19 +463,13 @@ struct TidyUpkeepTests {
         #expect(TidyGuesses.read(in: h.folder)[rule: id]?.to == "Muster Atelier", "No topic fits: the area itself")
     }
 
-    @Test func aLetterAlreadyInTheRulesFolderOrRuledByAFromRuleFirstGetsNoRuleGuess() async throws {
+    @Test func aLetterAlreadyInTheRulesFolderGetsNoRuleGuess() async throws {
         try addCompany(topics: true)
         let inside = try letter(1, in: "Muster Atelier/Tax", addressee: "Muster Atelier")
-        let rules = RuleStore(folder: h.folder)
-        let kestrel = SortingRule(kind: .from, name: "Kestrel", folder: FolderPath(path: "Car")!)
-        try rules.add(kestrel)
-        try rules.move(fromOffsets: IndexSet(integer: 1), toOffset: 0)
-        let fromFirst = try letter(2, in: "Bank & Tax/Tax", addressee: "Muster Atelier")
         try FileManager.default.createDirectory(at: h.folder.root.appending(path: "Muster Atelier/Tax"), withIntermediateDirectories: true)
         _ = try await run()
         #expect(guesser.calls.isEmpty)
         #expect(TidyGuesses.read(in: h.folder)[rule: inside] == nil)
-        #expect(TidyGuesses.read(in: h.folder)[rule: fromFirst] == nil)
     }
 
     @Test func ruleGuessesAreDroppedWhenTheLetterLeavesOrTheRuleGoes() async throws {

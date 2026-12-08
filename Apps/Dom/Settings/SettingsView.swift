@@ -7,9 +7,17 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpcomingModel.self) private var upcoming
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: RuleDraft?
     @State private var choosingCalendars = false
+    #if os(iOS)
+    @State private var editing: RuleDraft?
     @State private var problem: String?
+    #else
+    @State private var sortingPart = SortingPart.scheme
+
+    private enum SortingPart: String, CaseIterable {
+        case scheme = "Scheme", topics = "Topics"
+    }
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -20,9 +28,6 @@ struct SettingsView: View {
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if !model.rules.rules.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) { EditButton() }
-                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
@@ -55,8 +60,9 @@ struct SettingsView: View {
                 #endif
             }
         }
-        .sheet(item: $editing) { RuleEditor(draft: $0) }
         .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
+        #if os(iOS)
+        .sheet(item: $editing) { RuleSheet(draft: $0) }
         .alert(
             "Couldn't change your rules",
             isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
@@ -66,6 +72,7 @@ struct SettingsView: View {
         } message: { problem in
             Text(problem)
         }
+        #endif
         .task {
             await model.refresh()
             await upcoming.prepare(folder: model.folder)
@@ -73,16 +80,13 @@ struct SettingsView: View {
     }
 
     #if os(macOS)
-    /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General, each short enough to fit.
+    /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General. Sorting is wide: the
+    /// scheme of your rules, or the topics per folder.
     private var tabs: some View {
         TabView {
             Tab("Sorting", systemImage: "line.3.horizontal.decrease") {
                 NavigationStack {
-                    page {
-                        suggested
-                        rules
-                        topics
-                    }
+                    sorting
                 }
             }
             Tab("Reading", systemImage: "envelope") {
@@ -101,6 +105,27 @@ struct SettingsView: View {
         }
     }
 
+    private var sorting: some View {
+        VStack(spacing: 0) {
+            Picker("Show", selection: $sortingPart) {
+                ForEach(SortingPart.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 16)
+            switch sortingPart {
+            case .scheme:
+                SchemeView()
+            case .topics:
+                List { topics }
+                    .domList()
+            }
+        }
+        .frame(width: 880, height: 620)
+        .background(DomTheme.paper)
+    }
+
     private func page(@ViewBuilder _ sections: () -> some View) -> some View {
         List { sections() }
             .domList()
@@ -110,7 +135,9 @@ struct SettingsView: View {
     }
     #endif
 
-    // MARK: Suggested rules
+    // MARK: Suggested rules (iPhone; the Mac shows them in the scheme)
+
+    #if os(iOS)
 
     /// Rules Dom spotted in the folders: Add puts one at the bottom of the rules, No thanks never shows it again.
     @ViewBuilder
@@ -121,7 +148,7 @@ struct SettingsView: View {
                 ForEach(ideas) { idea in
                     VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(idea.rule.title)
+                            Text(idea.rule.summary)
                                 .foregroundStyle(DomTheme.ink)
                             Text("\(idea.folder.display) · \(idea.count) letters")
                                 .font(.subheadline)
@@ -131,10 +158,10 @@ struct SettingsView: View {
                         HStack(spacing: 8) {
                             Button("Add") { change { await model.filing.addIdea(idea, fromCard: false) } }
                                 .buttonStyle(PrimaryButtonStyle())
-                                .accessibilityLabel("Add \(idea.rule.title)")
+                                .accessibilityLabel("Add \(idea.rule.summary)")
                             Button("No thanks") { Task { await model.filing.declineIdea(idea) } }
                                 .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
-                                .accessibilityLabel("No thanks to \(idea.rule.title)")
+                                .accessibilityLabel("No thanks to \(idea.rule.summary)")
                         }
                     }
                     .padding(.vertical, 4)
@@ -143,7 +170,7 @@ struct SettingsView: View {
             } header: {
                 SectionHeader(title: "Suggested")
             } footer: {
-                Text("Dom spotted these in your folders. Add puts one at the bottom of your rules.")
+                Text("Dom spotted these in your folders. Add makes one a rule.")
                     .foregroundStyle(DomTheme.muted)
             }
             .domRows()
@@ -152,27 +179,34 @@ struct SettingsView: View {
 
     // MARK: Sorting rules
 
+    /// Your rules and the cards' numbers, under the folder each leads to, in tree order; inside a folder in walk order.
     @ViewBuilder
     private var rules: some View {
-        let rules = model.rules.rules
+        let groups = Self.groups(model.rules.rules + model.cardDoors)
         Section {
-            if rules.isEmpty {
-                Text("No rules yet. When you file a letter somewhere else, Dom asks whether to remember it.")
+            if groups.isEmpty {
+                Text("No rules yet. When you pick another folder for a letter, Make this a rule… makes one.")
                     .foregroundStyle(DomTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .leading)
             }
-            ForEach(Array(rules.enumerated()), id: \.element.id) { index, rule in
-                ruleRow(rule, at: index, of: rules.count)
-            }
-            .onMove { offsets, to in change { await model.organize.moveRules(fromOffsets: offsets, toOffset: to) } }
-            .onDelete { offsets in
-                let ids = offsets.map { rules[$0].id }
-                change {
-                    for id in ids {
-                        if let message = await model.organize.removeRule(id: id) { return message }
+            ForEach(groups, id: \.folder.path) { group in
+                Text(group.folder.display)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DomTheme.muted)
+                    .frame(minHeight: 32, alignment: .bottomLeading)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(group.doors) { door in
+                    doorRow(door)
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { group.doors[$0] }.filter { !$0.isCardDoor }.map(\.id)
+                    change {
+                        for id in ids {
+                            if let message = await model.organize.removeRule(id: id) { return message }
+                        }
+                        return nil
                     }
-                    return nil
                 }
             }
             Button {
@@ -189,76 +223,52 @@ struct SettingsView: View {
             SectionHeader(title: "Sorting rules")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                if !rules.isEmpty {
-                    Text("Dom checks these from the top. The first one that fits sets the suggestion.")
+                if !groups.isEmpty {
+                    Text("Rules follow your folders. When two fit, the one with more conditions wins.")
                 }
-                Text("Letters with a number Dom knows go where the number says; your rules sort the rest.")
+                Text("A number one of your cards knows is a rule too. Change it on the card.")
             }
             .foregroundStyle(DomTheme.muted)
         }
         .domRows()
     }
 
-    private func ruleRow(_ rule: SortingRule, at index: Int, of count: Int) -> some View {
-        let state = state(of: rule)
-        return Button {
-            editing = RuleDraft(rule)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(rule.title)
-                    .foregroundStyle(DomTheme.ink)
-                Text(rule.folder.display)
-                    .font(.subheadline)
-                    .foregroundStyle(DomTheme.muted)
-                if let state {
-                    Label(state.text, systemImage: state.isProblem ? "exclamationmark.circle" : "folder.badge.plus")
-                        .font(.subheadline)
-                        .foregroundStyle(state.isProblem ? DomTheme.ink : DomTheme.muted)
+    /// Doors by folder: folders in tree order, doors in walk order.
+    static func groups(_ doors: [SortingRule]) -> [(folder: FolderPath, doors: [SortingRule])] {
+        Dictionary(grouping: doors) { $0.folder.path.lowercased() }
+            .values
+            .map { doors in (folder: doors[0].folder, doors: doors.sorted(by: SortingRule.ranks)) }
+            .sorted { a, b in
+                a.folder.components.lexicographicallyPrecedes(b.folder.components) { $0.localizedStandardCompare($1) == .orderedAscending }
+            }
+    }
+
+    /// A tap opens the rule, or a card rule's card; a card rule is changed only on its card.
+    private func doorRow(_ door: SortingRule) -> some View {
+        DoorRow(door: door, namesFolder: true) { open(door) }
+            .deleteDisabled(door.isCardDoor)
+            .accessibilityActions {
+                if !door.isCardDoor {
+                    Button("Delete") { change { await model.organize.removeRule(id: door.id) } }
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(.rect)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(rule.title), \(rule.folder.components.joined(separator: ", "))")
-            .accessibilityValue(state?.text ?? "")
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the rule")
-        .accessibilityActions {
-            if index > 0 {
-                Button("Move up") { move(index, to: index - 1) }
+            .contextMenu {
+                if !door.isCardDoor {
+                    Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(door) }
+                    Button("Delete Rule", systemImage: "trash", role: .destructive) {
+                        change { await model.organize.removeRule(id: door.id) }
+                    }
+                }
             }
-            if index < count - 1 {
-                Button("Move down") { move(index, to: index + 2) }
-            }
-            Button("Delete") { change { await model.organize.removeRule(id: rule.id) } }
-        }
-        .contextMenu {
-            Button("Edit Rule", systemImage: "pencil") { editing = RuleDraft(rule) }
-            if index > 0 {
-                Button("Move Up", systemImage: "arrow.up") { move(index, to: index - 1) }
-            }
-            if index < count - 1 {
-                Button("Move Down", systemImage: "arrow.down") { move(index, to: index + 2) }
-            }
-            Button("Delete Rule", systemImage: "trash", role: .destructive) {
-                change { await model.organize.removeRule(id: rule.id) }
-            }
-        }
     }
 
-    /// "Folder not found" when its top folder is gone (Dom skips the rule); "Not made yet" when the folder isn't made
-    /// and isn't a topic on the list.
-    private func state(of rule: SortingRule) -> (text: String, isProblem: Bool)? {
-        let paths = model.library?.folderPaths ?? []
-        if !rule.isTopOnDisk(paths) { return ("Folder not found", true) }
-        let path = rule.folder.matched(in: paths)
-        if !paths.contains(path.path) && !model.topics.isOnList(path, folders: paths) { return ("Not made yet", false) }
-        return nil
-    }
-
-    private func move(_ index: Int, to offset: Int) {
-        change { await model.organize.moveRules(fromOffsets: IndexSet(integer: index), toOffset: offset) }
+    private func open(_ door: SortingRule) {
+        guard case .card(let card, let slot) = door.source else {
+            editing = RuleDraft(door)
+            return
+        }
+        dismiss()
+        model.navigation.show(.card(card, slot: slot))
     }
 
     private func change(_ action: @escaping () async -> String?) {
@@ -266,6 +276,7 @@ struct SettingsView: View {
             if let message = await action() { problem = message }
         }
     }
+    #endif
 
     // MARK: Topics
 

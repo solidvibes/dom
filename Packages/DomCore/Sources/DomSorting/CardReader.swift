@@ -142,7 +142,7 @@ struct CardReader {
         let reading = { (card: Card?) in
             CardReading(letter: letter, slot: linked?.slot.id ?? Self.slot(for: heading, on: card), values: found.values, identity: found.identity)
         }
-        let companyTitle = CardStore.companyRule(ofTopFolder: top, rules: rules, addressee: details.addressee)?.name
+        let companyTitle = CardStore.companyRule(ofTopFolder: top, rules: rules, addressee: details.addressee)?.fromOrTo?.name
         switch CardFiller.decide(pick: pick, reading: reading(pickedCard), kind: fillKind, cards: fillCards, companyTitle: companyTitle) {
         case .fill(let id):
             let filled: Card?

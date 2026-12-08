@@ -1,11 +1,12 @@
 import Foundation
 
-/// Where a letter goes judging by its text alone, with no model: the first step, pure. A known number the letter
-/// labels decides; a rule whose name is at the top of the letter only suggests.
+/// Where a letter goes judging by its text alone, with no model: the first step, pure. The doors are walked in guess
+/// mode (`DoorWalk`): a known number the letter labels is a door on its card's folder, and a rule whose name is at the
+/// top of the letter counts as fitting.
 public enum FirstSort: Equatable, Sendable {
-    /// A known number the letter labels, and the folder of its card's section.
+    /// The walk passed a known number's card door: the number the letter labels and where the walk got to.
     case number(shown: String, slot: NumberSlot, folder: FolderPath)
-    /// A rule whose name is in the head of the letter, and the rule's folder.
+    /// The walk passed the owner's doors only: the last one passed and where the walk got to.
     case rule(SortingRule, folder: FolderPath)
 
     public var folder: FolderPath {
@@ -14,16 +15,16 @@ public enum FirstSort: Equatable, Sendable {
         }
     }
 
-    /// A number the letter labels beats a rule. The company list takes no part: it never decides. A new number
-    /// decides nothing here (the reader asks about it). A number whose card or folder is gone falls through to the
-    /// rules. `nil` when neither fits.
+    /// The company list takes no part: it never decides. A new number decides nothing here (the reader asks about it).
+    /// A number whose card or folder is gone is no door. `nil` when no door fits.
     public static func find(text: String, rules: SortingRules, numbers: CardNumbers, cards: [Card], placement: FolderPlacement) -> FirstSort? {
-        if case .known(let shown, let slot) = numbers.reading(text: text, companies: []),
-           let card = cards.first(where: { $0.id == slot.card }),
-           let folder = NumberPlacement.folder(card: card, slot: slot.slot, placement: placement) {
-            return .number(shown: shown, slot: slot, folder: folder)
-        }
-        guard let rule = rules.firstMatch(letterHead: LetterHead.head(of: text), folders: placement.folderPaths) else { return nil }
-        return .rule(rule, folder: rule.folder)
+        var known: (shown: String, slot: NumberSlot)?
+        if case .known(let shown, let slot) = numbers.reading(text: text, companies: []) { known = (shown, slot) }
+        let cardDoors = CardDoors.doors(numbers: numbers, cards: cards, placement: placement)
+        let path = DoorWalk(rules: rules, cardDoors: cardDoors, folders: placement.folderPaths)
+            .walk(text: text, number: known?.slot, mode: .guess)
+        guard let folder = path.folder, let last = path.doors.last else { return nil }
+        if let known, path.cardDoor != nil { return .number(shown: known.shown, slot: known.slot, folder: folder) }
+        return .rule(last, folder: folder)
     }
 }
