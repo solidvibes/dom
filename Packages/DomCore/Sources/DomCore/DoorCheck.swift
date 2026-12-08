@@ -97,7 +97,7 @@ public struct DoorCheck: Sendable {
         var flags: [Flag] = []
         let path = door.folder.matched(in: folders)
         if !folders.contains(path.path), !topics.isOnList(path, folders: folders) { flags.append(.folderGone(door.folder, skipped: false)) }
-        let mine = admitted(door, among: live, memo: &memo)
+        let mine = fits(door, memo: &memo)
         if let shadow = DoorLogic.shadow(of: door, among: live) { flags.append(.neverFires(by: shadow)) }
         if let (folder, exclusion) = DoorLogic.contradiction(of: door, among: live) { flags.append(.contradiction(folder, exclusion)) }
         let level = Self.key(DoorLogic.levelParent(of: door, among: live))
@@ -106,23 +106,11 @@ public struct DoorCheck: Sendable {
                 && Self.key(DoorLogic.levelParent(of: other, among: live)) == level
         }
         for other in rivals.sorted(by: SortingRule.ranks) {
-            let both = mine.intersection(admitted(other, among: live, memo: &memo))
+            let both = mine.intersection(fits(other, memo: &memo))
             guard !both.isEmpty else { continue }
             flags.append(.overlap(with: other, letters: both.sorted().map { letters[$0].id }, wins: SortingRule.ranks(door, before: other)))
         }
         return Result(letters: mine.sorted().map { letters[$0].id }, flags: flags)
-    }
-
-    /// The letters the door fits and every folder above it with doors lets in through one of them.
-    private func admitted(_ door: SortingRule, among all: [SortingRule], memo: inout [String: Set<Int>]) -> Set<Int> {
-        var set = fits(door, memo: &memo)
-        for depth in stride(from: door.folder.depth - 1, through: 1, by: -1) where !set.isEmpty {
-            let above = Self.key(door.folder.prefix(depth))
-            let own = all.filter { $0.folder.depth == depth && Self.key($0.folder) == above }
-            guard !own.isEmpty else { continue }
-            set.formIntersection(own.reduce(into: Set<Int>()) { $0.formUnion(fits($1, memo: &memo)) })
-        }
-        return set
     }
 
     private func fits(_ door: SortingRule, memo: inout [String: Set<Int>]) -> Set<Int> {

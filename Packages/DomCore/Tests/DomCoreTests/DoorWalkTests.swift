@@ -68,14 +68,15 @@ struct DoorWalkTests {
         #expect(Self.walk(doors).walk(text: "", number: nil, answer: answer).folder?.path == "Car/Insurance")
     }
 
-    @Test func aParentsDoorKeepsAChildOut() {
+    @Test func aParentsDoorDoesNotKeepAChildOut() {
         let doors = [
             Self.door("company", "Example Ventures", .init(addressee: "Example Ventures")),
             Self.door("policy", "Example Ventures/Insurance", .init(number: "40-112-993")),
         ]
         let text = "Kestrel Versicherung\nVersicherungsschein-Nr.: 40-112-993"
         let yours = Self.walk(doors).walk(text: text, number: nil, answer: DoorWalk.Answer(sender: "Kestrel", addressee: "Alex Example"))
-        #expect(yours.folder == nil)
+        #expect(yours.folder?.path == "Example Ventures/Insurance")
+        #expect(yours.doors.map(\.id) == ["policy"])
         let company = Self.walk(doors).walk(text: text, number: nil, answer: DoorWalk.Answer(sender: "Kestrel", addressee: "Example Ventures UG"))
         #expect(company.folder?.path == "Example Ventures/Insurance")
         #expect(company.doors.map(\.id) == ["company", "policy"])
@@ -157,7 +158,13 @@ struct DoorWalkTests {
         #expect(pick("Lichtwerke", nil, "Apartment/Energy") == "Apartment/Energy", "No door fits: the model's pick")
     }
 
-    @Test func thePickNeverEntersAFolderWhoseOwnDoorsSayNo() {
+    @Test func thePickEntersAFolderWhoseOwnDoorsSayNo() {
+        let walk = Self.walk([Self.door("company", "Example Ventures", .init(addressee: "Example Ventures"))])
+        let answer = DoorWalk.Answer(addressee: "Max Mustermann", folder: FolderPath(path: "Example Ventures/Tax"))
+        #expect(walk.walk(text: "", number: nil, answer: answer).folder?.path == "Example Ventures/Tax")
+    }
+
+    @Test func aCardDoorIsReachedWhenItsFoldersOwnDoorsSayNo() {
         let card = SortingRule(
             id: "card", folder: FolderPath(path: "Example Ventures/Insurance")!, when: .init(number: "40-112-993"), source: .card(CardID.random(), slot: "insurance")
         )
@@ -165,8 +172,8 @@ struct DoorWalkTests {
         let number = NumberSlot(card: id, topFolder: "Example Ventures", slot: slot, field: "policyNumber")
         let walk = Self.walk([Self.door("company", "Example Ventures", .init(addressee: "Example Ventures"))], cardDoors: [card])
         let toYou = walk.walk(text: "", number: number, answer: DoorWalk.Answer(addressee: "Max Mustermann", folder: FolderPath(path: "Example Ventures/Tax")))
-        #expect(toYou.folder == nil, "The company's door says no: its card door inside is never reached")
-        #expect(toYou.doors.isEmpty)
+        #expect(toYou.folder?.path == "Example Ventures/Insurance", "The company's door says no, but its card door is a way in")
+        #expect(toYou.doors.map(\.id) == ["card"])
         let toIt = walk.walk(text: "", number: number, answer: DoorWalk.Answer(addressee: "Example Ventures GmbH", folder: FolderPath(path: "Example Ventures/Tax")))
         #expect(toIt.folder?.path == "Example Ventures/Insurance")
         #expect(toIt.doors.map(\.id) == ["company", "card"])

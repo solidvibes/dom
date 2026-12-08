@@ -10,7 +10,7 @@ Three systems each decided a folder: rules in an order you set by hand, card num
 
 ## Decision
 - **One kind of rule, a door on a folder.** Conditions that all must fit (words in the letter, a number, sender, addressee, type, amount over or under, payment) and actions (labels, mark paid, no reminder, file as-is). Stored in `.dom/rules.json`.
-- **A letter walks down from the top.** Top-level doors are tried first; inside a folder only its subfolders' doors are tried, so a deeper door always includes its parents' doors. A folder with no door lets letters through to the doors inside it.
+- **A letter walks down from the top.** Top-level doors are tried first, then the doors one level down. Doors are ways in, never locks (mine, 2026-12-08): a folder's own doors never keep out a card number inside it or the AI's pick. A folder with no door, or whose doors all say no, lets letters through to the doors inside it.
 - **At one level:** more conditions first, then a card-number door, then a door on who the letter is addressed to, then the older door.
 - **Where no door fits, the AI picks**, only inside the folder the walk reached. Still one question.
 - **Card numbers are doors** on their card's folder, worked out from the cards and never stored twice. To rules are addressee doors. Rule ideas are suggested doors you accept.
@@ -26,5 +26,5 @@ A free canvas of blocks (doesn't follow the folders). Storing card numbers as do
 ## What it means
 - `rules.json` stays schema 1. Simple doors (one sender or addressee condition, no actions, no door above) stay in `rules`, where older builds read and apply them. Every other door goes in a new top-level `doors` list, which older builds keep and never read. A door leaves `rules` at most once, with a new id.
 - Older builds skip new doors and never drop them. Known limits: an older build applies a simple door without a parent door added later; when an older build resolves an iCloud conflict, a door added on another device during that conflict can be lost.
-- A card number no longer wins when a door with more conditions fits at its level, or when the letter doesn't fit the door of a folder above the card's.
+- A card number no longer wins when a door with more conditions fits at its level.
 - Going back means a build that ignores `doors` again; the simple doors keep working as From and To rules.

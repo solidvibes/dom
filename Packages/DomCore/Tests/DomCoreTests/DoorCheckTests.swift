@@ -32,15 +32,14 @@ struct DoorCheckTests {
         #expect(DoorCheck.Result().fitsLine(including: nil) == "Fits no letters you have yet.")
     }
 
-    @Test func aDeeperDoorCountsOnlyWhatItsParentsLetIn() {
+    @Test func aDeeperDoorCountsEveryLetterItFits() {
         let company = Self.door("ev", "Example Ventures", .init(addressee: "Example Ventures"))
         let tax = Self.door("tax", "Example Ventures/Tax", .init(type: "Tax assessment"))
         let letters = [
             Self.letter(1, from: "Finanzamt", to: "Example Ventures UG", type: "Tax assessment"),
             Self.letter(2, from: "Finanzamt", to: "Alex Example", type: "Tax assessment"),
         ]
-        #expect(Self.check([company, tax], letters).checkAll()["tax"]?.letters == [FactsSample.id(1)])
-        #expect(Self.check([tax], letters).checkAll()["tax"]?.count == 2, "A folder with no door lets every letter through")
+        #expect(Self.check([company, tax], letters).checkAll()["tax"]?.count == 2, "A parent's door is a way in, not a lock")
     }
 
     @Test func twoDoorsAtOneLevelOverlapOnTheSameLetters() {

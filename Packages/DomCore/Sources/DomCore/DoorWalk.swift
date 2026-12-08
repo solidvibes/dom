@@ -1,9 +1,9 @@
 import Foundation
 
 /// Where a letter goes by the doors, pure. It walks down from the top: at each level it goes into the folder whose door
-/// fits first in rank order (`SortingRule.ranks`); a folder with no door lets the letter through to the doors inside it,
-/// ranked by the inner door. Inside a folder only its subfolders' doors are tried, so a deeper door includes its
-/// parents'. Where no door fits, the walk stops: the AI picks inside that folder.
+/// fits first in rank order (`SortingRule.ranks`); a folder with no door, or whose own doors all say no, lets the letter
+/// through to the doors inside it, ranked by the inner door. Doors are ways in, never locks. Where no door fits, the walk
+/// stops: the AI picks inside that folder.
 public struct DoorWalk: Sendable {
     /// What the model read, for the walk after the model.
     public struct Answer: Equatable, Sendable {
@@ -79,8 +79,7 @@ public struct DoorWalk: Sendable {
         walk(pick: nil) { $0.fit(text: text, number: number, guess: mode == .guess) }
     }
 
-    /// After the model: every door is decided, and where no door fits the model's folder is followed one level, unless
-    /// that folder has doors of its own (none of which fit), so a deeper door always includes its parents'.
+    /// After the model: every door is decided, and where no door fits the model's folder is followed one level.
     public func walk(text: String, number: NumberSlot?, answer: Answer) -> Path {
         walk(pick: answer.folder) { $0.fit(text: text, number: number, answer: answer) }
     }
@@ -97,7 +96,7 @@ public struct DoorWalk: Sendable {
                 }
                 path.folder = first.door.folder.prefix(depth)
                 if first.door.folder.depth == depth { path.doors.append(first.door) }
-            } else if let pick, pick.depth >= depth, path.folder.map({ $0.contains(pick) }) ?? true, !hasOwnDoor(pick.prefix(depth)) {
+            } else if let pick, pick.depth >= depth, path.folder.map({ $0.contains(pick) }) ?? true {
                 path.folder = pick.prefix(depth)
             } else {
                 return path
@@ -106,13 +105,8 @@ public struct DoorWalk: Sendable {
         return path
     }
 
-    /// A folder with doors of its own lets a letter in only through one of them, also when the model picks it.
-    private func hasOwnDoor(_ folder: FolderPath) -> Bool {
-        doors.contains { $0.folder.depth == folder.depth && Self.key($0.folder) == Self.key(folder) }
-    }
-
     /// The doors that let the letter into the folders one level inside `folder` (the top level for `nil`) and don't
-    /// fit `no`: a folder's own doors, or for a folder with no door, the doors that let it into the folders inside it.
+    /// fit `no`: a folder's own doors, or where none of them fits, the doors that let it into the folders inside it.
     private func candidates(inside folder: FolderPath?, fit: (SortingRule) -> SortingRule.Fit) -> [(door: SortingRule, fit: SortingRule.Fit)] {
         let depth = (folder?.depth ?? 0) + 1
         let below = doors.filter { door in door.folder.depth >= depth && (folder?.contains(door.folder) ?? true) }
@@ -122,12 +116,11 @@ public struct DoorWalk: Sendable {
             children[Self.key(child)] = children[Self.key(child)] ?? child
         }
         return children.values.flatMap { child -> [(door: SortingRule, fit: SortingRule.Fit)] in
-            let own = below.filter { $0.folder.depth == depth && Self.key($0.folder) == Self.key(child) }
-            if own.isEmpty { return candidates(inside: child, fit: fit) }
-            return own.compactMap { door in
+            let own = below.filter { $0.folder.depth == depth && Self.key($0.folder) == Self.key(child) }.compactMap { door in
                 let found = fit(door)
                 return found == .no ? nil : (door, found)
             }
+            return own.isEmpty ? candidates(inside: child, fit: fit) : own
         }
     }
 
