@@ -145,17 +145,23 @@ extension DoorCheck.Letter {
 
 extension DoorCheck.Flag {
     /// "Both ‘From Kestrel’ and ‘Has 40112993’ fit 3 letters. ‘Has 40112993’ wins." for the door `door`.
+    /// A rule's summary, with its folder when `other` reads the same.
+    private static func name(_ rule: SortingRule, beside other: SortingRule) -> String {
+        rule.summary == other.summary ? "\(rule.summary) → \(rule.folder.display)" : rule.summary
+    }
+
     public func message(for door: SortingRule) -> String {
         switch self {
         case .overlap(let other, let letters, let wins):
             let count = letters.count == 1 ? "1 letter" : "\(letters.count) letters"
-            return "Both ‘\(door.summary)’ and ‘\(other.summary)’ fit \(count). ‘\(wins ? door.summary : other.summary)’ wins."
+            let name = { (rule: SortingRule) in Self.name(rule, beside: rule.id == door.id ? other : door) }
+            return "Both ‘\(name(door))’ and ‘\(name(other))’ fit \(count). ‘\(name(wins ? door : other))’ wins."
         case .folderGone(let folder, let skipped):
             return skipped
                 ? "The folder \(folder.display) is gone; this rule is skipped."
                 : "The folder \(folder.display) is gone. Filing a letter here makes it again."
         case .neverFires(let other):
-            return "Never used: ‘\(other.summary)’ comes first and fits every letter this rule fits."
+            return "Never used: ‘\(Self.name(other, beside: door))’ comes first and fits every letter this rule fits."
         case .contradiction(let folder, let exclusion):
             return switch exclusion {
             case .payment(.paid): "Never fits: \(folder.display) only lets in letters marked Paid."

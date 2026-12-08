@@ -56,6 +56,15 @@ struct DoorCheckTests {
         #expect(results["k"]?.flags.first?.message(for: sender) == "Both ‘From Kestrel’ and ‘Has 40112993’ fit 2 letters. ‘Has 40112993’ wins.")
     }
 
+    @Test func twoOverlappingDoorsThatReadTheSameNameTheirFolders() {
+        let claims = Self.door("c", "Car/Claims", .init(sender: "Kestrel"), made: 1)
+        let insurance = Self.door("i", "Apartment/Insurance", .init(sender: "Kestrel"))
+        let results = Self.check([claims, insurance], [Self.letter(1, from: "Kestrel")]).checkAll()
+        let messages = (results["c"]?.flags ?? []).map { $0.message(for: claims) } + (results["i"]?.flags ?? []).map { $0.message(for: insurance) }
+        #expect(messages.contains { $0.hasPrefix("Both") && $0.contains("From Kestrel → Car") && $0.contains("From Kestrel → Apartment") })
+        #expect(messages.contains { $0.hasPrefix("Never used") && $0.contains("From Kestrel → Apartment") })
+    }
+
     @Test func doorsOnOneFolderOrAtAnotherLevelDontOverlap() {
         let a = Self.door("a", "Car", .init(sender: "Kestrel"))
         let b = Self.door("b", "Car", .init(type: "Claim letter"))
