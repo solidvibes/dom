@@ -33,6 +33,14 @@ struct FolderTreeTests {
         ])
     }
 
+    @Test func childrenAreOneLevelInsideOnDiskAndOnTheList() {
+        #expect(Self.tree().children(of: nil).map(\.path.path) == ["Apartment", "Car", "Example Ventures", "Other"])
+        #expect(Self.tree().children(of: FolderPath(path: "example ventures")).map(\.path.path) == [
+            "Example Ventures/Registry & Legal", "Example Ventures/Tax",
+        ])
+        #expect(Self.tree().children(of: FolderPath(path: "Other")).isEmpty)
+    }
+
     @Test func aFolderOpenedUnderAClosedParentStaysHidden() {
         let rows = Self.tree().rows(open: ["Car/Insurance"], allowsNew: false)
         #expect(titles(rows) == ["Apartment", "Car", "Example Ventures", "Other"])

@@ -5,8 +5,19 @@ import SwiftUI
 /// with a ▸ that opens each one in place. Tapping a row selects it; one button at the bottom (`action`) takes it.
 /// The last row of an open folder is "New folder in Car", which becomes a name field; the folder is made when a letter is filed.
 /// Typing shows every folder and list topic whose path has all the words, as full paths.
-/// For a rule (`forRule`) there is no suggestion and no new folder.
+/// For a rule (`forRule`) there is no suggestion and no new folder. From the Mac scheme's ＋ (`limit`) it lists only
+/// the folders one level inside the folder clicked, or the top folders, since a rule there can only point down.
 struct FolderPicker: View {
+    /// Only the top folders, or only the folders one level inside one.
+    enum Limit: Equatable {
+        case top
+        case inside(FolderPath)
+
+        var parent: FolderPath? {
+            if case .inside(let folder) = self { folder } else { nil }
+        }
+    }
+
     /// What the one button says: where the pick goes.
     enum Action: String {
         case choose = "Choose"
@@ -21,6 +32,7 @@ struct FolderPicker: View {
     @Binding var selection: FolderPath?
     let action: Action
     let forRule: Bool
+    let limit: Limit?
     @State private var query = ""
     @State private var open: Set<String>
     @State private var pending: FolderPath?
@@ -31,11 +43,15 @@ struct FolderPicker: View {
     @State private var created: FolderPath?
     @FocusState private var isNaming: Bool
 
-    init(suggestion: (path: FolderPath, isNew: Bool)?, selection: Binding<FolderPath?>, action: Action = .choose, forRule: Bool = false) {
+    init(
+        suggestion: (path: FolderPath, isNew: Bool)?, selection: Binding<FolderPath?>, action: Action = .choose, forRule: Bool = false,
+        limit: Limit? = nil
+    ) {
         self.suggestion = suggestion
         _selection = selection
         self.action = action
         self.forRule = forRule
+        self.limit = limit
         let shown = forRule ? nil : suggestion?.path
         _open = State(initialValue: FolderTree.ancestors(of: [shown, selection.wrappedValue].compactMap { $0 }))
         _pending = State(initialValue: selection.wrappedValue ?? shown)
@@ -77,7 +93,9 @@ struct FolderPicker: View {
         let tree = tree
         NavigationStack {
             List {
-                if FolderTree.words(query).isEmpty {
+                if let limit {
+                    limited(tree, to: limit)
+                } else if FolderTree.words(query).isEmpty {
                     browsing(tree)
                 } else {
                     searching(tree)
@@ -240,6 +258,29 @@ struct FolderPicker: View {
     private func toggle(_ id: String) {
         let change = { if open.contains(id) { open.remove(id) } else { open.insert(id) } }
         if reduceMotion { change() } else { withAnimation(.snappy) { change() } }
+    }
+
+    // MARK: Limited
+
+    /// The folders one level inside, as a flat list; typing narrows it.
+    private func limited(_ tree: FolderTree, to limit: Limit) -> some View {
+        let children = tree.children(of: limit.parent)
+        let words = FolderTree.words(query)
+        let found = Set(tree.found(query).map(\.id))
+        let shown = words.isEmpty ? children : children.filter { found.contains($0.id) }
+        return Section {
+            if shown.isEmpty {
+                Text(words.isEmpty ? "No folders here yet." : "No folder called “\(query.trimmingCharacters(in: .whitespacesAndNewlines))”")
+                    .foregroundStyle(DomTheme.muted)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
+            ForEach(shown) { node in
+                row(node.path, title: node.path.name, isMade: node.isMade, count: node.count)
+            }
+        } header: {
+            SectionHeader(title: limit.parent.map { "Folders in \($0.name)" } ?? "Top folders")
+        }
+        .domRows()
     }
 
     // MARK: Searching

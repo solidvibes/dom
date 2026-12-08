@@ -75,6 +75,14 @@ public struct FolderTree: Sendable {
         return rows
     }
 
+    /// The folders one level inside `parent` (the top folders for `nil`), on disk and on the list.
+    public func children(of parent: FolderPath?) -> [Node] {
+        let key = parent?.path.lowercased() ?? ""
+        return nodes.filter { node in
+            node.path.depth == (parent?.depth ?? 0) + 1 && node.path.components.dropLast().joined(separator: FolderPath.separator).lowercased() == key
+        }
+    }
+
     /// The folders to start open so these paths show: every folder above each of them.
     public static func ancestors(of paths: [FolderPath]) -> Set<String> {
         Set(paths.flatMap { path in (1..<max(1, path.depth)).map { path.prefix($0).path } })

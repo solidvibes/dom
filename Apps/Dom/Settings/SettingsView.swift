@@ -7,9 +7,17 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(UpcomingModel.self) private var upcoming
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: RuleDraft?
     @State private var choosingCalendars = false
+    #if os(iOS)
+    @State private var editing: RuleDraft?
     @State private var problem: String?
+    #else
+    @State private var sortingPart = SortingPart.scheme
+
+    private enum SortingPart: String, CaseIterable {
+        case scheme = "Scheme", topics = "Topics"
+    }
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -52,8 +60,9 @@ struct SettingsView: View {
                 #endif
             }
         }
-        .sheet(item: $editing) { RuleSheet(draft: $0) }
         .sheet(isPresented: $choosingCalendars) { ShowInUpcomingView() }
+        #if os(iOS)
+        .sheet(item: $editing) { RuleSheet(draft: $0) }
         .alert(
             "Couldn't change your rules",
             isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
@@ -63,6 +72,7 @@ struct SettingsView: View {
         } message: { problem in
             Text(problem)
         }
+        #endif
         .task {
             await model.refresh()
             await upcoming.prepare(folder: model.folder)
@@ -70,16 +80,13 @@ struct SettingsView: View {
     }
 
     #if os(macOS)
-    /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General, each short enough to fit.
+    /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General. Sorting is wide: the
+    /// scheme of your rules, or the topics per folder.
     private var tabs: some View {
         TabView {
             Tab("Sorting", systemImage: "line.3.horizontal.decrease") {
                 NavigationStack {
-                    page {
-                        suggested
-                        rules
-                        topics
-                    }
+                    sorting
                 }
             }
             Tab("Reading", systemImage: "envelope") {
@@ -98,6 +105,27 @@ struct SettingsView: View {
         }
     }
 
+    private var sorting: some View {
+        VStack(spacing: 0) {
+            Picker("Show", selection: $sortingPart) {
+                ForEach(SortingPart.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 16)
+            switch sortingPart {
+            case .scheme:
+                SchemeView()
+            case .topics:
+                List { topics }
+                    .domList()
+            }
+        }
+        .frame(width: 880, height: 620)
+        .background(DomTheme.paper)
+    }
+
     private func page(@ViewBuilder _ sections: () -> some View) -> some View {
         List { sections() }
             .domList()
@@ -107,7 +135,9 @@ struct SettingsView: View {
     }
     #endif
 
-    // MARK: Suggested rules
+    // MARK: Suggested rules (iPhone; the Mac shows them in the scheme)
+
+    #if os(iOS)
 
     /// Rules Dom spotted in the folders: Add puts one at the bottom of the rules, No thanks never shows it again.
     @ViewBuilder
@@ -248,6 +278,7 @@ struct SettingsView: View {
             if let message = await action() { problem = message }
         }
     }
+    #endif
 
     // MARK: Topics
 

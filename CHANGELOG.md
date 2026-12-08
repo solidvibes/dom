@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- On the Mac, Settings › Sorting shows your rules as a scheme that follows your folders: ＋ adds a rule that leads one level down, a click edits one, and Things to check names overlaps, gone folders, rules that never fire and rules a folder above shuts out.
 - "Make this a rule…" replaces the "Always put letters…?" message: it shows when you pick another folder, also after Move to…, and opens the rule sheet prefilled from the letter; folder pages show What goes here, the rules that lead into them.
 - One rule sheet makes and changes every rule: tick what a letter must have, pick the folder, add labels, paid, no reminder or file as-is, and see how many of your letters it fits; Settings lists the rules and your cards' numbers under their folders, with what to check.
 - Rules follow your folders; the order in Settings is gone: when two rules fit, the one with more conditions wins, and a To rule wins a tie with a From rule.

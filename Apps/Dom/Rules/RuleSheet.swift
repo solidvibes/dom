@@ -3,13 +3,15 @@ import SwiftUI
 
 /// Makes or changes one rule: the conditions a letter must all have (ticked), where it goes, and what else happens.
 /// Opened from Settings, a folder page or a letter's "Make this a rule…", prefilled from that letter. The last section
-/// says how many letters the rule fits and what to check; Save works with a flag too.
+/// says how many letters the rule fits and what to check; Save works with a flag too. From the Mac scheme's ＋, Go to
+/// offers only the folders one level inside the folder clicked (`limit`).
 struct RuleSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var draft: RuleDraft
     /// The letter the sheet was opened from.
     let letter: DocumentID?
+    let limit: FolderPicker.Limit?
     @State private var labels: String
     @State private var amount: String
     @State private var choosingFolder = false
@@ -17,9 +19,10 @@ struct RuleSheet: View {
     @State private var problem: String?
     @State private var result: DoorCheck.Result?
 
-    init(draft: RuleDraft, letter: DocumentID? = nil) {
+    init(draft: RuleDraft, letter: DocumentID? = nil, limit: FolderPicker.Limit? = nil) {
         _draft = State(initialValue: draft)
         self.letter = letter
+        self.limit = limit
         _labels = State(initialValue: draft.labels.joined(separator: ", "))
         _amount = State(initialValue: draft.amount.map { String(format: "%.2f", Double($0.minor) / 100) } ?? "")
     }
@@ -55,7 +58,7 @@ struct RuleSheet: View {
                 }
             }
             .sheet(isPresented: $choosingFolder) {
-                FolderPicker(suggestion: nil, selection: $draft.folder, forRule: true)
+                FolderPicker(suggestion: nil, selection: $draft.folder, forRule: true, limit: limit)
             }
             .alert(
                 "Couldn't save the rule",

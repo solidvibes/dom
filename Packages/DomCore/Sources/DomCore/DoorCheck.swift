@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the doors do with the letters already read, pure: how many letters each door lets in with its parents' doors,
-/// where two doors at one level fit the same letters, and a door whose folder is gone. Run it off the main actor.
+/// where two doors at one level fit the same letters, a door whose folder is gone, and what `DoorLogic` finds: a door
+/// that never fires or never fits. Run it off the main actor.
 public struct DoorCheck: Sendable {
     /// A letter as the doors see it after its reading: its text, the card section its number links to and the reading.
     public struct Letter: Sendable {
@@ -38,6 +39,10 @@ public struct DoorCheck: Sendable {
         case overlap(with: SortingRule, letters: [DocumentID], wins: Bool)
         /// The door's folder isn't on disk and isn't a topic on the list. `skipped` when its top folder is gone too.
         case folderGone(FolderPath, skipped: Bool)
+        /// A door ranked before it at the same level fits every letter this one fits (`DoorLogic.shadow`).
+        case neverFires(by: SortingRule)
+        /// Every door of this folder above it lets in no letter this one fits (`DoorLogic.contradiction`).
+        case contradiction(FolderPath, DoorLogic.Exclusion?)
     }
 
     public struct Result: Equatable, Sendable {
@@ -93,9 +98,12 @@ public struct DoorCheck: Sendable {
         let path = door.folder.matched(in: folders)
         if !folders.contains(path.path), !topics.isOnList(path, folders: folders) { flags.append(.folderGone(door.folder, skipped: false)) }
         let mine = admitted(door, among: live, memo: &memo)
-        let level = Self.key(levelParent(of: door, among: live))
+        if let shadow = DoorLogic.shadow(of: door, among: live) { flags.append(.neverFires(by: shadow)) }
+        if let (folder, exclusion) = DoorLogic.contradiction(of: door, among: live) { flags.append(.contradiction(folder, exclusion)) }
+        let level = Self.key(DoorLogic.levelParent(of: door, among: live))
         let rivals = live.filter { other in
-            other.id != door.id && Self.key(other.folder) != Self.key(door.folder) && Self.key(levelParent(of: other, among: live)) == level
+            other.id != door.id && Self.key(other.folder) != Self.key(door.folder)
+                && Self.key(DoorLogic.levelParent(of: other, among: live)) == level
         }
         for other in rivals.sorted(by: SortingRule.ranks) {
             let both = mine.intersection(admitted(other, among: live, memo: &memo))
@@ -124,13 +132,6 @@ public struct DoorCheck: Sendable {
         return found
     }
 
-    /// The deepest folder above the door that has doors of its own: the level the door is tried at. `nil` is the top.
-    private func levelParent(of door: SortingRule, among all: [SortingRule]) -> FolderPath? {
-        stride(from: door.folder.depth - 1, through: 1, by: -1).lazy.map { door.folder.prefix($0) }.first { folder in
-            all.contains { $0.folder.depth == folder.depth && Self.key($0.folder) == Self.key(folder) }
-        }
-    }
-
     private static func key(_ folder: FolderPath?) -> String {
         folder?.path.lowercased() ?? ""
     }
@@ -153,6 +154,16 @@ extension DoorCheck.Flag {
             return skipped
                 ? "The folder \(folder.display) is gone; this rule is skipped."
                 : "The folder \(folder.display) is gone. Filing a letter here makes it again."
+        case .neverFires(let other):
+            return "Never used: ‘\(other.summary)’ comes first and fits every letter this rule fits."
+        case .contradiction(let folder, let exclusion):
+            return switch exclusion {
+            case .payment(.paid): "Never fits: \(folder.display) only lets in letters marked Paid."
+            case .payment(.toPay): "Never fits: \(folder.display) only lets in letters to pay."
+            case .payment(.none): "Never fits: \(folder.display) only lets in letters with nothing to pay."
+            case .amount(let bound): "Never fits: \(folder.display) only lets in amounts \(bound.side == .over ? "over" : "under") \(bound.amount.text)."
+            case nil: "Never fits: no rule on \(folder.display) lets in letters like this."
+            }
         }
     }
 }
