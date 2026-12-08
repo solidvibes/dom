@@ -5,7 +5,7 @@ import XCTest
 /// a Sportverein Example letter to Jamie Muster asking "Not for you?", `NotForYouTests`), one that needs a look,
 /// three being read (one a Heimschutz policy whose labelled number is on the Lindenstr. 12 card, so it goes to
 /// `Apartment/Insurance`; one a Lichtwerke bill with a labelled total, pay-by day, recipient and IBAN, whose payment
-/// details the iPhone shows before the Mac reads it; `Fixture/Bills` holds two more bills a test copies in), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleOfferTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
+/// details the iPhone shows before the Mac reads it; `Fixture/Bills` holds two more bills a test copies in), one filed in `Work/Norvik GmbH` waiting to be read again, one filed in `Car` marked Paid with a to-do due in 2030, two Kestrel letters in the old folder `Car/Kestrel` with a tidy-up guess (`TidyUpTests`), and two sorting rules, one of which made the Finanzamt suggestion (`RuleSheetTests`). British English, so dates read "15 Nov 2026" whatever the simulator's region.
 final class InboxFlowTests: XCTestCase {
     private var folder: URL!
     private var app: XCUIApplication!

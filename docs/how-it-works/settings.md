@@ -1,6 +1,6 @@
 # Settings
 
-**Status:** Built (plan `docs/plans/2026-11-29-sorting-rules.md`, Phases 3a, 3b and 4; decision `2026-11-29-sorting-rules.md`).
+**Status:** Built (plan `docs/plans/2026-11-29-sorting-rules.md`, Phases 3a and 3b; plan `docs/plans/2026-12-07-folder-picker-and-rules.md`, Phases 3a and 4; decisions `2026-11-29-sorting-rules.md` and `2026-12-07-rules-follow-folders.md`).
 
 > One place on the iPhone and the Mac to see and change how Dom sorts.
 
@@ -20,8 +20,8 @@ Rules, topics and the Mac sorter were invisible. Settings shows them and lets yo
 - **Explain letters** (iPhone: last on the sheet; Mac: General tab): the switch "Explain with Claude", off by default, with "Sends one letter's text to Claude (Anthropic) when you tap Send. Your details are taken out first." On: a secure field "Paste your key" with Save and "Get a key" (console.anthropic.com), "You pay Anthropic for what you use, with prepaid credit. A few cents a letter."; once saved, "Claude key · Saved in Keychain" and "Remove key" ("Remove your Claude key?" / "It's removed from all your devices. You can paste it again any time."). "Explain in": English or Български. Under it what is taken out, "By default Anthropic deletes it after a short time and doesn't train on it." and a link to Anthropic's privacy page. How it works: `explain.md`.
 - Rules live in `.dom/rules.json` and topics in `.dom/topics.json` (`dom-folder.md`), so the iPhone, the Mac and Dom Sorter see the same.
 
-### To rule names and the To offer
-**Status:** Built (decision of 2026-12-04, "numbers decide"; offer: `inbox-and-filing.md`).
+### To rule names
+**Status:** Built (decision of 2026-12-04, "numbers decide"; Make this a rule…: `inbox-and-filing.md`).
 - A To rule's name may carry a legal form (UG, UG (haftungsbeschränkt), GmbH, AG, e.K., GbR): "Example Ventures UG" fits letters addressed to "Example Ventures". From rules stay exact, so "Example AG" never fits "Example Bank". The change makes Dom Sorter look at ready Inbox letters once more.
 - A To rule wins a tie with a From rule at the same level, since who a letter is for outranks who sent it; there is no list order (`2026-12-07-rules-follow-folders.md`).
 - A number one of your cards knows is a rule on its folder, listed with your rules.

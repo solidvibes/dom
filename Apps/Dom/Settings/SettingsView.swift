@@ -267,9 +267,7 @@ struct SettingsView: View {
             editing = RuleDraft(door)
             return
         }
-        #if os(iOS)
         dismiss()
-        #endif
         model.navigation.show(.card(card, slot: slot))
     }
 

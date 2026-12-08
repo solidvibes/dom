@@ -6,16 +6,14 @@ import SwiftUI
 struct SchemeArrow: View {
     var dashed = false
     var width: CGFloat = 24
-    var hasHead = true
 
     var body: some View {
         Canvas { context, size in
             let y = size.height / 2
             var line = Path()
             line.move(to: CGPoint(x: 0, y: y))
-            line.addLine(to: CGPoint(x: size.width - (hasHead ? 2 : 0), y: y))
+            line.addLine(to: CGPoint(x: size.width - 2, y: y))
             context.stroke(line, with: .color(DomTheme.muted), style: StrokeStyle(lineWidth: 1.2, dash: dashed ? [4, 3] : []))
-            guard hasHead else { return }
             var head = Path()
             head.move(to: CGPoint(x: size.width - 6, y: y - 3.5))
             head.addLine(to: CGPoint(x: size.width, y: y))

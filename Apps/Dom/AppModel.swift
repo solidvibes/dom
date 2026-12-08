@@ -456,13 +456,15 @@ final class AppModel {
         let details: [DocumentDetails]
         let folders: [String]
         let topics: TopicList
+        let texts: Int
     }
 
-    /// Card doors and door checks, again only when the rules, cards, letters, folders or topics changed.
+    /// Card doors and door checks, again only when the rules, cards, letters, folders, topics or saved texts changed.
     private func checkDoors() async {
         guard let library else { return }
         let inputs = DoorInputs(
-            rules: rules, cards: cards, details: library.items.compactMap(\.details), folders: library.folderPaths, topics: topics
+            rules: rules, cards: cards, details: library.items.compactMap(\.details), folders: library.folderPaths, topics: topics,
+            texts: searchIndex.textCount
         )
         guard inputs != doorInputs else { return }
         doorInputs = inputs

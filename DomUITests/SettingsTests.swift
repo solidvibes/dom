@@ -86,8 +86,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["To Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
         let rules = try rules()
         XCTAssertEqual(rules.count, 2)
-        XCTAssertEqual(rules.last?["id"] as? String, "made-up-rule-finanzamt", "Still a simple rule: it keeps its place and id")
-        XCTAssertEqual(rules.last?["kind"] as? String, "to")
+        XCTAssertEqual(rules.first?["id"] as? String, "made-up-rule-finanzamt", "Still a simple rule with its id; a To rule ranks first")
+        XCTAssertEqual(rules.first?["kind"] as? String, "to")
     }
 
     func testDeleteARule() throws {

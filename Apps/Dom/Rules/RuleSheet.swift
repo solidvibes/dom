@@ -276,7 +276,7 @@ struct RuleSheet: View {
     private var fits: some View {
         Section {
             if draft.rule == nil {
-                Text(draft.folder == nil ? "Choose where these letters go." : "Tick what a letter must have.")
+                Text(missing)
                     .foregroundStyle(DomTheme.muted)
                     .frame(minHeight: 44, alignment: .leading)
             } else if let result {
@@ -292,6 +292,13 @@ struct RuleSheet: View {
             }
         }
         .domRows()
+    }
+
+    /// Why Save is off.
+    private var missing: String {
+        if draft.folder == nil { return "Choose where these letters go." }
+        if draft.conditions.isValid { return "File as-is needs a type and a sender." }
+        return "Tick what a letter must have."
     }
 
     @ViewBuilder
