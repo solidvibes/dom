@@ -46,6 +46,7 @@ One card per thing (decision `2026-12-01-folder-things.md`, which replaced facts
 - Every folder page (iPhone and Mac) shows the rules that lead into that folder, above its subfolders, in walk order: what each fits ("To Example Ventures") and muted "Your rule · fits 64 letters" or "From your Car card · fits 5 letters", with a line per flag (`settings.md`). A tap opens the rule sheet; a card's number opens its card. Dom's suggested rules for this folder show with "Dom suggests · 9 letters here", **Add** and **No thanks**. None: "No rules. Letters land here when the AI picks it or you file them."
 - **Add a condition** opens the rule sheet with this folder set; saving adds a new rule, another way in. To narrow a rule, tap it and tick more.
 - Each subfolder row shows its own rules muted under its name ("From Kestrel or Has 40112993").
+- **Use company topics** (decision `2026-12-08-sorting-quality.md`): on the page of a top folder an addressee (To) rule points at, when that folder never had topics, a row under the subfolders, "Use company topics", with muted "Tax, Accounting, Bank, Registry & Legal, Contracts, Invoices & Receipts". One tap adds the six to the folder's topic list and says "Added 6 topics to <folder>. A topic's folder is made when you file a letter into it." The row is gone once topics exist; never shown for Work, Other or a folder whose topics you removed.
 
 ### Folder notes ("What's in here")
 **Status:** Built (decision of 2026-12-04, "numbers decide", Phase 5).

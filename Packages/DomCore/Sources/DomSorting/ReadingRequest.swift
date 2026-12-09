@@ -23,6 +23,9 @@ public struct ReadingRequest: Sendable {
     public let folders: [String]
     /// The area whose folders are employers (`Work`).
     public let employerArea: String
+    /// The top folders (lowercased) that list topics: only they offer "+ new topic" and count as an area, not a place
+    /// of their own. Hand-made folders are places, never topics.
+    public let topicAreas: Set<String>
     /// The owner's notes by place that fit the budget: top folders first, then places in list order.
     public let notes: [String: String]
     /// Labels already in use, most used first: a label keeps the spelling it has.
@@ -47,6 +50,9 @@ public struct ReadingRequest: Sendable {
             FolderPath(path: place).flatMap(topics.note(for:))
         }
         employerArea = topics.employerArea
+        topicAreas = Set(roots.filter { !$0.contains("/") }.filter { top in
+            FolderPath(path: top).flatMap(topics.topics(in:))?.isEmpty == false
+        }.map { $0.lowercased() })
         self.labels = Array(labels.prefix(Self.maxLabels))
         self.today = today
     }
@@ -70,11 +76,18 @@ public struct ReadingRequest: Sendable {
     }
 
     /// The new-topic or new-employer choice of a top folder: `Work/+ new employer`, `Car/+ new topic` when Car
-    /// has topics, `nil` for an area without topics and for a folder below the top.
+    /// lists topics, `nil` for an area without listed topics and for a folder below the top.
     private func newChoice(_ top: String) -> String? {
         guard !top.contains("/") else { return nil }
         if top.caseInsensitiveCompare(employerArea) == .orderedSame { return top + "/" + Self.newEmployer }
-        return places.contains { $0.hasPrefix(top + "/") } ? top + "/" + Self.newTopic : nil
+        return topicAreas.contains(top.lowercased()) ? top + "/" + Self.newTopic : nil
+    }
+
+    /// A place with no place under it, or a top folder that lists no topics (hand-made folders under it are extra
+    /// places next to it).
+    private func isLeaf(_ place: String) -> Bool {
+        if !place.contains("/"), place.caseInsensitiveCompare(employerArea) != .orderedSame { return !topicAreas.contains(place.lowercased()) }
+        return !places.contains { $0.hasPrefix(place + "/") }
     }
 
     private func group(_ top: String) -> [String] {
@@ -85,7 +98,7 @@ public struct ReadingRequest: Sendable {
     /// new-employer choice after its topics.
     public var choices: [String] {
         Self.roots(of: places).flatMap { top in
-            group(top).filter { p in !places.contains { $0.hasPrefix(p + "/") } } + [newChoice(top)].compactMap { $0 }
+            group(top).filter(isLeaf) + [newChoice(top)].compactMap { $0 }
         }
     }
 
@@ -127,7 +140,7 @@ public struct ReadingRequest: Sendable {
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
         - payment: toPay only when the letter asks the owner to pay money now (an unpaid invoice, a fine, a back payment). paid when it says an amount was already paid or received (a payment confirmation, a receipt, a payout or refund sent to the owner), also an invoice already paid by card, in cash or by direct debit. If the text says paid, never toPay. none for everything else: payslips (the salary is not a payment mark), offers, notices, terms changes, and amounts collected by a direct debit.
 
-        Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: a topic, never just an area or an employer. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
+        Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and never for a company, a person or the owner's own company. Pick "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
         whoever sent it. In \(employerArea), pick the employer's folder and then its topic: a payslip goes to \
         \(employerArea)/<employer>/Payroll.
 

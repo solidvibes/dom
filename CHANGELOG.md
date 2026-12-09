@@ -5,6 +5,11 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Dom now suggests Gemma 4 12B as the model that reads, and reads with it when installed unless you chose another.
+- Folders you made yourself, like a company's Steuer folder, are places Dom may pick, and a top folder without topics keeps letters in itself instead of inventing topics named after companies.
+- A paper dated over a year ago gets no to-do, To pay mark or appointment unless it prints a deadline still ahead; the iPhone's early pay and object chips follow the same rule.
+- A company's folder gets "Use company topics": one tap lists Tax, Accounting, Bank, Registry & Legal, Contracts and Invoices & Receipts as its topics, on the empty Topics screen and on the folder's page when a To rule points at it.
+- A new topic reuses a near match ("Invoice" for "Invoices & Receipts") and is never your company's name, a known company or a top folder's name.
 - On the Mac, Settings › Sorting shows your rules as a scheme that follows your folders: ＋ adds a rule that leads one level down, a click edits one, and Things to check names overlaps, gone folders, rules that never fire and rules a folder above shuts out.
 - "Make this a rule…" replaces the "Always put letters…?" message: it shows when you pick another folder, also after Move to…, and opens the rule sheet prefilled from the letter; folder pages show What goes here, the rules that lead into them.
 - One rule sheet makes and changes every rule: tick what a letter must have, pick the folder, add labels, paid, no reminder or file as-is, and see how many of your letters it fits; Settings lists the rules and your cards' numbers under their folders, with what to check.

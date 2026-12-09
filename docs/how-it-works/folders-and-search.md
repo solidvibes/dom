@@ -33,6 +33,7 @@ Find any document in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase 5).
 
 - Tidy up also shows filed letters a To rule would put elsewhere: "Move 2 letters from Bank & Tax › Tax to Example Ventures › Tax" with "They're addressed to Example Ventures. Bank & Tax › Tax stays." ("It's …" for one letter). No label is added. Move, Undo and "stayed" work as for the other cards; the folder the letters leave shows the card too. From rules make no cards, and a card shows only while its To rule is still the first rule that fits the letter (a From rule above it that fits wins), its top folder is there and the letter isn't already in that folder.
 - At the tap, Dom checks each letter again (still filed there, file there, rule still first, guess unchanged) and moves only those, never replacing a file.
+- A folder you made yourself directly inside a top folder (not Car, Apartment, Health, Bank & Tax, Work or Other) is a place Dom may pick, never an old folder, so it gets no Tidy up card.
 - A letter with a rule card gets no other card, and a letter sitting where any rule puts it is never offered a move out of an old folder.
 
 ### Tidy up for numbers

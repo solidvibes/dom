@@ -44,6 +44,17 @@ public struct TopicList: Equatable, Sendable {
         workTopics: ["Payroll", "Contract", "Expenses", "Certificates"]
     )
 
+    /// The topics "Use company topics" gives a top folder that holds a company's papers.
+    public static let companyTopics = ["Tax", "Accounting", "Bank", "Registry & Legal", "Contracts", "Invoices & Receipts"]
+
+    /// Whether a top folder may be offered the company topics: not the employer area, not `Other`, and it never had
+    /// topics (none listed, none removed), so a folder whose topics you removed isn't nagged.
+    public func offersCompanyTopics(_ area: String) -> Bool {
+        guard !isEmployerArea(area), area.caseInsensitiveCompare("Other") != .orderedSame, listed(ofArea: area).isEmpty else { return false }
+        let gone = tombstonesKey(area).flatMap { tombstones[$0] } ?? TopicTombstones()
+        return gone.removed.isEmpty && gone.restored.isEmpty
+    }
+
     public func isEmployerArea(_ name: String) -> Bool {
         name.caseInsensitiveCompare(employerArea) == .orderedSame
     }
@@ -71,6 +82,8 @@ public struct TopicList: Equatable, Sendable {
 
     /// Every place a letter can go: each top folder on disk, its topics, and in the employer area each employer
     /// folder on disk with the work topics. A place need not exist yet; one that does is spelled as on disk.
+    /// A folder the owner made directly inside a top folder is a place too, except inside the starter areas, the
+    /// employer area and `Other`: Dom's old sender folders live there, and Tidy up moves letters out of them.
     /// `folders` come from `DomFolder.folderPaths()`.
     public func places(in folders: [String]) -> [FolderPath] {
         var places: [FolderPath] = []
@@ -89,9 +102,18 @@ public struct TopicList: Equatable, Sendable {
                 }
             } else {
                 (topics(in: area) ?? []).forEach { insert(area.appending($0)) }
+                if holdsOwnFolders(area.top) {
+                    for own in folders.compactMap(FolderPath.init(path:)) where own.depth == 2 && own.top == area.top && !isRemoved(own) { insert(own) }
+                }
             }
         }
         return places
+    }
+
+    /// A top folder whose subfolders can only be the owner's own: not a starter area (Dom's old sender folders), not
+    /// `Other`. Compared ignoring case.
+    private func holdsOwnFolders(_ top: String) -> Bool {
+        !(Self.starter.topics.keys + ["Other"]).contains { $0.caseInsensitiveCompare(top) == .orderedSame }
     }
 
     public func isOnList(_ path: FolderPath, folders: [String]) -> Bool {
@@ -138,6 +160,11 @@ public struct TopicList: Equatable, Sendable {
         guard !Self.has(topics[key] ?? [], name) else { return lifted }
         topics[key, default: []].append(name)
         return true
+    }
+
+    /// `addTopic` for each name. Returns whether anything changed.
+    mutating func addTopics(_ names: [String], to area: String, at date: Date) -> Bool {
+        names.reduce(false) { changed, name in addTopic(name, to: area, at: date) || changed }
     }
 
     /// Stops listing a topic: a tombstone dated `date`, so a merge with an older copy keeps it removed. Its folder, if
@@ -505,6 +532,16 @@ public struct TopicStore: Sendable {
         guard loaded.list.addTopic(path.name, to: path.top, at: now()) else { return path.name }
         try save(loaded)
         return path.name
+    }
+
+    /// Adds several topics to a top folder's list in one write (the company topics), from the owner's tap only. List
+    /// only: no folder is made. Names that can't be a folder are left out. Writes only when something changed.
+    public func addTopics(_ names: [String], to area: String) throws {
+        guard let top = FolderPath([area])?.top else { return }
+        let cleaned = names.compactMap { FolderPath.cleanName($0) }
+        var loaded = load()
+        guard loaded.list.addTopics(cleaned, to: top, at: now()) else { return }
+        try save(loaded)
     }
 
     /// Stops listing a topic (a tombstone); its folder, if made, stays and is never an old folder.

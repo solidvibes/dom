@@ -19,6 +19,8 @@ struct Notice: Identifiable {
     let title: String
     let message: String
     var access: AccessKind?
+    /// Good news, not a problem: it gets a success tap, not a warning.
+    var isGood = false
 
     static func denied(_ kind: AccessKind) -> Notice {
         Notice(title: kind.deniedTitle, message: kind.deniedMessage, access: kind)
@@ -395,7 +397,9 @@ final class AppModel {
                     let second: SecondReading? = if case .reading(let reading) = DetailsStore(folder: folder).savedSecondText(for: id) { reading } else { nil }
                     let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
                     let scanDay = TextFindings.scanDay(fileCreated: created, today: today)
-                    return TextFindings.find(text: text, second: second, scanDay: scanDay, today: today)
+                    let found = TextFindings.find(text: text, second: second, scanDay: scanDay, today: today)
+                    let letterDate = OldPaper.letterDate(model: nil, text: text, second: second, fallback: Day(date: created ?? .now))
+                    return OldPaper.isOld(letterDate, today: today) ? found.forOldPaper(today: today) : found
                 }.value
                 guard folder == self.library?.folder else { return }
                 if findings[item.id] != found { findings[item.id] = found }

@@ -207,6 +207,28 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Show in Upcoming"].waitForExistence(timeout: 5))
     }
 
+    func testCompanyTopicsFillAnEmptyTopicsScreen() throws {
+        try FileManager.default.createDirectory(at: folder.appending(path: "Example Ventures UG"), withIntermediateDirectories: true)
+        app.terminate()
+        app.launch()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(element("Sorting rules").waitForExistence(timeout: 10))
+        openTopics("Example Ventures UG")
+        XCTAssertTrue(element("No topics yet.").exists)
+        let use = app.buttons["use-company-topics"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5))
+        screenshot("Topics before company topics")
+        use.tap()
+        XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        XCTAssertTrue(app.staticTexts["Invoices & Receipts"].waitForExistence(timeout: 5))
+        screenshot("Topics after company topics")
+        XCTAssertFalse(app.buttons["use-company-topics"].exists)
+        let topics = try XCTUnwrap(try topicsFile()["topics"] as? [String: [String]])
+        XCTAssertEqual(topics["Example Ventures UG"], ["Tax", "Accounting", "Bank", "Registry & Legal", "Contracts", "Invoices & Receipts"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Example Ventures UG/Tax").path(percentEncoded: false)))
+    }
+
     // MARK: Helpers
 
     private func openTopics(_ area: String) {

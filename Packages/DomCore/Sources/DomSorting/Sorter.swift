@@ -643,7 +643,7 @@ public actor Sorter {
             let result: ReadResult
             do {
                 result = try ModelAnswer.validate(
-                    answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
+                    answer, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: request.folders,
                     labels: request.labels, today: request.today, fallbackDate: Day(date: fileCreated ?? now()),
                     scanDay: { TextFindings.scanDay(fileCreated: fileCreated, letterDate: $0, addedAt: addedAt) },
                     text: text, second: second, isRetry: isRetry

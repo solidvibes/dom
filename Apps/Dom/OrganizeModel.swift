@@ -98,6 +98,25 @@ final class OrganizeModel {
         return message
     }
 
+    /// Gives a top folder the company topics. The list only: a topic's folder is made when a letter is filed into it.
+    /// Returns what to tell the person; the caller shows it, since the app-wide notice would close the Settings sheet.
+    func useCompanyTopics(in area: String) async -> Notice? {
+        guard let folder = app.folder else { return nil }
+        let notice: Notice
+        do {
+            try TopicStore(folder: folder).addTopics(TopicList.companyTopics, to: area)
+            notice = Notice(
+                title: "Added \(TopicList.companyTopics.count) topics to \(area)",
+                message: "A topic's folder is made when you file a letter into it.",
+                isGood: true
+            )
+        } catch {
+            notice = Notice(title: "Couldn't add the topics", message: Self.message(for: error as? TopicStoreError))
+        }
+        await app.refresh()
+        return notice
+    }
+
     /// Renames the topic on the list and, where it is made, its folders (every employer folder for a work topic);
     /// letters, suggestions, rules and Recent follow.
     func renameTopic(_ name: String, in area: String, to newName: String) async -> String? {

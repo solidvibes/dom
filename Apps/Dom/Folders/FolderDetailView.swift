@@ -104,6 +104,12 @@ struct FolderDetailView: View {
                 }
                 .domRows()
             }
+            if let folder = FolderPath(path: name), offersCompanyTopics(folder) {
+                Section {
+                    CompanyTopicsRow(area: folder.name) { model.notice = $0 }
+                }
+                .domRows()
+            }
             let types = Set(documents.compactMap(\.details?.type)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             if types.count > 1 {
                 TypeFilter(types: types, selection: $type)
@@ -234,6 +240,12 @@ struct FolderDetailView: View {
         }
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A top folder an addressee rule points at, that never had topics: a company's folder.
+    private func offersCompanyTopics(_ folder: FolderPath) -> Bool {
+        folder.depth == 1 && model.topics.offersCompanyTopics(folder.top)
+            && model.rules.rules.contains { $0.when.addressee != nil && Self.isSame($0.folder, folder) }
     }
 
     /// A subfolder's own rules, muted under its name: "From Kestrel or Has 40112993".

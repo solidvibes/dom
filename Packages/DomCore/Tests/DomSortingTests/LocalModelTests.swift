@@ -3,6 +3,13 @@ import Foundation
 import Testing
 
 struct LocalModelTests {
+    @Test func gemmaIsTheSuggestedModel() {
+        #expect(LocalModel.recommended.name == "gemma4:12b")
+        #expect(LocalModel.recommended.displayName == "Gemma 4 12B")
+        #expect(!LocalModel.isCloud(LocalModel.recommended.name))
+        #expect(LocalModel.installedName(of: "gemma4:12b", in: ["gemma4:12b"]) == "gemma4:12b")
+    }
+
     @Test func cloudNamesAreCloud() {
         for name in ["gpt-oss:120b-cloud", "kimi-k2:cloud", "Qwen3-Coder:480B-CLOUD", "deepseek-v3.1:671b-cloud"] {
             #expect(LocalModel.isCloud(name), "\(name)")

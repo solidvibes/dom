@@ -331,6 +331,20 @@ struct RuleSuggestionTests {
         #expect(target("Work/Norvik GmbH", suggested: "Work/Norvik GmbH/Expenses") == .folder("Work/Norvik GmbH/Expenses"))
         #expect(target("Work/Norvik GmbH", suggested: "Work/Other GmbH/Payroll") == .askTopic(in: FolderPath(path: "Work/Norvik GmbH")!, topics: topics.workTopics))
     }
+
+    @Test func aDoorToAFolderWithoutTopicsKeepsAPickInsideElseAsksAmongItsOwnFolders() throws {
+        let folders = ["Example Ventures UG", "Example Ventures UG/Steuer", "Example Ventures UG/Verträge", "Garden", "Other", "Other/Kestrel"]
+        func target(_ folder: String, suggested: String?) -> RuleSuggestion.Target {
+            RuleSuggestion.target(of: FolderPath(path: folder)!, suggested: suggested, topics: .starter, folders: folders)
+        }
+        let company = FolderPath(path: "Example Ventures UG")!
+        #expect(target("Example Ventures UG", suggested: "Example Ventures UG/steuer") == .folder("Example Ventures UG/steuer"))
+        #expect(target("Example Ventures UG", suggested: "Example Ventures UG/Unknown") == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Example Ventures UG", suggested: "Car/Insurance") == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Example Ventures UG", suggested: nil) == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Garden", suggested: "Garden/Tools") == .folder("Garden"), "No folders of its own: the folder")
+        #expect(target("Other", suggested: "Other/Kestrel") == .folder("Other"), "Old sender folders are no places")
+    }
 }
 
 /// Passes every call to the fake model; runs `onFirstTopic` during the first topic question and `onLaterTopic`

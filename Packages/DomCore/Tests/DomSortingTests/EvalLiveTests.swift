@@ -230,7 +230,7 @@ struct EvalLiveTests {
                     let answer = try await client.answer(model: model, messages: messages, format: request.schema, timeout: 300)
                     do {
                         let r = try ModelAnswer.validate(
-                            answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
+                            answer, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: request.folders,
                             labels: request.labels, today: request.today, fallbackDate: request.today, scanDay: { _ in request.today }, text: text
                         )
                         let folderOK = letter.accepts(r.suggestedFolder ?? "")
