@@ -12,6 +12,7 @@ struct TopicsView: View {
     @State private var renaming: String?
     @State private var confirmingRemove: String?
     @State private var problem: Problem?
+    @State private var notice: Notice?
     @State private var isWorking = false
     @State private var editingNote: NoteTarget?
 
@@ -38,7 +39,7 @@ struct TopicsView: View {
                         .foregroundStyle(DomTheme.muted)
                         .frame(minHeight: 44, alignment: .leading)
                     if model.topics.offersCompanyTopics(area) {
-                        CompanyTopicsRow(area: area)
+                        CompanyTopicsRow(area: area) { notice = $0 }
                     }
                 }
                 ForEach(topics, id: \.self) { topic in
@@ -107,6 +108,16 @@ struct TopicsView: View {
         } message: { problem in
             Text(problem.message)
         }
+        .alert(
+            notice?.title ?? "",
+            isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }),
+            presenting: notice
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { notice in
+            Text(notice.message)
+        }
+        .sensoryFeedback(trigger: notice?.id) { _, _ in notice.map { $0.isGood ? .success : .warning } }
     }
 
     private var noteField: some View {

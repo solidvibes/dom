@@ -6,14 +6,15 @@ import SwiftUI
 struct CompanyTopicsRow: View {
     @Environment(AppModel.self) private var model
     let area: String
+    let show: (Notice) -> Void
     @State private var isWorking = false
 
     var body: some View {
         Button {
             isWorking = true
             Task {
-                if let message = await model.organize.useCompanyTopics(in: area) {
-                    model.notice = Notice(title: "Couldn't add the topics", message: message)
+                if let notice = await model.organize.useCompanyTopics(in: area) {
+                    show(notice)
                 }
                 isWorking = false
             }

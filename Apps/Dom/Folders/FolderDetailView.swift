@@ -106,7 +106,7 @@ struct FolderDetailView: View {
             }
             if let folder = FolderPath(path: name), offersCompanyTopics(folder) {
                 Section {
-                    CompanyTopicsRow(area: folder.name)
+                    CompanyTopicsRow(area: folder.name) { model.notice = $0 }
                 }
                 .domRows()
             }

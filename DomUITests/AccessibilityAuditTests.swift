@@ -170,7 +170,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Rule"].waitForExistence(timeout: 5))
         try audit()
         app.buttons["Cancel"].tap()
-        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        let car = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch)
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
@@ -303,7 +303,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     private func openCar() {
         tab("Folders").tap()
-        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch
+        let car = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch)
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))

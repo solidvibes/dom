@@ -217,10 +217,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(element("No topics yet.").exists)
         let use = app.buttons["use-company-topics"]
         XCTAssertTrue(use.waitForExistence(timeout: 5))
+        screenshot("Topics before company topics")
         use.tap()
         XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
-        XCTAssertTrue(element("Invoices & Receipts").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Invoices & Receipts"].waitForExistence(timeout: 5))
+        screenshot("Topics after company topics")
         XCTAssertFalse(app.buttons["use-company-topics"].exists)
         let topics = try XCTUnwrap(try topicsFile()["topics"] as? [String: [String]])
         XCTAssertEqual(topics["Example Ventures UG"], ["Tax", "Accounting", "Bank", "Registry & Legal", "Contracts", "Invoices & Receipts"])

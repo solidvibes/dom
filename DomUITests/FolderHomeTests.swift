@@ -176,6 +176,7 @@ final class FolderHomeTests: XCTestCase {
         XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 5))
         app.alerts.buttons["OK"].tap()
         XCTAssertFalse(app.buttons["use-company-topics"].waitForExistence(timeout: 2), "Gone once topics exist")
+        screenshot("Folder page after company topics")
     }
 
     func testAFolderWithoutAnAddresseeRuleOffersNoCompanyTopics() throws {
