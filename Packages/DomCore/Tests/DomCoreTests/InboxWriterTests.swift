@@ -126,4 +126,19 @@ struct InboxWriterTests {
         #expect(try temp.names(in: folder.inbox) == ["Waiting.pdf"])
         #expect(try temp.names(in: folder.root.appending(path: "Car", directoryHint: .isDirectory)) == ["Filed.pdf"])
     }
+
+    @Test func acceptableKeepsPDFsAndPhotosFromFoldersAndCountsTheRest() throws {
+        let temp = try TempFolder()
+        let old = temp.url.appending(path: "Old mail", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try temp.file("Bill.pdf", "%PDF-1.7 made-up", in: old)
+        try temp.file("Notes.txt", "made-up notes", in: old)
+        try temp.file(".DS_Store", "hidden", in: old)
+        let fake = try temp.file("Fake.pdf", "not a pdf")
+        let single = try temp.file("Letter.pdf", "%PDF-1.7 made-up letter")
+
+        let result = InboxWriter.acceptable(in: [old, fake, single])
+        #expect(result.files.map(\.lastPathComponent) == ["Bill.pdf", "Letter.pdf"])
+        #expect(result.skipped == 2)
+    }
 }

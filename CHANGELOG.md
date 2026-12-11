@@ -17,6 +17,7 @@ One plain sentence per entry.
 - Rules follow your folders; the order in Settings is gone: when two rules fit, the one with more conditions wins, and a To rule wins a tie with a From rule.
 - A rule can file a letter as-is: Dom names it without the AI, still reminds you of a pay-by date or objection period printed on it, and when a rule sends a letter to a folder the AI only picks inside that folder.
 - The folder list opens folders in place, with one button for where the letter goes and a New folder row inside each folder; folder pages show full subfolder names and a New folder row.
+- On the Mac, Dom appears in right-click › Open With for PDFs and photos and takes files and folders dropped on its Dock icon, and the first run shows how to switch on Share › Dom.
 
 ## 1.1.0 — 2026-12-07
 

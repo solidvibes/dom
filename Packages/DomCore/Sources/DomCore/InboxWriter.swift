@@ -39,6 +39,20 @@ public enum InboxWriter {
         }
     }
 
+    /// What a hand-off may keep for later: PDFs and photos up to 100 MB, also from inside folders. `skipped` counts the rest.
+    public static func acceptable(in dropped: [URL]) -> (files: [URL], skipped: Int) {
+        var files: [URL] = []
+        var skipped = 0
+        for item in dropped {
+            let accessing = item.startAccessingSecurityScopedResource()
+            defer { if accessing { item.stopAccessingSecurityScopedResource() } }
+            for file in Self.files(in: [item]) {
+                if (try? kind(of: file)) != nil { files.append(file) } else { skipped += 1 }
+            }
+        }
+        return (files, skipped)
+    }
+
     /// Copies dropped or picked PDFs and photos into Inbox, also from inside folders; the originals stay where they are.
     /// Files already in the Dom folder are left alone and not counted, so filed letters aren't read twice.
     /// `skipped` counts files that aren't a PDF or photo up to 100 MB, or that couldn't be copied.

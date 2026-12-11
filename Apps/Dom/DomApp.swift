@@ -32,6 +32,9 @@ struct DomApp: App {
                     } else if let card = DomLink.card(from: url) {
                         model.navigation.openCard(card.id, slot: card.slot)
                     }
+                    #if os(macOS)
+                    if url.isFileURL { model.receiveOutside(url) }
+                    #endif
                 }
         }
         #if os(macOS)
