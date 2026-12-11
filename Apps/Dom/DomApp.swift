@@ -35,6 +35,8 @@ struct DomApp: App {
                 }
         }
         #if os(macOS)
+        // Tall enough that every first-run screen fits without scrolling.
+        .defaultSize(width: 1100, height: 820)
         .commands { MacCommands(model: model) }
         #endif
         #if os(macOS)

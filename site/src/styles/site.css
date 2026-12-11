@@ -87,8 +87,6 @@ a { color: var(--ink); }
 .gh { display: block; width: 20px; height: 20px; }
 .navlinks .ghlink { padding: 0.625rem; }
 .btn.ink { background: var(--ink); color: var(--on-ink); }
-.badges { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: center; }
-.badges img { display: block; height: 44px; width: auto; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 
 /* hero */
