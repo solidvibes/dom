@@ -69,7 +69,7 @@ public struct CardStore: Sendable {
     /// The first To rule into the top folder that fits an addressee with a legal form: a company folder's rule.
     public static func companyRule(ofTopFolder name: String, rules: SortingRules, addressee: String?) -> SortingRule? {
         guard let addressee, LegalForm.has(addressee) else { return nil }
-        return rules.rules.first { $0.kind == .to && $0.folder.top.caseInsensitiveCompare(name) == .orderedSame && $0.fits(addressee) }
+        return rules.toRules.first { $0.folder.top.caseInsensitiveCompare(name) == .orderedSame && $0.fits(addressee) }
     }
 
     /// The paths of every card file, for `Library` to leave out: downloaded cards, and iCloud placeholders a

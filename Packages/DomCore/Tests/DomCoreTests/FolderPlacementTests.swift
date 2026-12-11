@@ -93,72 +93,59 @@ struct FolderPlacementTests {
         #expect(placement.moveSuggestion(for: item(suggested: "Car/Insurance", reread: true)) == nil)
     }
 
-    @Test func ruleOfferAfterFilingElsewhere() {
-        let rules = SortingRules(rules: [SortingRule(id: "r1", kind: .from, name: "HKV", folder: path("Apartment"))])
-        let offer = placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("car/insurance"), rules: rules, items: [], cards: [])
-        #expect(offer == RuleOfferCheck(kind: .from, name: "HKV", folder: path("Car/Insurance"), existing: "r1"))
-        #expect(placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("Car"), rules: SortingRules(), items: [], cards: [])?.existing == nil)
+    func hint(_ item: LibraryItem, _ folder: String, doors: [SortingRule] = [], text: String? = nil, items: [LibraryItem] = [], cards: [Card] = [],
+              placement: FolderPlacement? = nil) -> RuleHint? {
+        (placement ?? self.placement).ruleHint(for: item, in: path(folder), doors: doors, text: text, items: items, cards: cards)
     }
 
-    @Test func noRuleOfferForALetterWithAnAccountNumber() {
-        #expect(placement.ruleOffer(for: item(suggested: "Apartment"), filedIn: path("Car"), rules: SortingRules(), items: [], cards: []) != nil)
-        let numbered = item(suggested: "Apartment", number: AccountNumber(shown: "40-112-993", ignored: true))
-        #expect(placement.ruleOffer(for: numbered, filedIn: path("Car"), rules: SortingRules(), items: [], cards: []) == nil)
+    @Test func aHintWhenYouPickAnotherFolder() {
+        #expect(hint(item(suggested: "Apartment"), "car/insurance") == RuleHint(folder: path("Car/Insurance"), tick: .sender))
+        #expect(hint(item(folder: "Apartment", state: .filed, suggested: "Apartment"), "Car")?.folder == path("Car"), "Also after Move to…")
     }
 
-    @Test func noRuleOfferForTheSuggestionAToRuleOrNoSender() {
-        let toRule = SortingRules(rules: [SortingRule(id: "t1", kind: .to, name: "Alex", folder: path("Apartment"))])
-        #expect(placement.ruleOffer(for: item(suggested: "Car/Insurance"), filedIn: path("CAR/insurance"), rules: SortingRules(), items: [], cards: []) == nil)
-        #expect(placement.ruleOffer(for: item(suggested: "Apartment", rule: "t1"), filedIn: path("Car"), rules: toRule, items: [], cards: []) == nil)
-        #expect(placement.ruleOffer(for: item(suggested: "Apartment", sender: nil), filedIn: path("Car"), rules: SortingRules(), items: [], cards: []) == nil)
-        #expect(placement.ruleOffer(for: item(suggested: "Apartment", sender: "A"), filedIn: path("Car"), rules: SortingRules(), items: [], cards: []) == nil)
+    @Test func noHintForTheSuggestionOrAHeldLetter() {
+        #expect(hint(item(suggested: "Car/Insurance"), "CAR/insurance") == nil)
+        var held = item(suggested: "Apartment").details!
+        held.forYou = .asking
+        #expect(hint(FactsSample.item(held), "Car") == nil)
     }
 
-    // MARK: To offer
+    @Test func noHintWhenADoorAlreadyLeadsThere() {
+        let hkv = SortingRule(id: "r1", kind: .from, name: "HKV", folder: path("Car"))
+        #expect(hint(item(suggested: "Apartment"), "Car", doors: [hkv]) == nil)
+        let other = SortingRule(id: "r2", kind: .from, name: "Kestrel", folder: path("Car"))
+        #expect(hint(item(suggested: "Apartment"), "Car", doors: [other]) != nil, "A door there that doesn't fit the letter")
+    }
+
+    @Test func aLinkedNumberWithACardDoorTicksTheNumber() {
+        let card = CardID(hex: "5f2c9e1a7b3d4e60")!
+        let cardDoor = SortingRule(id: "card:x", folder: path("Apartment"), when: .init(number: "40112993"), source: .card(card, slot: "insurance"))
+        let linked = item(suggested: "Apartment", number: AccountNumber(shown: "40-112-993", card: card, slot: "insurance"))
+        #expect(hint(linked, "Car", doors: [cardDoor])?.tick == .number)
+        #expect(hint(linked, "Car")?.tick == .sender, "No card door: the sender")
+    }
+
+    // MARK: Whose letter
 
     let ventures = ["Example Ventures", "Example Ventures/Insurance"]
-
-    func toPlacement() -> FolderPlacement {
-        FolderPlacement(folderPaths: placement.folderPaths + ventures, topics: .starter)
-    }
 
     func filedLetters(_ addressee: String, count: Int) -> [LibraryItem] {
         (0..<count).map { _ in item(folder: "Apartment", state: .filed, suggested: nil, addressee: addressee) }
     }
 
-    @Test func aCompanyAddresseeOffersAToRuleEvenWhenItIsTheMostCommonOne() {
+    @Test func aCompanyAddresseeTicksTheAddresseeEvenWhenItIsTheMostCommonOne() {
         let letter = item(suggested: "Apartment", addressee: "Example Ventures UG (haftungsbeschränkt)")
-        let offer = toPlacement().ruleOffer(
-            for: letter, filedIn: path("example ventures/insurance"), rules: SortingRules(),
-            items: filedLetters("Example Ventures UG (haftungsbeschränkt)", count: 5), cards: []
-        )
-        #expect(offer == RuleOfferCheck(kind: .to, name: "Example Ventures", folder: path("Example Ventures"), existing: nil))
+        let found = hint(letter, "example ventures/insurance", items: filedLetters("Example Ventures UG (haftungsbeschränkt)", count: 5),
+                         placement: FolderPlacement(folderPaths: placement.folderPaths + ventures, topics: .starter))
+        #expect(found == RuleHint(folder: path("Example Ventures/Insurance"), tick: .addressee))
     }
 
-    @Test func aToRuleOfTheSameNameIsChangedNotAdded() {
-        let rules = SortingRules(rules: [SortingRule(id: "t1", kind: .to, name: "Example Ventures UG", folder: path("Apartment"))])
-        let letter = item(suggested: "Apartment", addressee: "Example Ventures UG")
-        #expect(toPlacement().ruleOffer(for: letter, filedIn: path("Example Ventures"), rules: rules, items: [], cards: [])?.existing == "t1")
-    }
-
-    @Test func aPersonOtherThanTheOwnerOffersAToRuleOnlyWhenTheFolderFitsTheName() {
+    @Test func someoneElseTicksTheAddresseeTheOwnerTheSender() {
         let owner = filedLetters("Anna Example", count: 3)
-        let partner = item(suggested: "Apartment", addressee: "Alex Sample")
-        #expect(placement.ruleOffer(for: partner, filedIn: path("Car"), rules: SortingRules(), items: owner, cards: [])?.kind == .from)
-
-        let withFolder = FolderPlacement(folderPaths: placement.folderPaths + ["Alex"], topics: .starter)
-        let offer = withFolder.ruleOffer(for: partner, filedIn: path("Alex"), rules: SortingRules(), items: owner, cards: [])
-        #expect(offer == RuleOfferCheck(kind: .to, name: "Alex Sample", folder: path("Alex"), existing: nil))
-    }
-
-    @Test func theOwnerNeverGetsAToOffer() {
-        let withFolder = FolderPlacement(folderPaths: placement.folderPaths + ["Anna"], topics: .starter)
+        #expect(hint(item(suggested: "Apartment", addressee: "Alex Sample"), "Car", items: owner)?.tick == .addressee)
         let mine = item(suggested: "Apartment", addressee: "Anna Example")
-        let usual = withFolder.ruleOffer(for: mine, filedIn: path("Anna"), rules: SortingRules(), items: filedLetters("Anna Example", count: 3), cards: [])
-        #expect(usual?.kind == .from, "The most common addressee is the owner")
-
+        #expect(hint(mine, "Car", items: owner)?.tick == .sender, "The most common addressee is the owner")
         let me = CardSample.card("---\ndom-card: 5f2c9e1a7b3d4e60\ndom-kind: person\n---\n# Me\n\n## Person\nName: Anna Example\n", path: "Health/Me.md")
-        let named = withFolder.ruleOffer(for: mine, filedIn: path("Anna"), rules: SortingRules(), items: [], cards: [me])
-        #expect(named?.kind == .from, "The Me card's name is the owner")
+        #expect(hint(mine, "Car", cards: [me])?.tick == .sender, "The Me card's name is the owner")
     }
 }

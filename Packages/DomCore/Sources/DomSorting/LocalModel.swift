@@ -3,7 +3,7 @@ import Foundation
 /// Ollama can run a model on ollama.com, which would send a letter's text off this Mac. Dom uses only models that run here.
 public enum LocalModel {
     /// The model "Get model" asks Ollama to download: its name in Ollama, a name for people and its download size.
-    public static let recommended = (name: "mistral", displayName: "Mistral", bytes: Int64(4_113_301_824))
+    public static let recommended = (name: "gemma4:12b", displayName: "Gemma 4 12B", bytes: Int64(7_714_091_504))
 
     /// The installed name Ollama gives a downloaded model: `mistral` is listed as `mistral:latest`.
     public static func installedName(of model: String, in installed: [String]) -> String? {

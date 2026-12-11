@@ -38,6 +38,8 @@ struct DomApp: App {
                 }
         }
         #if os(macOS)
+        // Tall enough that every first-run screen fits without scrolling.
+        .defaultSize(width: 1100, height: 820)
         .commands { MacCommands(model: model) }
         #endif
         #if os(macOS)
@@ -102,7 +104,8 @@ struct ContentRoot: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.4), value: model.firstRun)
         .sensoryFeedback(.selection, trigger: model.firstRun)
         .sensoryFeedback(.success, trigger: model.filedCount)
-        .sensoryFeedback(.warning, trigger: model.notice?.id) { _, id in id != nil }
+        .sensoryFeedback(.warning, trigger: model.notice?.id) { _, id in id != nil && model.notice?.isGood != true }
+        .sensoryFeedback(.success, trigger: model.notice?.id) { _, id in id != nil && model.notice?.isGood == true }
         .alert(
             model.notice?.title ?? "",
             isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } }),

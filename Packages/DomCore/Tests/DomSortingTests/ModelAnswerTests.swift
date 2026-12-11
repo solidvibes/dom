@@ -32,10 +32,30 @@ struct ModelAnswerTests {
         let folders = folders ?? self.folders
         let request = ReadingRequest(topics: .starter, folders: folders, today: today)
         return try ModelAnswer.validate(
-            json, places: request.places, employerArea: request.employerArea, folders: folders, labels: labels,
+            json, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: folders, labels: labels,
             today: today, fallbackDate: fileDay, scanDay: { _ in scanDay ?? fileDay }, text: text, second: second,
             localCurrency: localCurrency, isRetry: isRetry
         )
+    }
+
+    func validate(_ json: String, within: String) throws -> ReadResult {
+        let folders = ["Apartment", "Car", "Work", "Work/Norvik GmbH", "Example Ventures"]
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today, within: FolderPath(path: within))
+        return try ModelAnswer.validate(
+            json, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: folders, today: today, fallbackDate: fileDay,
+            scanDay: { _ in fileDay }, text: "Please pay €84.20 by 15.11.2026."
+        )
+    }
+
+    @Test func insideAFolderOnlyItsPlacesAndChoices() throws {
+        #expect(try validate(answer(), within: "Example Ventures").suggestedFolder == "Example Ventures", "A pick outside becomes the folder")
+        let newTopic = ["suggestedFolder": "\"Example Ventures/+ new topic\"", "newSubfolder": "\"Kestrel\""]
+        #expect(try validate(answer(newTopic), within: "Example Ventures").suggestedFolder == "Example Ventures")
+        let newEmployer = ["suggestedFolder": "\"Work/+ new employer\"", "newSubfolder": "\"Example GmbH\""]
+        #expect(try validate(answer(newEmployer), within: "Work/Norvik GmbH").suggestedFolder == "Work/Norvik GmbH")
+        #expect(try validate(answer(newEmployer), within: "Work").suggestedFolder == "Work/Example GmbH")
+        let garden = ["suggestedFolder": "\"Car/+ new topic\"", "newSubfolder": "\"Garden\""]
+        #expect(try validate(answer(garden), within: "Car").suggestedFolder == "Car/Garden")
     }
 
     @Test func valid() throws {
@@ -358,7 +378,7 @@ struct ModelAnswerTests {
         var asked: Day?
         let result = try ModelAnswer.validate(
             answer(["documentDate": "\"2026-10-20\"", "amount": "null", "dueDate": "null", "toDo": "null", "payment": "\"none\""]),
-            places: request.places, employerArea: request.employerArea, folders: folders, today: today, fallbackDate: fileDay,
+            places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: folders, today: today, fallbackDate: fileDay,
             scanDay: { asked = $0; return Day(year: 2026, month: 10, day: 22)! }, text: "Finanzamt Musterstadt",
             second: SecondReading(vision: decision), localCurrency: "EUR"
         )
@@ -445,6 +465,134 @@ struct ModelAnswerTests {
         #expect(try topic("Car/Insurance", new: "Parking") == "Car/Insurance")
         #expect(try topic("Car/Fines", new: "Insurance") == "Car/Fines")
         #expect(try topic("Work/Norvik GmbH/Contract", new: "Nordlicht Software GmbH", sender: "Nordlicht") == "Work/Norvik GmbH/Contract")
+    }
+
+    @Test func aNewTopicLikeAListedOrHandMadeOneTakesIt() throws {
+        let areas: Set<String> = ["car", "example ventures ug"]
+        func pick(_ new: String, in area: String, folders: [String], places: [String]) throws -> String? {
+            let json = answer([
+                "suggestedFolder": "\"\(area)/+ new topic\"", "newSubfolder": "\"\(new)\"", "sender": "\"Kestrel\"", "senderFull": "null",
+            ])
+            return try ModelAnswer.validate(
+                json, places: places, topicAreas: areas, employerArea: "Work", folders: folders, today: today, fallbackDate: fileDay,
+                scanDay: { _ in fileDay }, text: "Please pay €84.20 by 15.11.2026."
+            ).suggestedFolder
+        }
+        let folders = ["Car", "Example Ventures UG", "Example Ventures UG/Steuer", "Bank & Tax", "Other"]
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today)
+        let places = request.places + ["Example Ventures UG/Invoices & Receipts"]
+        #expect(try pick("Insurances", in: "Car", folders: folders, places: places) == "Car/Insurance")
+        #expect(try pick("Repairs and Service", in: "Car", folders: folders, places: places) == "Car/Repairs & Service")
+        #expect(try pick("Invoice", in: "Example Ventures UG", folders: folders, places: places) == "Example Ventures UG/Invoices & Receipts")
+        #expect(try pick("Steuer", in: "Example Ventures UG", folders: folders, places: places) == "Example Ventures UG/Steuer")
+        #expect(try pick("Parking", in: "Car", folders: folders, places: places) == "Car/Parking")
+    }
+
+    @Test func aNewTopicIsNeverTheAddresseeACompanyOrATopFolder() throws {
+        let folders = ["Apartment", "Car", "Example Ventures UG", "Bank & Tax", "Other"]
+        let places = ReadingRequest(topics: .starter, folders: folders, today: today).places
+        func pick(_ new: String, addressee: String? = nil) throws -> String? {
+            let json = answer([
+                "suggestedFolder": "\"Car/+ new topic\"", "newSubfolder": "\"\(new)\"", "sender": "\"Kestrel\"", "senderFull": "null",
+                "addressee": addressee.map { "\"\($0)\"" } ?? "null",
+            ])
+            return try ModelAnswer.validate(
+                json, places: places, topicAreas: ["car"], employerArea: "Work", folders: folders, today: today, fallbackDate: fileDay,
+                scanDay: { _ in fileDay }, text: "Please pay €84.20 by 15.11.2026."
+            ).suggestedFolder
+        }
+        #expect(try pick("Example Ventures", addressee: "Example Ventures UG") == "Car", "Like the addressee")
+        #expect(try pick("Norvik GmbH") == "Car", "A legal form")
+        #expect(try pick("Telekom") == "Car", "A known company")
+        #expect(try pick("bank & tax") == "Car", "A top folder's name")
+        #expect(try pick("Apartment") == "Car")
+        #expect(try pick("Bank") == "Car/Bank", "Only the exact name of a top folder is refused")
+        #expect(try pick("Parking Spots") == "Car/Parking Spots")
+    }
+
+    @Test func onlyAreasWithListedTopicsTakeANewTopic() throws {
+        let folders = ["Example Ventures UG", "Example Ventures UG/Steuer", "Other"]
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today)
+        #expect(request.topicAreas.isEmpty)
+        let json = answer(["suggestedFolder": "\"Example Ventures UG/+ new topic\"", "newSubfolder": "\"Garden\""])
+        let result = try ModelAnswer.validate(
+            json, places: request.places, topicAreas: request.topicAreas, employerArea: "Work",
+            folders: folders, today: today, fallbackDate: fileDay, scanDay: { _ in fileDay }, text: "Please pay €84.20 by 15.11.2026."
+        )
+        #expect(result.suggestedFolder == "Other", "Not offered, so not a pick")
+    }
+
+    // MARK: Old papers
+
+    func old(_ overrides: [String: String] = [:], text: String) throws -> ReadResult {
+        try validate(answer(overrides), text: text)
+    }
+
+    @Test func anOldBillWithoutADeadlineAheadHasNoToDoOrToPay() throws {
+        let result = try old(
+            ["documentDate": "\"2024-03-05\"", "dueDate": "\"2024-04-01\""],
+            text: "Rechnung vom 05.03.2024. Please pay €84.20 by 01.04.2024."
+        )
+        #expect(result.toDo == nil)
+        #expect(result.payment == nil)
+        #expect(result.dueDate == Day(year: 2024, month: 4, day: 1), "The due date stays in the details")
+        #expect(result.amount == Amount(minor: 8420, currency: "EUR"))
+    }
+
+    @Test func anOldBillThatPrintsADeadlineAheadKeepsItsToDo() throws {
+        let result = try old(["documentDate": "\"2024-03-05\""], text: "Rechnung vom 05.03.2024. Please pay €84.20 by 15.11.2026.")
+        #expect(result.toDo == "Pay Stadtwerke €84.20")
+        #expect(result.payment == .toPay)
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 15))
+    }
+
+    @Test func anOldDecisionGetsNoObjectionToDo() throws {
+        let decision = "Datum: 20.10.2024\nRechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats Einspruch eingelegt werden."
+        let none = ["amount": "null", "dueDate": "null", "toDo": "null", "payment": "\"none\""]
+        let result = try old(none.merging(["documentDate": "\"2024-10-20\""]) { $1 }, text: decision)
+        #expect(result.toDo == nil)
+        #expect(result.dueDate == nil)
+        let recent = try old(
+            none.merging(["documentDate": "\"2026-10-20\""]) { $1 }, text: decision.replacingOccurrences(of: "2024", with: "2026")
+        )
+        #expect(recent.toDo == LetterObjection.toDo, "A new letter is unchanged")
+    }
+
+    @Test func anOldPaidReceiptStaysPaid() throws {
+        let result = try old(
+            ["documentDate": "\"2024-03-05\"", "dueDate": "null", "toDo": "null", "payment": "\"paid\""],
+            text: "Quittung vom 05.03.2024: bezahlt €84.20."
+        )
+        #expect(result.payment == .paid)
+        #expect(result.toDo == nil)
+    }
+
+    @Test func anOldLettersAppointmentNeedsADeadlineAhead() throws {
+        let times = ["appointmentStart": "\"08:00\"", "appointmentEnd": "\"12:00\""]
+        let ahead = try old(
+            times.merging(["documentDate": "\"2024-03-05\""]) { $1 },
+            text: "Datum 05.03.2024. Termin am 15.11.2026, 8–12 Uhr. Please pay €84.20."
+        )
+        #expect(ahead.appointment != nil, "A deadline ahead keeps it")
+        let past = try old(
+            times.merging(["documentDate": "\"2024-03-05\"", "dueDate": "\"2024-04-02\""]) { $1 },
+            text: "Datum 05.03.2024. Termin am 02.04.2024, 8–12 Uhr. Please pay €84.20."
+        )
+        #expect(past.appointment == nil)
+    }
+
+    @Test func theModelsDateCountsOnlyWhenPrintedWithItsYear() throws {
+        let result = try old(
+            ["documentDate": "\"2024-12-17\"", "dueDate": "null"], text: "Datum: 17. Dezember 2026. Please pay €84.20."
+        )
+        #expect(result.toDo == "Pay Stadtwerke €84.20", "Printed 2026, so the paper is new")
+    }
+
+    @Test func refilingAnOldLetterDoesNotGiveTheToDoBack() throws {
+        let result = try old(
+            ["documentDate": "\"2024-03-05\"", "dueDate": "\"2024-04-01\""], text: "Rechnung vom 05.03.2024. Please pay €84.20 by 01.04.2024."
+        )
+        #expect(ModelAnswer.refiled(result, to: "Apartment/Rent", employerArea: "Work").toDo == nil)
     }
 
     @Test func aNewEmployerMayBeNamedLikeTheSender() throws {

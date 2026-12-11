@@ -19,7 +19,8 @@ struct ReadingRequestTests {
         #expect(request.systemPrompt.contains("when suggestedFolder ends in \"+ new topic\" or \"+ new employer\", the new folder's name"))
         #expect(request.systemPrompt.contains("Pick \"<area>/+ new topic\" only when no listed topic in that area fits"))
         #expect(request.systemPrompt.contains("- payment: toPay only when the letter asks the owner to pay money now"))
-        #expect(request.systemPrompt.contains("Always pick the most specific folder: a topic, never just an area or an employer."))
+        #expect(request.systemPrompt.contains("Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own."))
+        #expect(request.systemPrompt.contains("and never for a company, a person or the owner's own company"))
         #expect(!request.systemPrompt.contains("labels"))
     }
 
@@ -45,6 +46,21 @@ struct ReadingRequestTests {
         #expect(properties["payment"] == .object(["type": .string("string"), "enum": .array([.string("toPay"), .string("paid"), .string("none")])]))
         #expect(properties["labels"] == nil)
         #expect(!required.contains(.string("labels")))
+    }
+
+    @Test func aTopFolderWithOnlyHandMadeFoldersIsAChoiceNextToThemWithoutANewTopic() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Apartment", "Example Ventures UG", "Example Ventures UG/Steuer", "Car/Kestrel", "Car"], today: today
+        )
+        #expect(request.places.contains("Example Ventures UG/Steuer"))
+        #expect(!request.places.contains("Car/Kestrel"))
+        #expect(request.topicAreas == ["apartment", "car"])
+        #expect(request.choices.contains("Example Ventures UG"))
+        #expect(request.choices.contains("Example Ventures UG/Steuer"))
+        #expect(!request.choices.contains("Example Ventures UG/+ new topic"))
+        #expect(!request.systemPrompt.contains("Example Ventures UG/+ new topic"))
+        #expect(request.choices.contains("Car/+ new topic"))
+        #expect(!request.choices.contains("Car"))
     }
 
     @Test func oldFoldersAreNotOffered() {
@@ -153,5 +169,42 @@ struct ReadingRequestTests {
         #expect(request.notes["Apartment/Building"] != nil)
         #expect(request.notes["Car/Insurance"] != nil)
         #expect(request.notes["Car/Repairs & Service"] == nil)
+    }
+
+    // MARK: Inside a folder the doors reached
+
+    func choices(_ request: ReadingRequest) -> [String] {
+        guard case .object(let schema) = request.schema, case .object(let properties) = schema["properties"],
+              case .object(let folder) = properties["suggestedFolder"], case .array(let values) = folder["enum"]
+        else { return [] }
+        return values.compactMap { if case .string(let value) = $0 { value } else { nil } }
+    }
+
+    @Test func withinAnAreaOnlyItsPlacesAndItsNewTopic() {
+        let request = ReadingRequest(topics: .starter, folders: ["Apartment", "Car", "Work"], today: today, within: FolderPath(path: "car"))
+        #expect(request.places.first == "Car")
+        #expect(request.places.allSatisfy { $0 == "Car" || $0.hasPrefix("Car/") })
+        #expect(choices(request).last == "Car/+ new topic")
+        #expect(!request.systemPrompt.contains("- Apartment"))
+        #expect(!request.systemPrompt.contains("+ new employer\n"))
+    }
+
+    @Test func withinAFolderWithoutTopicsOnlyThatFolder() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Apartment", "Example Ventures", "Work"], today: today, within: FolderPath(path: "Example Ventures")
+        )
+        #expect(request.places == ["Example Ventures"])
+        #expect(choices(request) == ["Example Ventures"], "No new topic: the model can't invent a subfolder there")
+    }
+
+    @Test func withinAnEmployerOnlyItsTopicsAndNoNewEmployer() {
+        let request = ReadingRequest(
+            topics: .starter, folders: ["Work", "Work/Norvik GmbH", "Work/Example GmbH"], today: today, within: FolderPath(path: "Work/Norvik GmbH")
+        )
+        #expect(request.places.first == "Work/Norvik GmbH")
+        #expect(!request.places.contains("Work"))
+        #expect(!request.places.contains { $0.hasPrefix("Work/Example GmbH") })
+        #expect(choices(request).contains("Work/Norvik GmbH/Payroll"))
+        #expect(!choices(request).contains { $0.hasSuffix(ReadingRequest.newEmployer) || $0.hasSuffix(ReadingRequest.newTopic) })
     }
 }

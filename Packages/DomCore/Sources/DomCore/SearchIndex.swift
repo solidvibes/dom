@@ -56,6 +56,14 @@ public struct SearchIndex: Sendable {
         texts = fresh
     }
 
+    /// The saved text read in, for counting what the rules fit.
+    public func text(for id: DocumentID) -> String? {
+        texts[id]?.text
+    }
+
+    /// How many saved texts are read in: it grows as iCloud downloads them.
+    public var textCount: Int { texts.count }
+
     /// Every word must be found somewhere in the document; the match shown is the first place the first word is,
     /// in the order name, details, text. Name matches come first, then details, then text; newest first within each.
     /// A token first limits the letters; the words then narrow inside it, and with no words every letter of the token shows.

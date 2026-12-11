@@ -1,6 +1,6 @@
 export const store = {
-  appStoreUrl: null as string | null,
-  appId: null as string | null,
+  appStoreUrl: 'https://apps.apple.com/app/id6841662757' as string | null,
+  appId: '6841662757' as string | null,
   repoPublic: true,
 };
 

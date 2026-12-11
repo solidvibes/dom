@@ -95,7 +95,9 @@ final class ExplainTests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + "sk-ant-test-another-made-up-key")
         app.buttons["Save"].tap()
         XCTAssertTrue(element("Saved in Keychain").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("By default Anthropic deletes it after a short time").exists)
+        let retention = element("By default Anthropic deletes it after a short time")
+        scrollTo(retention)
+        XCTAssertTrue(retention.exists)
         screenshot("Explain settings")
 
         app.buttons["Remove key"].tap()

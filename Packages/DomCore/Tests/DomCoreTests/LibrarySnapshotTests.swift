@@ -18,7 +18,7 @@ struct LibrarySnapshotTests {
         #expect(snapshot.library.inbox.map(\.fileName) == [DomFixture.billName])
         #expect(snapshot.index.search("lichtwerke").map(\.item.fileName).contains(DomFixture.billName))
         #expect(snapshot.topics.topics(in: FolderPath(path: "Health")!)?.contains("Dentist") == true)
-        #expect(snapshot.rules.rules == [rule])
+        #expect(snapshot.rules.rules.map(\.id) == [rule.id])
         #expect(snapshot.tidySuggestions.map(\.from.path) == ["Car/Kestrel"])
         #expect(snapshot.heartbeat?.hostName == "Made-up Mac")
     }

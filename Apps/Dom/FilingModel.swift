@@ -57,24 +57,7 @@ struct FileRequestUndo {
     let asked: Date
 }
 
-/// After filing a letter somewhere other than Dom's suggestion: "Always put letters from HKV in Car › Insurance?"
-/// or, for a letter addressed to someone other than the owner, "Always put letters to Example Ventures in Example Ventures?"
-/// Once answered Always, `saved` says what the rule does now.
-struct RuleOffer: Identifiable {
-    let id = UUID()
-    let details: DocumentDetails
-    let kind: SortingRule.Kind
-    /// The sender (From) or the addressee without its legal form (To).
-    let name: String
-    let folder: FolderPath
-    /// That name's rule of the same kind, which Always changes instead of adding one.
-    let existing: String?
-    var saved: String?
-
-    var preposition: String { kind == .from ? "from" : "to" }
-}
-
-/// Filing, moving and tidying letters with Undo, the rule offer after filing elsewhere, and the recent folders.
+/// Filing, moving and tidying letters with Undo, "Make this a rule…" after filing or moving by hand, and the recent folders.
 @MainActor
 @Observable
 final class FilingModel {
@@ -86,8 +69,9 @@ final class FilingModel {
 
     /// The last folders filed or moved into on this device.
     private(set) var recentFolders: RecentFolders
-    /// The question after filing elsewhere; stays until answered or the next filing.
-    private(set) var ruleOffer: RuleOffer?
+    /// Letters filed or moved by hand this session, with the folder each came from: their "Make this a rule…" stays
+    /// while the folder isn't Dom's pick. Never stored.
+    private(set) var placedByHand: [DocumentID: String] = [:]
     /// The tidy-up being moved now; every tidy-up card waits meanwhile.
     private(set) var tidying: TidySuggestion.ID?
     /// After a tidy-up where letters stayed: why, per suggestion, shown on its card.
@@ -113,7 +97,6 @@ final class FilingModel {
 
     func file(_ item: LibraryItem, in path: FolderPath) async -> Bool {
         guard let folder = app.folder else { return false }
-        let offer = ruleOffer(for: item, filedIn: path)
         await recordNumberAnswer(for: item, filedIn: path)
         let outcome = await Task.detached { Result { try Filer(folder: folder).file(item, in: path) } }.value
         if case .failure(let error) = outcome {
@@ -130,9 +113,8 @@ final class FilingModel {
         }
         app.filedCount += 1
         remember(path)
-        ruleOffer = offer
-        let filed = "Filed in \(path.name)"
-        AccessibilityNotification.Announcement(offer.map { "\(filed). \(Self.ruleQuestion($0))" } ?? filed).post()
+        if let id = item.details?.id { placedByHand[id] = item.folder }
+        AccessibilityNotification.Announcement("Filed in \(path.name)").post()
         await app.refresh()
         return true
     }
@@ -191,86 +173,55 @@ final class FilingModel {
         await app.cardQuestions.answerNumber(number.normalised, choice: selected ?? .none, quiet: true)
     }
 
-    // MARK: Rule offer
+    // MARK: Make this a rule
 
-    private func ruleOffer(for item: LibraryItem, filedIn path: FolderPath) -> RuleOffer? {
-        guard let details = item.details, !details.isHeld, let items = app.library?.items,
-              let check = app.placement.ruleOffer(for: item, filedIn: path, rules: app.rules, items: items, cards: app.cards)
+    /// "Make this a rule…" for the letter in `folder`: an Inbox letter's chosen folder, or where a letter filed or moved
+    /// by hand this session is. Never after File all or Tidy up.
+    func ruleHint(for item: LibraryItem, in folder: FolderPath?) -> RuleHint? {
+        guard let details = item.details, let folder,
+              item.folder == DomFolder.inboxName || placedByHand[details.id] != nil,
+              let items = app.library?.items
         else { return nil }
-        return RuleOffer(details: details, kind: check.kind, name: check.name, folder: check.folder, existing: check.existing)
-    }
-
-    /// "Always put letters from HKV in Car › Insurance?", "Always put letters to Example Ventures in Example Ventures?"
-    static func ruleQuestion(_ offer: RuleOffer) -> String {
-        "Always put letters \(offer.preposition) \(offer.name) in \(offer.folder.display)?"
-    }
-
-    /// Always changes that name's rule, or adds one (a From rule at the bottom, a To rule at the top: who a letter
-    /// is for outranks who sent it), then says whether it wins for this letter.
-    /// Just this once writes no rule, and Dom won't offer that name and folder as a rule idea later.
-    func answerRuleOffer(always: Bool) async {
-        guard let offer = ruleOffer, let folder = app.folder else { return }
-        guard always else {
-            ruleOffer = nil
-            try? RuleIdeaChoices.decline(RuleIdea.key(kind: offer.kind, name: offer.name, folder: offer.folder), in: folder)
-            await app.refresh()
-            return
-        }
-        let store = RuleStore(folder: folder)
-        let saved: SortingRule
-        do {
-            if let id = offer.existing, var rule = store.read().rule(id: id) {
-                rule.folder = offer.folder
-                saved = rule
-                try store.update(rule)
-            } else {
-                saved = SortingRule(kind: offer.kind, name: offer.name, folder: offer.folder)
-                if offer.kind == .to { try store.addAtTop(saved) } else { try store.add(saved) }
-            }
-        } catch {
-            ruleOffer = nil
-            app.notice = Notice(title: "Couldn't save the rule", message: "Try again from Settings.")
-            return
-        }
-        let winner = store.read().firstMatch(
-            sender: offer.details.sender, senderFull: offer.details.senderFull, addressee: offer.details.addressee,
-            folders: app.library?.folderPaths ?? []
+        return app.placement.ruleHint(
+            for: item, in: folder, doors: app.rules.rules + app.cardDoors, text: app.searchIndex.text(for: details.id), items: items,
+            cards: app.cards
         )
-        let message = switch winner {
-        case let rule? where rule.id != saved.id:
-            "Saved. Your rule “\(rule.title)” comes first for this letter. Change the order in Settings."
-        default:
-            "Saved. Dom puts the next letter \(offer.preposition) \(offer.name) in \(offer.folder.display)."
-        }
-        var answered = offer
-        answered.saved = message
-        ruleOffer = answered
-        AccessibilityNotification.Announcement(message).post()
-        app.sortSoon()
-        Task {
-            try? await Task.sleep(for: Self.undoDuration)
-            if ruleOffer?.id == offer.id { ruleOffer = nil }
-        }
-        await app.refresh()
+    }
+
+    /// The rule sheet for the hint, prefilled from the letter.
+    func ruleDraft(for item: LibraryItem, hint: RuleHint) -> RuleDraft? {
+        guard let details = item.details else { return nil }
+        return RuleDraft(letter: details, text: app.searchIndex.text(for: details.id), folder: hint.folder, tick: hint.tick)
+    }
+
+    /// Where a letter filed or moved by hand this session came from.
+    func placedFrom(_ item: LibraryItem) -> String? {
+        item.details.flatMap { placedByHand[$0.id] }
     }
 
     // MARK: Rule ideas
 
-    /// The ideas the Inbox card shows: none while the filing question or Undo shows, or while Later hides them all.
+    /// The ideas the Inbox card shows: none while Undo shows, or while Later hides them all.
     var cardIdeas: [RuleIdea] {
         let ideas = app.ruleIdeas
-        guard ruleOffer == nil, undoOffer == nil, ideas.contains(where: { !laterIdeas.contains($0.id) }) else { return [] }
+        guard undoOffer == nil, ideas.contains(where: { !laterIdeas.contains($0.id) }) else { return [] }
         return ideas
     }
 
-    /// "Always put letters from Kestrel in Car?" or "Always put letters to Example Ventures in Example Ventures?"
-    static func ideaQuestion(_ idea: RuleIdea) -> String {
-        "Always put letters \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)?"
+    /// "letters from Kestrel", "letters to Example Ventures", "Invoice letters from Kestrel"; one: "letter from Kestrel".
+    static func ideaLetters(_ idea: RuleIdea, one: Bool = false) -> String {
+        let letters = one ? "letter" : "letters"
+        return "\(idea.type.map { "\($0) \(letters)" } ?? letters) \(idea.kind == .from ? "from" : "to") \(idea.name)"
     }
 
-    /// "4 letters from them are there already."
+    /// "Always put letters from Kestrel in Car?", "Always put Invoice letters from Kestrel in Car?"
+    static func ideaQuestion(_ idea: RuleIdea) -> String {
+        "Always put \(ideaLetters(idea)) in \(idea.folder.display)?"
+    }
+
+    /// "4 letters from them are there already.", "4 Invoice letters from them are there already."
     static func ideaReason(_ idea: RuleIdea) -> String {
-        "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already."
+        "\(idea.count) \(idea.type.map { "\($0) letters" } ?? "letters") \(idea.kind == .from ? "from" : "to") them are there already."
     }
 
     /// Adds the idea as a rule at the bottom; on the Inbox card, says what it does for a few seconds.
@@ -285,7 +236,7 @@ final class FilingModel {
             return problem
         }
         guard fromCard else { return nil }
-        let message = "Saved. Dom puts the next letter \(idea.kind == .from ? "from" : "to") \(idea.name) in \(idea.folder.display)."
+        let message = "Saved. Dom puts the next \(Self.ideaLetters(idea, one: true)) in \(idea.folder.display)."
         ideaSaved = message
         AccessibilityNotification.Announcement(message).post()
         Task {
@@ -345,6 +296,7 @@ final class FilingModel {
         case .success(let filing):
             app.filedCount += 1
             remember(path)
+            if let id = item.details?.id { placedByHand[id] = item.folder }
             offerUndo(UndoOffer(filings: [filing], message: "Moved to \(path.name)"))
         case .failure(let error):
             app.notice = switch error as? FilerError {

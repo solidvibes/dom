@@ -13,15 +13,13 @@ public enum NewFolderKind: Sendable {
     }
 }
 
-/// After filing somewhere other than the suggestion: the rule the owner could be asked about.
-public struct RuleOfferCheck: Equatable, Sendable {
-    /// From: the sender. To: the addressee without its legal form.
-    public let kind: SortingRule.Kind
-    public let name: String
-    /// As spelled on disk. A To rule gets the top folder.
+/// "Make this a rule…" after the owner picks a folder other than Dom's: where the rule would lead and what the rule
+/// sheet ticks first.
+public struct RuleHint: Equatable, Sendable {
+    /// As spelled on disk.
     public let folder: FolderPath
-    /// That name's rule of the same kind, which Always changes instead of adding one.
-    public let existing: String?
+    /// `nil` when the letter has nothing to tick.
+    public let tick: RuleDraft.Condition?
 }
 
 /// Where letters go, worked out from the folders on disk (`folderPaths`) and the topic list.
@@ -75,40 +73,39 @@ public struct FolderPlacement: Sendable {
         return suggestion
     }
 
-    /// Asked when the folder isn't the suggestion (as spelled on disk, ignoring case), no To rule made the suggestion
-    /// and no account number decided the letter. A letter addressed to someone other than the owner, filed into a
-    /// folder that fits that name, offers a To rule; otherwise a letter with a sender a rule can fit offers a From
-    /// rule. `items` is every item in the library, `cards` every card.
-    public func ruleOffer(for item: LibraryItem, filedIn path: FolderPath, rules: SortingRules, items: [LibraryItem], cards: [Card]) -> RuleOfferCheck? {
-        guard let details = item.details, details.accountNumber == nil else { return nil }
+    /// Shown when the folder isn't Dom's suggestion (as spelled on disk, ignoring case), the letter isn't held by "Not
+    /// for you?", and no door that fits the letter already leads there. `doors` are the owner's and the card doors,
+    /// `text` the letter's saved text, `items` every item in the library, `cards` every card.
+    ///
+    /// The sheet starts from the number when the letter is linked to a card door; else from the addressee when the
+    /// letter is someone else's (a legal form, or not one of the usual addressees nor the Me card's name); else from
+    /// the sender.
+    public func ruleHint(
+        for item: LibraryItem, in path: FolderPath, doors: [SortingRule], text: String?, items: [LibraryItem], cards: [Card]
+    ) -> RuleHint? {
+        guard let details = item.details, !details.isHeld else { return nil }
         let chosen = place(path).path
-        guard suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame,
-              details.suggestedByRule.flatMap(rules.rule(id:))?.kind != .to
+        guard suggestion(for: item)?.path.path.caseInsensitiveCompare(chosen.path) != .orderedSame else { return nil }
+        let letter = DoorCheck.Letter(details: details, text: text)
+        guard !doors.contains(where: { $0.folder.path.caseInsensitiveCompare(chosen.path) == .orderedSame && letter.fits($0) })
         else { return nil }
-        if let offer = toOffer(details, chosen: chosen, rules: rules, items: items, cards: cards) { return offer }
-        guard let sender = details.sender, SortingRule(kind: .from, name: sender, folder: chosen).fits(sender) else { return nil }
-        return RuleOfferCheck(kind: .from, name: sender, folder: chosen, existing: rules.fromRule(forSender: sender)?.id)
+        return RuleHint(folder: chosen, tick: tick(details, letter: letter, doors: doors, items: items, cards: cards))
     }
 
-    /// Not the owner: the addressee carries a legal form, or it isn't one of the most common addressees of the
-    /// filed letters and doesn't fit the Me card's name. Fits: a To rule named like the addressee fits the top folder's
-    /// name, or one named like the top folder fits the addressee.
-    private func toOffer(_ details: DocumentDetails, chosen: FolderPath, rules: SortingRules, items: [LibraryItem], cards: [Card]) -> RuleOfferCheck? {
-        guard let addressee = details.addressee else { return nil }
-        let name = SortingRule.cleanName(LegalForm.strip(addressee))
-        let top = chosen.prefix(1)
-        if !LegalForm.has(addressee) {
-            let owners = RuleIdeas.mostCommon(items.filter { $0.status == .filed }.compactMap { $0.details?.addressee })
-            let meNames = cards.filter { $0.kind == .person && $0.title == CardKind.meTitle }
-                .compactMap { $0.slots.first { $0.section?.key == "person" }?.field("name")?.text }
-            guard !owners.contains(SortingRule.words(addressee)),
-                  !meNames.contains(where: { SortingRule(kind: .to, name: $0, folder: top).fits(addressee) })
-            else { return nil }
-        }
-        guard SortingRule(kind: .to, name: name, folder: top).fits(top.top)
-                || SortingRule(kind: .to, name: top.top, folder: top).fits(addressee)
-        else { return nil }
-        let existing = rules.rules.first { $0.kind == .to && SortingRule.words(LegalForm.strip($0.name)) == SortingRule.words(name) }
-        return RuleOfferCheck(kind: .to, name: name, folder: top, existing: existing?.id)
+    private func tick(_ details: DocumentDetails, letter: DoorCheck.Letter, doors: [SortingRule], items: [LibraryItem], cards: [Card]) -> RuleDraft.Condition? {
+        if details.accountNumber?.card != nil, doors.contains(where: { $0.isCardDoor && letter.fits($0) }) { return .number }
+        if let addressee = details.addressee, isSomeoneElse(addressee, items: items, cards: cards) { return .addressee }
+        if details.sender != nil { return .sender }
+        return details.addressee != nil ? .addressee : nil
+    }
+
+    /// Not the owner: the addressee carries a legal form, or it isn't one of the most common addressees of the filed
+    /// letters and doesn't fit the Me card's name.
+    private func isSomeoneElse(_ addressee: String, items: [LibraryItem], cards: [Card]) -> Bool {
+        if LegalForm.has(addressee) { return true }
+        let owners = RuleIdeas.mostCommon(items.filter { $0.status == .filed }.compactMap { $0.details?.addressee })
+        let meNames = cards.filter { $0.kind == .person && $0.title == CardKind.meTitle }
+            .compactMap { $0.slots.first { $0.section?.key == "person" }?.field("name")?.text }
+        return !owners.contains(SortingRule.words(addressee)) && !meNames.contains { SortingRule.addresseeRun($0, in: addressee) }
     }
 }

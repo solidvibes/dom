@@ -27,6 +27,10 @@ public struct ReadResult: Equatable, Sendable {
     public var paymentDetails: PaymentDetails? = nil
     /// Both times printed next to the due date.
     public var appointment: Appointment? = nil
+    /// The id of the rule that filed the letter as-is, without the model (`AsIsReading`).
+    public var readByRule: String? = nil
+    /// A rule on the letter's way says no reminder: a first read sets `reminderOff`.
+    public var reminderOff = false
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
@@ -51,6 +55,7 @@ public enum ModelAnswer {
 
     /// - Parameters:
     ///   - places: the places the model was offered (`ReadingRequest.places`).
+    ///   - topicAreas: the top folders that list topics (`ReadingRequest.topicAreas`); only they take a new topic.
     ///   - employerArea: the area whose folders are employers (`Work`).
     ///   - folders: folder paths from disk, without Inbox.
     ///   - labels: labels already in use; the company's label takes their spelling.
@@ -62,7 +67,7 @@ public enum ModelAnswer {
     ///   - localCurrency: used when neither the text nor the model names a currency.
     ///   - isRetry: the model was already asked again; a type that is a folder's name then takes the subject's place.
     public static func validate(
-        _ json: String, places: [String], employerArea: String, folders: [String], labels inUse: [String] = [],
+        _ json: String, places: [String], topicAreas: Set<String>, employerArea: String, folders: [String], labels inUse: [String] = [],
         today: Day, fallbackDate: Day, scanDay: (_ letterDate: Day) -> Day, text letter: String, second: SecondReading? = nil,
         localCurrency: String = Locale.current.currency?.identifier ?? "USD", isRetry: Bool = false
     ) throws -> ReadResult {
@@ -111,10 +116,13 @@ public enum ModelAnswer {
         let addressee = try text("addressee", cap: 80)
         let suggestedFolder = folder(
             try text("suggestedFolder", cap: 200), newSubfolder: try text("newSubfolder", cap: 200),
-            senders: [sender, senderFull].compactMap { $0 }, places: places, employerArea: employerArea, folders: folders
+            senders: [sender, senderFull].compactMap { $0 }, addressee: addressee, places: places, topicAreas: topicAreas,
+            employerArea: employerArea, folders: folders
         )
         let amount = try amount(fields["amount"], letter: letter, second: second, localCurrency: localCurrency)
-        let documentDate = try day("documentDate") ?? fallbackDate
+        let modelDate = try day("documentDate")
+        let documentDate = modelDate ?? fallbackDate
+        let isOld = OldPaper.isOld(OldPaper.letterDate(model: modelDate, text: letter, second: second, fallback: fallbackDate), today: today)
         // A due date only when the letter prints it, or prints a time to act counted from its date.
         var dueDate = try day("dueDate").flatMap { TextFindings.mentions($0, in: letter, second: second) ? $0 : nil }
         if let period = try period(fields["dueWithin"]),
@@ -157,7 +165,8 @@ public enum ModelAnswer {
             }
         }
         // A decision's time to object counts from the scan day, not the letter's date; a bill to pay keeps its to-do.
-        if result.payment != .toPay,
+        // An old paper has none: the time isn't printed against a day, so it would make a stale to-do.
+        if !isOld, result.payment != .toPay,
            let period = LetterObjection.period(in: letter) ?? second.flatMap({ LetterObjection.period(in: $0.vision) }) {
             let deadline = scanDay(documentDate).adding(period)
             if deadline >= today, deadline <= latestDay {
@@ -166,7 +175,17 @@ public enum ModelAnswer {
             }
         }
         result.appointment = appointment(fields, on: result.dueDate, letter: letter, second: second)
+        if isOld { forgetStale(&result, today: today) }
         return result
+    }
+
+    /// An old paper keeps its to-do, To pay mark and appointment only for a printed deadline still ahead. The due
+    /// date stays in the details; Paid stays. Runs last: nothing after it gives a "Pay …" to-do back.
+    static func forgetStale(_ result: inout ReadResult, today: Day) {
+        guard !OldPaper.keepsDeadline(result.dueDate, today: today) else { return }
+        result.toDo = nil
+        result.appointment = nil
+        if result.payment == .toPay { result.payment = nil }
     }
 
     /// Both times only when the letter prints them on the due date's line or sentence; anything else is no appointment,
@@ -301,11 +320,14 @@ public enum ModelAnswer {
 
     /// A listed place is used as it is. A new-topic or new-employer choice (`Car/+ new topic`,
     /// `Work/+ new employer`) becomes the area plus one cleaned new name: a leading area path is dropped; never
-    /// Inbox, the area's own name or (for a topic) like the sender; a name already listed or on disk in another
-    /// case takes that spelling. For a new employer, an employer folder named after the sender is used. A choice
-    /// without a usable name becomes its area. Anything else becomes Other.
+    /// Inbox or the area's own name; a name already listed takes the listed spelling; a topic is never like the
+    /// sender or the addressee, a legal form, a known company or a top folder's name (`isUsableTopic`); one that
+    /// `TopicMatch` finds like a place in the area (listed or hand-made) takes that place, else a name on disk in
+    /// another case takes that spelling. For a new employer, an employer folder named after the sender is used. A
+    /// choice without a usable name becomes its area. Anything else becomes Other.
     private static func folder(
-        _ answer: String?, newSubfolder: String?, senders: [String], places: [String], employerArea: String, folders: [String]
+        _ answer: String?, newSubfolder: String?, senders: [String], addressee: String?, places: [String], topicAreas: Set<String>,
+        employerArea: String, folders: [String]
     ) -> String? {
         let fallback = places.contains("Other") ? "Other" : places.first
         guard let answer else { return fallback }
@@ -314,7 +336,7 @@ public enum ModelAnswer {
         guard parts.count == 2, places.contains(parts[0]), let area = FolderPath(path: parts[0]) else { return fallback }
         let isEmployerArea = area.path.caseInsensitiveCompare(employerArea) == .orderedSame
         let isNewEmployer = isEmployerArea && parts[1] == ReadingRequest.newEmployer
-        let isNewTopic = !isEmployerArea && parts[1] == ReadingRequest.newTopic && places.contains { $0.hasPrefix(area.path + "/") }
+        let isNewTopic = !isEmployerArea && parts[1] == ReadingRequest.newTopic && topicAreas.contains(area.top.lowercased())
         guard isNewEmployer || isNewTopic else { return fallback }
         if isNewEmployer, let employer = places.first(where: { place in
             guard let path = FolderPath(path: place), path.depth == 2, path.top == area.top else { return false }
@@ -329,11 +351,26 @@ public enum ModelAnswer {
               let cleaned = FolderPath.cleanName(name),
               cleaned.caseInsensitiveCompare(DomFolder.inboxName) != .orderedSame,
               cleaned.caseInsensitiveCompare(area.name) != .orderedSame,
-              isNewEmployer || !senders.contains(where: { isLike(cleaned, $0) }),
               let path = area.appending(name)
         else { return area.path }
         if let listed = places.first(where: { $0.caseInsensitiveCompare(path.path) == .orderedSame }) { return listed }
+        guard isNewEmployer || isUsableTopic(cleaned, senders: senders + [addressee].compactMap { $0 }, folders: folders) else { return area.path }
+        if !isNewEmployer, let like = places.first(where: { place in
+            guard let other = FolderPath(path: place), other.depth == 2, other.top == area.top else { return false }
+            return TopicMatch.same(cleaned, other.name)
+        }) {
+            return like
+        }
         return path.matched(in: folders).path
+    }
+
+    /// A new topic is a kind of thing: never the addressee or the sender, a name with a legal form, a known company,
+    /// or exactly a top folder's name (ignoring case and accents).
+    private static func isUsableTopic(_ name: String, senders: [String], folders: [String]) -> Bool {
+        guard !senders.contains(where: { isLike(name, $0) }), !LegalForm.has(name),
+              KnownCompanies.match(sender: name, full: nil) == nil else { return false }
+        let fold = { (text: String) in text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        return !folders.contains { !$0.contains("/") && fold($0) == fold(name) }
     }
 
     /// The same name ignoring case, or (both 4 characters or more) one containing the other.

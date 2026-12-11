@@ -30,7 +30,7 @@ final class OrganizeModel {
 
     // MARK: Rules
 
-    /// Adds the rule at the bottom, or changes the one with its id.
+    /// Adds the rule, or changes the one with its id.
     func saveRule(_ rule: SortingRule) async -> String? {
         await changeRules { store in
             if store.read().rule(id: rule.id) == nil {
@@ -51,12 +51,6 @@ final class OrganizeModel {
             try store.remove(id: id)
             for idea in freed { try? RuleIdeaChoices.decline(idea.id, in: store.folder) }
         }
-    }
-
-    /// Shown in the new order at once, so a drag doesn't jump back while the file is written.
-    func moveRules(fromOffsets offsets: IndexSet, toOffset: Int) async -> String? {
-        app.rules.rules.move(fromOffsets: offsets, toOffset: toOffset)
-        return await changeRules { try $0.move(fromOffsets: offsets, toOffset: toOffset) }
     }
 
     /// Dom Sorter on this Mac applies the change to Inbox at once.
@@ -102,6 +96,25 @@ final class OrganizeModel {
         }
         await app.refresh()
         return message
+    }
+
+    /// Gives a top folder the company topics. The list only: a topic's folder is made when a letter is filed into it.
+    /// Returns what to tell the person; the caller shows it, since the app-wide notice would close the Settings sheet.
+    func useCompanyTopics(in area: String) async -> Notice? {
+        guard let folder = app.folder else { return nil }
+        let notice: Notice
+        do {
+            try TopicStore(folder: folder).addTopics(TopicList.companyTopics, to: area)
+            notice = Notice(
+                title: "Added \(TopicList.companyTopics.count) topics to \(area)",
+                message: "A topic's folder is made when you file a letter into it.",
+                isGood: true
+            )
+        } catch {
+            notice = Notice(title: "Couldn't add the topics", message: Self.message(for: error as? TopicStoreError))
+        }
+        await app.refresh()
+        return notice
     }
 
     /// Renames the topic on the list and, where it is made, its folders (every employer folder for a work topic);

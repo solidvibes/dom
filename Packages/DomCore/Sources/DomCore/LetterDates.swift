@@ -27,19 +27,23 @@ public enum LetterDates {
     /// "December 17, 2026". Month names come from Dom's own German and English table, never the device's language.
     /// `nil` without a year, and for "17/12/2026" or "12/17/2026", whose order can't be told.
     public static func day(in text: String) -> Day? {
+        days(in: text).first
+    }
+
+    /// Every whole date written in the text (see `day(in:)`), in reading order.
+    public static func days(in text: String) -> [Day] {
         let text = folded(text) as NSString
         let all = NSRange(location: 0, length: text.length)
         let found = dayPatterns.flatMap { pattern in
             pattern.expression.matches(in: text as String, range: all).map { (match: $0, order: pattern.order) }
         }
-        for (match, order) in found.sorted(by: { $0.match.range.location < $1.match.range.location }) {
+        return found.sorted(by: { $0.match.range.location < $1.match.range.location }).compactMap { match, order in
             func part(_ index: Int) -> String { text.substring(with: match.range(at: index + 1)) }
             guard let day = Int(part(order.day)), let month = Int(part(order.month)) ?? self.month(part(order.month)),
-                  var year = Int(part(order.year)) else { continue }
+                  var year = Int(part(order.year)) else { return nil }
             if part(order.year).count == 2 { year += 2000 }
-            if let found = Day(year: year, month: month, day: day) { return found }
+            return Day(year: year, month: month, day: day)
         }
-        return nil
     }
 
     private static func month(_ name: String) -> Int? {

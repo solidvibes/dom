@@ -523,23 +523,44 @@ public actor Sorter {
             return
         }
 
-        let first = firstSort(text.text)
-        log.info("\(details.id.short, privacy: .public) first step: \(FirstStep(first).rawValue, privacy: .public)")
+        let doors = try doors()
+        let first = doors.certain(text: text.text)
+        let step = FirstStep(first.path)
+        log.info("\(details.id.short, privacy: .public) first step: \(step.rawValue, privacy: .public)")
         let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
-        guard let answered = try await ask(
-            model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
-            giveUp: { try recordFailure(details, $0, at: url) }
-        ) else { return }
-        let result = await numbered(answered, text: text.text, id: details.id, inInbox: true, model: model, firstStep: first)
+        let result: ReadResult
+        if let asIs = first.path.asIs {
+            result = AsIsReading.result(
+                asIs, path: first.path, text: text.text, second: text.second, number: first.number, doors: doors,
+                labels: Library.labelUses(in: Array(known.values)).map(\.name), today: Day(date: now()), fileCreated: fileCreated,
+                addedAt: details.addedAt
+            )
+        } else {
+            guard let answered = try await ask(
+                model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
+                doors: doors, within: first.path.folder, giveUp: { try recordFailure(details, $0, at: url) }
+            ) else { return }
+            let linked = await numbered(
+                answered.result, text: text.text, id: details.id, inInbox: true, model: model,
+                firstStep: first.path.cardDoor == nil ? nil : first.number
+            )
+            result = RuleUpkeep.labelled(linked, by: answered.path)
+        }
 
         var ready = details
         ready.state = .ready
         ready.needsLookReason = nil
         ready.pageCount = text.pageCount
         ready.readAt = now()
-        ready.readWith = ReadWith(model: model, ocr: text.usedOCR)
         ready.apply(result)
-        askIfNotForYou(&ready)
+        if result.reminderOff { ready.reminderOff = true }
+        if result.readByRule == nil {
+            ready.readWith = ReadWith(model: model, ocr: text.usedOCR)
+            askIfNotForYou(&ready)
+        } else {
+            // Named by the rule: no card step and no "Not for you?".
+            ready.cardsRead = now()
+        }
         attempts[details.id] = nil
         try save(ready)
         log.info("\(details.id.short, privacy: .public) read")
@@ -577,29 +598,28 @@ public actor Sorter {
         log.info("\(short, privacy: .public) forYou: \(ForYou.asking.rawValue, privacy: .public)")
     }
 
-    /// Where the letter's text alone sends it, with no model. On the Mac only its number counts.
-    private func firstSort(_ text: String) -> FirstSort? {
-        let cards = cardStore.cards()
-        return FirstSort.find(
-            text: text, rules: RuleStore(folder: folder).read(), numbers: CardNumbers(cards: cards, letters: Array(known.values)),
-            cards: cards, placement: FolderPlacement(folderPaths: (try? folder.folderPaths()) ?? [], topics: TopicStore(folder: folder).read())
+    /// The owner's doors and the card doors, read for each letter so a door, topic or card changed on the iPhone counts
+    /// on the next one.
+    private func doors() throws -> Doors {
+        Doors(
+            rules: RuleStore(folder: folder).read(), cards: cardStore.cards(), letters: Array(known.values),
+            topics: TopicStore(folder: folder).read(), folders: try folder.folderPaths()
         )
     }
 
-    /// The model's checked answer; an invalid one is sent back once with what was wrong. `nil` when there is none
-    /// this time: `giveUp` hears each failure and says whether to stop asking.
+    /// The model's checked answer, asked inside `within` (the folder the doors reached before the model), with the
+    /// doors walked on it; an invalid one is sent back once with what was wrong. `nil` when there is none this time:
+    /// `giveUp` hears each failure and says whether to stop asking.
     private func ask(
         _ model: String, text: String, second: SecondReading?, id: DocumentID, fileCreated: Date?, addedAt: Date,
-        giveUp: (NeedsLookReason) throws -> Bool
-    ) async throws -> ReadResult? {
-        // Read for each letter, so a topic or rule changed on the iPhone counts on the next one.
-        let topics = TopicStore(folder: folder).read()
-        let rules = RuleStore(folder: folder).read()
+        doors: Doors, within: FolderPath?, giveUp: (NeedsLookReason) throws -> Bool
+    ) async throws -> (result: ReadResult, path: DoorWalk.Path)? {
         let request = ReadingRequest(
-            topics: topics,
-            folders: try folder.folderPaths(),
+            topics: doors.topics,
+            folders: doors.folders,
             labels: Library.labelUses(in: Array(known.values)).map(\.name),
-            today: Day(date: now())
+            today: Day(date: now()),
+            within: within
         )
         var messages: [ChatMessage] = [.system(request.systemPrompt), .user(request.userMessage(text: text))]
         var isRetry = false
@@ -623,7 +643,7 @@ public actor Sorter {
             let result: ReadResult
             do {
                 result = try ModelAnswer.validate(
-                    answer, places: request.places, employerArea: request.employerArea, folders: request.folders,
+                    answer, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: request.folders,
                     labels: request.labels, today: request.today, fallbackDate: Day(date: fileCreated ?? now()),
                     scanDay: { TextFindings.scanDay(fileCreated: fileCreated, letterDate: $0, addedAt: addedAt) },
                     text: text, second: second, isRetry: isRetry
@@ -634,24 +654,23 @@ public actor Sorter {
                 isRetry = true
                 continue
             }
-            return await rulesUpkeep.apply(rules, to: result, topics: topics, folders: request.folders, text: text, model: model)
+            return await rulesUpkeep.apply(doors, to: result, text: text, model: model)
         }
     }
 
     // MARK: Numbers
 
     private var numberReader: NumberReader {
-        NumberReader(folder: folder, store: store, cards: cardStore, asker: cardReader, recordedURL: recordedURL)
+        NumberReader(folder: folder, store: store, cards: cardStore, asker: cardReader)
     }
 
-    /// The number step after the model's answer, with the first step's number taken as is; only its outcome is logged.
+    /// The number step after the model's answer, with the number of a card door the first step passed taken as is;
+    /// only its outcome is logged.
     private func numbered(
-        _ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String, firstStep: FirstSort? = nil
+        _ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String, firstStep: (shown: String, slot: NumberSlot)? = nil
     ) async -> ReadResult {
-        var number: (shown: String, slot: NumberSlot)?
-        if case .number(let shown, let slot, _) = firstStep { number = (shown, slot) }
         let read = await numberReader.read(
-            result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now()), firstStep: number
+            result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now()), firstStep: firstStep
         )
         log.info("\(id.short, privacy: .public) number: \(read.outcome.rawValue, privacy: .public)")
         return read.result
@@ -669,7 +688,11 @@ public actor Sorter {
         for failure in outcome.failed {
             log.error("\(failure.id.short, privacy: .public) number not linked this time: \(Self.kind(failure.error), privacy: .public)")
         }
-        if !outcome.written.isEmpty { log.info("Numbers: \(outcome.written.count, privacy: .public) waiting letters settled") }
+        if !outcome.written.isEmpty {
+            // Their card doors decide the folder: the doors' upkeep walks them this pass.
+            appliedRules = nil
+            log.info("Numbers: \(outcome.written.count, privacy: .public) waiting letters settled")
+        }
     }
 
     // MARK: Rules
@@ -678,17 +701,17 @@ public actor Sorter {
         RuleUpkeep(folder: folder, store: store, reader: documentReader, timeout: settings.answerTimeout, recordedURL: recordedURL)
     }
 
-    /// When the rules changed since they were last applied, each ready letter in Inbox is checked once. Never renames,
-    /// never asks the full question again; a topic question only while no new scan waits.
+    /// When the doors (the owner's or the cards') changed since they were last applied, each ready letter in Inbox is
+    /// walked once. Never renames, never asks the full question again; a topic question only while no new scan waits.
     private func ruleUpkeep() async {
-        let rules = RuleStore(folder: folder).read()
-        let fingerprint = rules.fingerprint
-        guard fingerprint != appliedRules, let folders = try? folder.folderPaths() else { return }
+        guard let doors = try? doors() else { return }
+        let fingerprint = doors.fingerprint
+        guard fingerprint != appliedRules else { return }
         let letters = known.values
             .filter { $0.state == .ready && $0.folder == DomFolder.inboxName }
             .sorted { ($0.addedAt, $0.id.hex) < ($1.addedAt, $1.id.hex) }
         let outcome = await rulesUpkeep.run(
-            rules, letters: letters, folders: folders, isPaused: { await self.paused },
+            doors, letters: letters, isPaused: { await self.paused },
             mayAskTopic: { await !self.passRequested }, model: { try? await self.requireModel() }
         )
         for details in outcome.written {
@@ -812,8 +835,11 @@ public actor Sorter {
         let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
         var failures = 0
         var lastFailure = ReadAgainFailure.noAnswer
+        let doors = try doors()
+        let first = doors.certain(text: text)
         guard let answered = try await ask(
-            model, text: text, second: second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt, giveUp: { reason in
+            model, text: text, second: second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
+            doors: doors, within: first.path.folder, giveUp: { reason in
                 failures += 1
                 lastFailure = reason == .modelTimeout ? .tooSlow : .noAnswer
                 return failures >= Self.maxAttempts
@@ -822,7 +848,11 @@ public actor Sorter {
             log.notice("\(details.id.short, privacy: .public) read again: \(lastFailure.rawValue, privacy: .public)")
             return try failReadAgain(details.id, asked: asked, because: lastFailure)
         }
-        let result = await numbered(answered, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: model)
+        let linked = await numbered(
+            answered.result, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: model,
+            firstStep: first.path.cardDoor == nil ? nil : first.number
+        )
+        let result = RuleUpkeep.labelled(linked, by: answered.path)
 
         guard let before = try store.read(details.id) else { return }
         let oldSuggestion = before.suggestedFolder
@@ -831,6 +861,7 @@ public actor Sorter {
         ).applied(to: before)
         var current = update.details
         if update.firstRead {
+            if result.reminderOff { current.reminderOff = true }
             askIfNotForYou(&current)
             try save(current)
             log.info("\(details.id.short, privacy: .public) read again")
@@ -1021,8 +1052,9 @@ public actor Sorter {
         let finalName = details.done.renamed ? url.lastPathComponent : FileMover.uniqueURL(for: target, movingFrom: url).lastPathComponent
         // A due date already past stays in the details; no overdue reminder or past event. A letter that asks "Not for
         // you?" or isn't the owner's gets neither; both count as done, so a filing request goes on.
+        // A rule's "No reminder" (`reminderOff` on a first read) makes neither.
         let isPastDue = details.dueDate.map { $0 < Day(date: now()) } ?? false
-        let makesToDos = !isPastDue && !details.isHeld
+        let makesToDos = !isPastDue && !details.isHeld && details.reminderOff != true
 
         if !details.done.reminder {
             if makesToDos, let item = ToDoItem.reminder(for: details, fileName: finalName, now: now()) {
@@ -1299,15 +1331,15 @@ public actor Sorter {
     }
 }
 
-/// What the first step found, for the log.
+/// What the doors decided before the model, for the log: a folder, file as-is, or nothing.
 enum FirstStep: String {
-    case number, rule, none
+    case door, asIs, none
 
-    init(_ sort: FirstSort?) {
-        switch sort {
-        case .number: self = .number
-        case .rule: self = .rule
-        case nil: self = .none
+    init(_ path: DoorWalk.Path) {
+        if path.asIs != nil {
+            self = .asIs
+        } else {
+            self = path.folder == nil ? .none : .door
         }
     }
 }
@@ -1326,6 +1358,7 @@ extension DocumentDetails {
         toDo = result.toDo
         suggestedFolder = result.suggestedFolder
         suggestedByRule = result.suggestedByRule
+        readByRule = result.readByRule
         labels = result.labels.isEmpty ? nil : result.labels
         payment = result.payment
         accountNumber = result.accountNumber

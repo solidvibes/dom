@@ -82,7 +82,7 @@ struct GoldenLetterTests {
         let text = letter.lines.joined(separator: "\n")
         let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: Self.scanDay)
         let result = try ModelAnswer.validate(
-            try Self.recordedAnswer(expected.id), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            try Self.recordedAnswer(expected.id), places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: Self.folders,
             labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: { _ in Self.scanDay }, text: text, localCurrency: "EUR"
         )
         #expect(result.suggestedFolder == expected.folder, "\(expected.dropped)")
@@ -105,7 +105,7 @@ struct GoldenLetterTests {
     static func validate(_ id: String, text: String, second: SecondReading?) throws -> ReadResult {
         let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: Self.scanDay)
         return try ModelAnswer.validate(
-            try Self.recordedAnswer(id), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            try Self.recordedAnswer(id), places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: Self.folders,
             labels: request.labels, today: Self.scanDay, fallbackDate: Self.scanDay, scanDay: { _ in Self.scanDay }, text: text,
             second: second, localCurrency: "EUR"
         )
@@ -172,7 +172,7 @@ struct GoldenLetterTests {
         let letter = try Self.letter("06 Kfz-Steuer")
         let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: later)
         let result = try ModelAnswer.validate(
-            try Self.recordedAnswer("06 Kfz-Steuer"), places: request.places, employerArea: request.employerArea, folders: Self.folders,
+            try Self.recordedAnswer("06 Kfz-Steuer"), places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: Self.folders,
             labels: [], today: later, fallbackDate: later, scanDay: { _ in later }, text: letter.lines.joined(separator: "\n"), localCurrency: "EUR"
         )
         #expect(result.dueDate == Day(year: 2027, month: 2, day: 20)!)

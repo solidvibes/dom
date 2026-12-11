@@ -17,29 +17,42 @@ public struct ReadingRequest: Sendable {
     public static let newEmployer = "+ new employer"
     /// The places the model picks from: each top folder, its topics, and employer folders with the work topics
     /// (`Car`, `Car/Insurance`, `Work/Norvik GmbH/Payroll`). Old folders aren't places. Top folders are always
-    /// kept; places past 100 are left out.
+    /// kept; places past 100 are left out. Asked inside a folder a door reached, only that folder and the places in it.
     public let places: [String]
     /// Every folder on disk, without Inbox: for label rules and the disk spelling of a new folder.
     public let folders: [String]
     /// The area whose folders are employers (`Work`).
     public let employerArea: String
+    /// The top folders (lowercased) that list topics: only they offer "+ new topic" and count as an area, not a place
+    /// of their own. Hand-made folders are places, never topics.
+    public let topicAreas: Set<String>
     /// The owner's notes by place that fit the budget: top folders first, then places in list order.
     public let notes: [String: String]
     /// Labels already in use, most used first: a label keeps the spelling it has.
     public let labels: [String]
     public let today: Day
 
-    /// `folders` come from `DomFolder.folderPaths()`.
-    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day) {
-        let places = topics.places(in: folders).map(\.path)
-        let tops = places.filter { !$0.contains("/") }
-        let kept = Set(tops + places.filter { $0.contains("/") }.prefix(max(0, Self.maxPlaces - tops.count)))
+    /// `folders` come from `DomFolder.folderPaths()`. `within` is the folder the doors reached before the model
+    /// (`DoorWalk`): the places are limited to it and the places in it.
+    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil) {
+        var places = topics.places(in: folders).map(\.path)
+        if let within {
+            let own = places.first { $0.caseInsensitiveCompare(within.path) == .orderedSame } ?? within.matched(in: folders).path
+            places = [own] + places.filter { place in
+                place != own && FolderPath(path: place).map(within.contains) == true
+            }
+        }
+        let roots = Self.roots(of: places)
+        let kept = Set(roots + places.filter { !roots.contains($0) }.prefix(max(0, Self.maxPlaces - roots.count)))
         self.places = places.filter(kept.contains)
         self.folders = folders
-        notes = Self.budgeted(self.places.filter { !$0.contains("/") } + self.places.filter { $0.contains("/") }) { place in
+        notes = Self.budgeted(roots + self.places.filter { !roots.contains($0) }) { place in
             FolderPath(path: place).flatMap(topics.note(for:))
         }
         employerArea = topics.employerArea
+        topicAreas = Set(roots.filter { !$0.contains("/") }.filter { top in
+            FolderPath(path: top).flatMap(topics.topics(in:))?.isEmpty == false
+        }.map { $0.lowercased() })
         self.labels = Array(labels.prefix(Self.maxLabels))
         self.today = today
     }
@@ -57,11 +70,24 @@ public struct ReadingRequest: Sendable {
         return kept
     }
 
+    /// The places with no place above them: the top folders, or the folder asked within.
+    static func roots(of places: [String]) -> [String] {
+        places.filter { place in !places.contains { place.hasPrefix($0 + "/") } }
+    }
+
     /// The new-topic or new-employer choice of a top folder: `Work/+ new employer`, `Car/+ new topic` when Car
-    /// has topics, `nil` for an area without topics.
+    /// lists topics, `nil` for an area without listed topics and for a folder below the top.
     private func newChoice(_ top: String) -> String? {
+        guard !top.contains("/") else { return nil }
         if top.caseInsensitiveCompare(employerArea) == .orderedSame { return top + "/" + Self.newEmployer }
-        return places.contains { $0.hasPrefix(top + "/") } ? top + "/" + Self.newTopic : nil
+        return topicAreas.contains(top.lowercased()) ? top + "/" + Self.newTopic : nil
+    }
+
+    /// A place with no place under it, or a top folder that lists no topics (hand-made folders under it are extra
+    /// places next to it).
+    private func isLeaf(_ place: String) -> Bool {
+        if !place.contains("/"), place.caseInsensitiveCompare(employerArea) != .orderedSame { return !topicAreas.contains(place.lowercased()) }
+        return !places.contains { $0.hasPrefix(place + "/") }
     }
 
     private func group(_ top: String) -> [String] {
@@ -71,15 +97,15 @@ public struct ReadingRequest: Sendable {
     /// What `suggestedFolder` may be: places without places under them, and per area its new-topic or
     /// new-employer choice after its topics.
     public var choices: [String] {
-        places.filter { !$0.contains("/") }.flatMap { top in
-            group(top).filter { p in !places.contains { $0.hasPrefix(p + "/") } } + [newChoice(top)].compactMap { $0 }
+        Self.roots(of: places).flatMap { top in
+            group(top).filter(isLeaf) + [newChoice(top)].compactMap { $0 }
         }
     }
 
     public var systemPrompt: String {
         let hints = Dictionary(uniqueKeysWithValues: DomFolder.builtInFolders.map { ($0.name, $0.hint) })
         let employerPrefix = employerArea + "/"
-        let folderLines = places.filter { !$0.contains("/") }
+        let folderLines = Self.roots(of: places)
             .flatMap { top in
                 group(top).map { name in
                     let note = notes[name].map { " — \($0)" } ?? ""
@@ -114,7 +140,7 @@ public struct ReadingRequest: Sendable {
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
         - payment: toPay only when the letter asks the owner to pay money now (an unpaid invoice, a fine, a back payment). paid when it says an amount was already paid or received (a payment confirmation, a receipt, a payout or refund sent to the owner), also an invoice already paid by card, in cash or by direct debit. If the text says paid, never toPay. none for everything else: payslips (the salary is not a payment mark), offers, notices, terms changes, and amounts collected by a direct debit.
 
-        Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: a topic, never just an area or an employer. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
+        Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and never for a company, a person or the owner's own company. Pick "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
         whoever sent it. In \(employerArea), pick the employer's folder and then its topic: a payslip goes to \
         \(employerArea)/<employer>/Payroll.
 

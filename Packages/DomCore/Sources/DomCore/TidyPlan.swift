@@ -74,7 +74,7 @@ public enum TidyPlan {
                     reason: .number(card: card.id, slot: slot, section: card.slot(slot)?.heading ?? slot, thing: NumberPlacement.thing(of: card))
                 )
             } else if let (to, rule) = ruleTarget(for: details, guess: guesses[rule: details.id], rules: rules, topics: topics, folders: folders) {
-                suggestion = TidySuggestion(from: from, to: to, ids: [], isNew: !folders.contains(to.path), reason: .toRule(name: rule.name))
+                suggestion = TidySuggestion(from: from, to: to, ids: [], isNew: !folders.contains(to.path), reason: .toRule(name: rule.fromOrTo?.name ?? rule.summary))
             } else {
                 guard let guess = guesses[details.id], guess.folder == details.folder,
                       !isWhereARulePutsIt(details, guess: guesses[rule: details.id], rules: rules, folders: folders),
@@ -127,7 +127,7 @@ public enum TidyPlan {
               let rule = rules.firstMatch(
                   sender: details.sender, senderFull: details.senderFull, addressee: details.addressee ?? guess.addressee, folders: folders
               ),
-              rule.kind == .to
+              rule.fromOrTo?.kind == .to
         else { return nil }
         let target = rule.folder.matched(in: folders)
         let to = guessed.matched(in: folders)

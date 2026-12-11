@@ -132,7 +132,6 @@ struct RuleSuggestionTests {
         let to = SortingRule(kind: .to, name: "Example Ventures", folder: FolderPath(path: "Example Ventures")!)
         let store = RuleStore(folder: h.folder)
         try store.add(to)
-        try store.move(fromOffsets: [1], toOffset: 0)
         let details = try await readOne("Made-up tax letter to the company")
         #expect(details.addressee == "Example Ventures GmbH")
         #expect(details.suggestedFolder == "Example Ventures")
@@ -234,6 +233,24 @@ struct RuleSuggestionTests {
         #expect(try h.tags(first.fileName).first == "Apartment › Energy")
     }
 
+    @Test func aWordsDoorIsWalkedOnTheSavedTextOnceItIsHere() async throws {
+        let first = try await readOne("Made-up electricity bill, Abschlag")
+        let text = h.folder.textURL(for: first.id)
+        let placeholder = CloudPlaceholder.placeholderURL(for: text)
+        try FileManager.default.moveItem(at: text, to: placeholder)
+        let door = SortingRule(folder: FolderPath(path: "Apartment/Energy")!, when: .init(words: "Abschlag"))
+        try RuleStore(folder: h.folder).add(door)
+        let sorter = h.sorter()
+        await sorter.sortInbox()
+        #expect(try suggestion(first.id) == "Apartment", "Only iCloud's placeholder: left for a later pass")
+
+        try FileManager.default.moveItem(at: placeholder, to: text)
+        await sorter.sortInbox()
+        let details = try #require(try DetailsStore(folder: h.folder).read(first.id))
+        #expect(details.suggestedFolder == "Apartment/Energy")
+        #expect(details.suggestedByRule == door.id)
+    }
+
     @Test(.timeLimit(.minutes(1))) func aPauseDuringUpkeepStopsItAndTheNextPassFinishesIt() async throws {
         let ids = try await readInOrder(["Made-up electricity bill", "Made-up electricity bill, second"])
         try addRule(.to, "Max Mustermann", "Car")
@@ -258,7 +275,7 @@ struct RuleSuggestionTests {
             "Made-up electricity bill", "Made-up electricity bill, second", "Made-up car insurance letter",
         ])
         try addRule(.from, "Kestrel", "Other")
-        try addRule(.to, "Max Mustermann", "Car")
+        try addRule(.from, "Lichtwerke", "Car")
         h.model.topicAnswer = #"{"topic": "Fines"}"#
         let gate = TopicGate(h.model)
         let sorter = gatedSorter(gate)
@@ -301,7 +318,7 @@ struct RuleSuggestionTests {
         let topics = TopicList.starter
         func target(_ folder: String, suggested: String?) -> RuleSuggestion.Target {
             RuleSuggestion.target(
-                of: SortingRule(kind: .from, name: "Made-up", folder: FolderPath(path: folder)!), suggested: suggested, topics: topics, folders: folders
+                of: FolderPath(path: folder)!, suggested: suggested, topics: topics, folders: folders
             )
         }
         #expect(target("car/kestrel", suggested: "Car/Insurance") == .folder("Car/Kestrel"))
@@ -313,6 +330,20 @@ struct RuleSuggestionTests {
         #expect(target("Work", suggested: "Car") == .folder("Work"))
         #expect(target("Work/Norvik GmbH", suggested: "Work/Norvik GmbH/Expenses") == .folder("Work/Norvik GmbH/Expenses"))
         #expect(target("Work/Norvik GmbH", suggested: "Work/Other GmbH/Payroll") == .askTopic(in: FolderPath(path: "Work/Norvik GmbH")!, topics: topics.workTopics))
+    }
+
+    @Test func aDoorToAFolderWithoutTopicsKeepsAPickInsideElseAsksAmongItsOwnFolders() throws {
+        let folders = ["Example Ventures UG", "Example Ventures UG/Steuer", "Example Ventures UG/Verträge", "Garden", "Other", "Other/Kestrel"]
+        func target(_ folder: String, suggested: String?) -> RuleSuggestion.Target {
+            RuleSuggestion.target(of: FolderPath(path: folder)!, suggested: suggested, topics: .starter, folders: folders)
+        }
+        let company = FolderPath(path: "Example Ventures UG")!
+        #expect(target("Example Ventures UG", suggested: "Example Ventures UG/steuer") == .folder("Example Ventures UG/steuer"))
+        #expect(target("Example Ventures UG", suggested: "Example Ventures UG/Unknown") == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Example Ventures UG", suggested: "Car/Insurance") == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Example Ventures UG", suggested: nil) == .askTopic(in: company, topics: ["Steuer", "Verträge"]))
+        #expect(target("Garden", suggested: "Garden/Tools") == .folder("Garden"), "No folders of its own: the folder")
+        #expect(target("Other", suggested: "Other/Kestrel") == .folder("Other"), "Old sender folders are no places")
     }
 }
 

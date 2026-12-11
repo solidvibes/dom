@@ -13,7 +13,7 @@ settings:
     SWIFT_VERSION: "5.0"
     ARCHS: arm64
     ONLY_ACTIVE_ARCH: NO
-    DOM_VERSION: "1.1.0"
+    DOM_VERSION: "1.2.0"
 packages:
   DomCore:
     path: Packages/DomCore

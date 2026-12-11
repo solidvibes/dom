@@ -17,6 +17,7 @@ struct FilingSection: View {
     let move: (FolderPath) -> Void
     @State private var isPicking = false
     @State private var isMoving = false
+    @State private var ruleDraft: RuleDraft?
 
     private var isInInbox: Bool { item.folder == DomFolder.inboxName }
 
@@ -53,7 +54,7 @@ struct FilingSection: View {
                     )
                 }
                 if let rule = model.suggestingRule(for: item) {
-                    Text("Suggested by your rule: \(rule.title)")
+                    Text("Suggested by your rule: \(rule.summary)")
                         .font(.subheadline)
                         .foregroundStyle(DomTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -64,8 +65,13 @@ struct FilingSection: View {
                         .foregroundStyle(DomTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if details.readByRule != nil {
+                    muted("Named by your rule, not read by the AI.")
+                }
+                hint(in: folder?.path)
             } else {
                 LabeledContent("Folder") { Text(FolderPath.display(of: item.folder)).foregroundStyle(DomTheme.muted) }
+                hint(in: FolderPath(path: item.folder))
                 if let suggestion = model.placement.moveSuggestion(for: item) {
                     Button { move(suggestion.path) } label: {
                         Label(
@@ -97,7 +103,8 @@ struct FilingSection: View {
                 .sheet(isPresented: $isMoving) {
                     FolderPicker(
                         suggestion: isInInbox ? model.placement.suggestion(for: item) : model.placement.moveSuggestion(for: item),
-                        selection: Binding(get: { FolderPath(path: item.folder) }, set: { if let path = $0 { move(path) } })
+                        selection: Binding(get: { FolderPath(path: item.folder) }, set: { if let path = $0 { move(path) } }),
+                        action: isInInbox ? .fileHere : .moveHere
                     )
                 }
             }
@@ -109,6 +116,8 @@ struct FilingSection: View {
                     .multilineTextAlignment(.trailing)
                     .textSelection(.enabled)
             }
+            // Here, not on the hint, which goes once the rule is saved.
+            .sheet(item: $ruleDraft) { RuleSheet(draft: $0, letter: details.id) }
         } header: {
             SectionHeader(title: "Filing")
         }
@@ -125,6 +134,37 @@ struct FilingSection: View {
             }
         }
         #endif
+    }
+
+    /// After picking a folder other than Dom's: "Dom suggested Car › Insurance." (Inbox) or "Moved here from Work."
+    /// (filed by hand this session), then "Make this a rule…", which opens the rule sheet prefilled from the letter.
+    @ViewBuilder
+    private func hint(in path: FolderPath?) -> some View {
+        if let hint = model.filing.ruleHint(for: item, in: path) {
+            if isInInbox, let suggestion = model.placement.suggestion(for: item) {
+                muted("Dom suggested \(suggestion.path.display).")
+            } else if !isInInbox, let from = model.filing.placedFrom(item), from != DomFolder.inboxName {
+                muted("Moved here from \(FolderPath.display(of: from)).")
+            }
+            Button {
+                ruleDraft = model.filing.ruleDraft(for: item, hint: hint)
+            } label: {
+                Label("Make this a rule…", systemImage: "plus.circle")
+                    .foregroundStyle(DomTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens a rule for letters like this one, going to \(hint.folder.display).")
+            .accessibilityIdentifier("rule-hint")
+        }
+    }
+
+    private func muted(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(DomTheme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "Policy 40-112-993" over "Home contents insurance · Flat Lindenstraße", opening the card at that section.

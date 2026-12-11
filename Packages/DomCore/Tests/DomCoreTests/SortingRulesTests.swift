@@ -10,6 +10,15 @@ struct SortingRulesTests {
         SortingRule(kind: kind, name: name, folder: FolderPath(path: folder)!)
     }
 
+    /// Made in this order, as a file from before doors reads.
+    func ordered(_ rules: [SortingRule]) -> SortingRules {
+        SortingRules(rules: rules.enumerated().map { index, rule in
+            var rule = rule
+            rule.created = .distantPast + Double(index)
+            return rule
+        })
+    }
+
     @Test func fromFitsWholeWordsOneWayOnly() {
         let hkv = rule(.from, "HKV", "Car/Insurance")
         #expect(hkv.fits("HKV Versicherungen"))
@@ -41,12 +50,12 @@ struct SortingRulesTests {
     }
 
     @Test func namesAreCleaned() {
-        #expect(rule(.from, "  HKV\n\tGroup ", "Car").name == "HKV Group")
-        #expect(rule(.from, String(repeating: "x", count: 80), "Car").name.count == 60)
+        #expect(rule(.from, "  HKV\n\tGroup ", "Car").fromOrTo?.name == "HKV Group")
+        #expect(rule(.from, String(repeating: "x", count: 80), "Car").fromOrTo?.name.count == 60)
     }
 
     @Test func theFirstMatchWinsAndToLooksAtTheAddressee() {
-        let rules = SortingRules(rules: [
+        let rules = ordered([
             rule(.to, "Example Ventures", "Example Ventures"),
             rule(.from, "Finanzamt", "Bank & Tax"),
             rule(.from, "Finanzamt Köln", "Car"),
@@ -57,29 +66,15 @@ struct SortingRulesTests {
         #expect(rules.firstMatch(sender: "Tax office", senderFull: "Finanzamt Berlin", addressee: nil, folders: folders)?.folder.path == "Bank & Tax")
     }
 
-    @Test func letterHeadFitsFromAndToRulesInOrder() {
-        let rules = SortingRules(rules: [
-            rule(.from, "HKV", "Vehicle/Insurance"),
-            rule(.to, "Example Ventures", "Example Ventures"),
-            rule(.from, "Finanzamt", "Bank & Tax"),
-        ])
-        let head = "Finanzamt Köln\nExample Ventures GmbH\nMusterstraße 1\nHKV renewal notice"
-        #expect(rules.firstMatch(letterHead: head, folders: folders)?.folder.path == "Example Ventures")
-        #expect(rules.firstMatch(letterHead: "Finanzamt Köln\nNotice", folders: folders)?.folder.path == "Bank & Tax")
-        #expect(rules.firstMatch(letterHead: "Lichtwerke\nElectricity bill", folders: folders) == nil)
-        #expect(SortingRules().firstMatch(letterHead: head, folders: folders) == nil)
-    }
-
     @Test func letterHeadIsTheStartOfTheText() {
         let text = String(repeating: "a ", count: LetterHead.length) + "Finanzamt"
         #expect(LetterHead.head(of: text).count == LetterHead.length)
-        let rules = SortingRules(rules: [rule(.from, "Finanzamt", "Bank & Tax")])
-        #expect(rules.firstMatch(letterHead: LetterHead.head(of: text), folders: folders) == nil)
+        #expect(rule(.from, "Finanzamt", "Bank & Tax").fit(text: text, number: nil, guess: true) == .no)
         #expect(LetterHead.head(of: "Finanzamt") == "Finanzamt")
     }
 
     @Test func aRuleWhoseTopFolderIsGoneIsSkipped() {
-        let rules = SortingRules(rules: [
+        let rules = ordered([
             rule(.from, "HKV", "Vehicle/Insurance"),
             rule(.from, "HKV", "car/Insurance"),
         ])
@@ -97,11 +92,13 @@ struct SortingRulesTests {
         #expect(rules.fromRule(forSender: "HKV Versicherungen") == nil)
     }
 
-    @Test func theFingerprintFollowsTheRulesAndTheirOrder() {
+    @Test func theFingerprintFollowsTheDoorsNotTheOrderTheyWereRead() {
         let a = rule(.from, "HKV", "Car/Insurance")
         let b = rule(.to, "Example Ventures", "Example Ventures")
-        #expect(SortingRules(rules: [a, b]).fingerprint == SortingRules(rules: [a, b]).fingerprint)
-        #expect(SortingRules(rules: [a, b]).fingerprint != SortingRules(rules: [b, a]).fingerprint)
+        #expect(SortingRules(rules: [a, b]).fingerprint == SortingRules(rules: [b, a]).fingerprint)
+        var labelled = a
+        labelled.then.labels = ["Car"]
+        #expect(SortingRules(rules: [labelled, b]).fingerprint != SortingRules(rules: [a, b]).fingerprint)
         var moved = a
         moved.folder = FolderPath(path: "Car")!
         #expect(SortingRules(rules: [moved, b]).fingerprint != SortingRules(rules: [a, b]).fingerprint)
