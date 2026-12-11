@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- On the Mac, the first window opens tall enough that the welcome screens fit without scrolling.
 - Dom now suggests Gemma 4 12B as the model that reads, and reads with it when installed unless you chose another.
 - Folders you made yourself, like a company's Steuer folder, are places Dom may pick, and a top folder without topics keeps letters in itself instead of inventing topics named after companies.
 - A paper dated over a year ago gets no to-do, To pay mark or appointment unless it prints a deadline still ahead; the iPhone's early pay and object chips follow the same rule.
