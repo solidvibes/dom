@@ -7,10 +7,12 @@ struct ReadAgainStatusTests {
     let other = DocumentID(hex: String(repeating: "2e", count: 32))!
     let now = Date(timeIntervalSince1970: 1_793_481_243)
 
-    func letter(readAgain: Date? = nil, failed: ReadAgainFailure? = nil, rereadAt: Date? = nil) -> DocumentDetails {
+    func letter(
+        readAgain: Date? = nil, failed: ReadAgainFailure? = nil, rereadAt: Date? = nil, state: DocumentState = .filed, addedAt: Date? = nil
+    ) -> DocumentDetails {
         var details = DocumentDetails(
-            id: id, state: .filed, folder: "Work", fileName: "Made-up letter.pdf", fileSize: 1,
-            originalFileName: "Scan.pdf", addedAt: now
+            id: id, state: state, folder: state == .reading ? "Inbox" : "Work", fileName: "Made-up letter.pdf", fileSize: 1,
+            originalFileName: "Scan.pdf", addedAt: addedAt ?? now
         )
         details.readAgain = readAgain
         details.readAgainFailed = failed
@@ -69,5 +71,56 @@ struct ReadAgainStatusTests {
         #expect(text(letter(rereadAt: now.addingTimeInterval(-60)), nil) == "Read again just now")
         #expect(text(letter(rereadAt: now.addingTimeInterval(-ReadAgainStatus.doneFor)), nil) == nil)
         #expect(text(letter(), heartbeat(minutesAgo: 1)) == nil)
+    }
+
+    var fifteenMinutesAgo: Date { now.addingTimeInterval(-ReadAgainStatus.patience) }
+
+    @Test func aFirstReadSaysNothingAndOffersNoReadAgainForFifteenMinutes() {
+        let fresh = letter(state: .reading, addedAt: now.addingTimeInterval(-14 * 60))
+        #expect(ReadAgainStatus(fresh, heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now) == nil)
+        #expect(!ReadAgainStatus.canAsk(fresh, heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now))
+    }
+
+    @Test func aFirstReadStuckForFifteenMinutesSaysWhyAndOffersReadAgain() {
+        let stuck = letter(state: .reading, addedAt: fifteenMinutesAgo)
+        #expect(text(stuck, heartbeat(minutesAgo: 1)) == "Not read yet: Dom on your Mac hasn't picked it up in 15 minutes.")
+        #expect(text(stuck, heartbeat(minutesAgo: 1, queue: [id]))
+            == "Not read yet: it has been in line on your Mac for over 15 minutes.")
+        #expect(text(stuck, heartbeat(minutesAgo: 1, reading: other, queue: [other, id])) == nil, "Busy with another letter")
+        #expect(text(stuck, nil) == "Not read yet: Dom on your Mac hasn't been seen yet.")
+        #expect(text(stuck, heartbeat(minutesAgo: 31))?.hasPrefix("Not read yet: Dom on your Mac hasn't been seen since ") == true)
+        #expect(ReadAgainStatus.canAsk(stuck, heartbeat: heartbeat(minutesAgo: 1), now: now))
+        #expect(ReadAgainStatus.canAsk(stuck, heartbeat: nil, now: now))
+    }
+
+    @Test func aLetterBeingReadNowIsNeverStuck() {
+        let long = letter(state: .reading, addedAt: now.addingTimeInterval(-3_600))
+        let readingIt = heartbeat(minutesAgo: 0, reading: id, queue: [id])
+        #expect(ReadAgainStatus(long, heartbeat: readingIt, now: now) == nil)
+        #expect(!ReadAgainStatus.canAsk(long, heartbeat: readingIt, now: now))
+    }
+
+    @Test func tryAgainOnAStuckFirstReadWaitsItsOwnFifteenMinutes() {
+        let asked = letter(readAgain: now.addingTimeInterval(-60), state: .reading, addedAt: now.addingTimeInterval(-3_600))
+        #expect(ReadAgainStatus(asked, heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now) == .waiting(ahead: 0))
+        #expect(!ReadAgainStatus.canAsk(asked, heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now))
+        let again = letter(readAgain: fifteenMinutesAgo, state: .reading, addedAt: now.addingTimeInterval(-3_600))
+        #expect(ReadAgainStatus(again, heartbeat: heartbeat(minutesAgo: 1), now: now) == .stalled(.notPickedUp, firstRead: true))
+        #expect(ReadAgainStatus.canAsk(again, heartbeat: heartbeat(minutesAgo: 1), now: now))
+    }
+
+    @Test func aRequestWaitingFifteenMinutesIsOfferedAgain() {
+        let waiting = letter(readAgain: fifteenMinutesAgo)
+        #expect(text(waiting, heartbeat(minutesAgo: 1, queue: [id]))
+            == "Not read again yet: it has been in line on your Mac for over 15 minutes.")
+        #expect(ReadAgainStatus.canAsk(waiting, heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now))
+        #expect(text(waiting, heartbeat(minutesAgo: 1, reading: other, queue: [other, id]))?.hasPrefix("In line to be read again.") == true)
+        #expect(!ReadAgainStatus.canAsk(letter(readAgain: now), heartbeat: heartbeat(minutesAgo: 1, queue: [id]), now: now))
+    }
+
+    @Test func readAgainIsOfferedOnAReadLetterAndAfterAFailure() {
+        #expect(ReadAgainStatus.canAsk(letter(), heartbeat: nil, now: now))
+        #expect(ReadAgainStatus.canAsk(letter(rereadAt: now), heartbeat: nil, now: now))
+        #expect(ReadAgainStatus.canAsk(letter(failed: .notFound, state: .reading), heartbeat: nil, now: now))
     }
 }

@@ -22,7 +22,7 @@ struct ReadAgainTests {
             id: try DocumentID.of(fileAt: url), state: state, folder: folderName, fileName: Self.statement,
             fileSize: Int64(text.utf8.count), originalFileName: "Scan.pdf", addedAt: Harness.today.addingTimeInterval(-86_400)
         )
-        details.done = state == .needsLook ? Done() : Done(renamed: true, tagged: true, reminder: true, event: true)
+        details.done = state == .needsLook || state == .reading ? Done() : Done(renamed: true, tagged: true, reminder: true, event: true)
         details.needsLookReason = state == .needsLook ? .modelTimeout : nil
         details.sender = "Musterbank"
         details.type = "Payslip"
@@ -150,6 +150,53 @@ struct ReadAgainTests {
         #expect(h.toDo.reminders.count == 1)
         #expect(h.toDo.events.count == 1)
         #expect(h.model.calls.count == 1)
+    }
+
+    @Test func letterNotReadYetMovedOutOfInboxIsReadWhereItIs() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Work", state: .reading)
+        await h.sorter().sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(details.sender == "Lichtwerke")
+        #expect(details.readAgain == nil)
+        #expect(details.state == .ready)
+        #expect(details.folder == "Work")
+        #expect(details.fileName == Self.statement)
+        #expect(details.done == Done(renamed: true, tagged: true, reminder: true, event: true))
+        #expect(try names(h, in: "Work") == [Self.statement])
+        #expect(h.toDo.reminders.isEmpty)
+        #expect(h.toDo.events.isEmpty)
+    }
+
+    @Test func letterNotReadYetInInboxIsReadOnceAndNamedOnce() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Inbox", state: .reading)
+        let sorter = h.sorter()
+        await sorter.sortInbox()
+        await sorter.sortInbox()
+
+        let details = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(details.state == .ready)
+        #expect(details.readAgain == nil)
+        #expect(details.fileName == Harness.sortedName)
+        #expect(try h.inboxNames() == [Harness.sortedName])
+        #expect(h.toDo.reminders.count == 1)
+        #expect(h.model.calls.count == 1, "The first read answers the request")
+    }
+
+    @Test func letterNotReadYetWhoseFileChangedIsReadOnceAsANewLetter() async throws {
+        let h = try Harness()
+        let before = try letter(h, in: "Inbox", state: .reading)
+        try Data("Made-up electricity bill, €84.20 due 15.11.2026, marked up".utf8)
+            .write(to: h.folder.inbox.appending(path: Self.statement))
+        await h.sorter().sortInbox()
+
+        #expect(h.model.calls.count == 1, "Only the new bytes are read")
+        #expect(try h.inboxNames() == [Harness.sortedName])
+        let old = try #require(try DetailsStore(folder: h.folder).read(before.id))
+        #expect(old.state == .reading)
+        #expect(old.readAgain == Self.asked)
     }
 
     @Test func letterThatNeededALookPastItsDueDateGetsNoToDo() async throws {

@@ -68,6 +68,8 @@ public actor Sorter {
     private var passSyncing: [DocumentID] = []
     /// Letters this pass will read, for the apps; each leaves the heartbeat's queue once it no longer waits.
     private var queue: [DocumentID] = []
+    /// Inbox letters this pass reads for the first time; a request on any other letter not read yet goes through Read again.
+    private var firstReads: Set<DocumentID> = []
     private var reading: DocumentID?
     private var readAgainWait = ReadAgainWait()
     /// The fingerprint of the rules last applied to ready Inbox letters; `nil` after a restart, so the first pass checks them.
@@ -170,7 +172,9 @@ public actor Sorter {
         let states = await readiness.check(files)
         let ready = zip(files, states).filter { $0.1 == .ready }.map(\.0)
         filesWaiting = ready.count < files.count
-        queue = ready.filter(needsReading).compactMap(waitingID) + askedToReadAgain().map(\.id)
+        let firstRead = ready.filter(needsReading).compactMap(waitingID)
+        firstReads = Set(firstRead)
+        queue = firstRead + askedToReadAgain().map(\.id)
         passTotal = queue.count
         beat()
 
@@ -552,6 +556,9 @@ public actor Sorter {
         ready.needsLookReason = nil
         ready.pageCount = text.pageCount
         ready.readAt = now()
+        // A Read again asked while it waited for this first read is answered by it.
+        ready.readAgain = nil
+        ready.readAgainFailed = nil
         ready.apply(result)
         if result.reminderOff { ready.reminderOff = true }
         if result.readByRule == nil {
@@ -729,8 +736,10 @@ public actor Sorter {
 
     // MARK: Read again
 
+    /// Never a letter this pass reads for the first time, so it is read once; a letter not read yet that this pass
+    /// doesn't read (moved out of Inbox, only a placeholder) goes through Read again.
     private func isAskedToReadAgain(_ details: DocumentDetails) -> Bool {
-        details.readAgain != nil && details.state != .reading
+        details.readAgain != nil && !firstReads.contains(details.id)
     }
 
     /// Oldest request first.
@@ -746,7 +755,10 @@ public actor Sorter {
         for details in askedToReadAgain() {
             let url = recordedURL(details)
             let placeholder = CloudPlaceholder.placeholderURL(for: url)
-            if exists(url) {
+            if exists(url), details.state == .reading, (try? idCache.id(for: url)) != details.id {
+                // Not read yet and its file now holds other bytes: those are read as a new letter, so this one waits.
+                stalled(details, .notFound)
+            } else if exists(url) {
                 found.append((details, url))
             } else if exists(placeholder) {
                 found.append((details, placeholder))

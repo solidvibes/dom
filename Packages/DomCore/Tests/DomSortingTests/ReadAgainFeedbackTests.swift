@@ -102,6 +102,23 @@ struct ReadAgainFeedbackTests {
         #expect(after.readAgainFailed == .notDownloaded)
     }
 
+    @Test func aLetterNotReadYetWhoseFileNeverDownloadsGivesUpAfter15Minutes() async throws {
+        let h = try Harness()
+        let before = try readAgainTests.letter(h, in: "Inbox", state: .reading, placeholder: true)
+        let clock = TestClock()
+        let sorter = sorter(h, clock: clock)
+        for minutes in [0, 5, 10, 15] {
+            clock.now = Harness.today.addingTimeInterval(Double(minutes) * 60)
+            await sorter.sortInbox()
+        }
+
+        let after = try details(h, before.id)
+        #expect(after.readAgain == nil)
+        #expect(after.readAgainFailed == .notDownloaded)
+        #expect(after.state == .reading)
+        #expect(h.model.calls.isEmpty)
+    }
+
     @Test func aMacThatSleptStartsTheWaitAgain() async throws {
         let h = try Harness()
         let before = try readAgainTests.letter(h, in: "Bank & Tax", placeholder: true)
