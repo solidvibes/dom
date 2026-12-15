@@ -130,14 +130,6 @@ struct GemmaBuiltInTests {
         #expect(BuiltInModel.reading(own: .qwen3, ownComplete: false, qwen3Complete: false) == nil)
     }
 
-    @Test func qwen3GoesOnlyAfterGemmasFirstValidAnswer() {
-        #expect(!BuiltInModel.removesQwen3(own: .gemma4, ownComplete: false, ownAnswered: false))
-        #expect(!BuiltInModel.removesQwen3(own: .gemma4, ownComplete: true, ownAnswered: false))
-        #expect(!BuiltInModel.removesQwen3(own: .gemma4, ownComplete: false, ownAnswered: true))
-        #expect(BuiltInModel.removesQwen3(own: .gemma4, ownComplete: true, ownAnswered: true))
-        #expect(!BuiltInModel.removesQwen3(own: .qwen3, ownComplete: true, ownAnswered: true), "Qwen3 is this Mac's own")
-    }
-
     @Test func aValidAnswerIsAJSONObject() {
         #expect(BuiltInModel.isValidAnswer(#"{"folder":"Home","title":"Invoice"}"#))
         #expect(BuiltInModel.isValidAnswer("{}"))
@@ -148,9 +140,9 @@ struct GemmaBuiltInTests {
         #expect(BuiltInModel.isValidAnswer(FakeModel.answer))
     }
 
-    @Test func theReaderIsSetToGemmaOnceItReads() {
-        let reading = BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true)
-        #expect(ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: nil, builtIn: reading ?? .gemma4) == BuiltInModel.gemma4.id)
+    @Test func theReaderIsSetToGemmaOnceItReads() throws {
+        let reading = try #require(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true))
+        #expect(ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: nil, builtIn: reading) == BuiltInModel.gemma4.id)
     }
 
     @Test func theRouterSendsEachBuiltInModelToItsOwnReader() async throws {

@@ -58,7 +58,8 @@ final class ReaderModel {
     private(set) var download: ModelDownload = .idle
     /// This Mac's own built-in model (Gemma 4, or Qwen3 4B with 8 GB of memory or less) has every file.
     private(set) var ownModelReady: Bool
-    /// Qwen3 4B from before, on a Mac whose own model is Gemma 4: it reads until Gemma has answered once.
+    /// Qwen3 4B from before, on a Mac whose own model is Gemma 4: it reads until Gemma is complete and goes once Gemma
+    /// has answered.
     private(set) var qwen3Ready: Bool
     /// The model built into Dom that reads now: downloaded into the app's own container, run with MLX.
     var readingBuiltIn: BuiltInModel? {
@@ -229,8 +230,8 @@ final class ReaderModel {
         )
     }
 
-    /// Downloads the built-in model into the app's container, after the person confirmed its name and size.
-    /// Offered only while nothing else on this Mac can read, so reading uses it as soon as it is there.
+    /// Downloads this Mac's own built-in model into the app's container, after the person confirmed its name and size.
+    /// Offered while nothing else on this Mac can read, or beside a Qwen3 4B from before; reading uses it once it is there.
     func getBuiltInModel() {
         guard !builtInDownload.isDownloading else { return }
         builtInDownload = .downloading(nil)
@@ -349,10 +350,12 @@ final class ReaderModel {
                 self?.show(status)
             }
         }
-        let validAnswers = builtInReader.validAnswers
-        Task { [weak self] in
-            for await _ in validAnswers {
-                self?.retireQwen3()
+        if qwen3 != nil {
+            let validAnswers = builtInReader.validAnswers
+            Task { [weak self] in
+                for await _ in validAnswers {
+                    self?.retireQwen3()
+                }
             }
         }
         // Ollama is asked first, so the first letter goes to the model Dom's order picks.
@@ -364,11 +367,10 @@ final class ReaderModel {
         }
     }
 
-    /// Removes Qwen3 4B once this Mac's own model is complete and gave a valid answer, so it works here.
+    /// Removes Qwen3 4B after this Mac's own model gave a valid answer, so it works here. Not when that model was
+    /// removed while it read.
     private func retireQwen3() {
-        guard let qwen3, !qwen3Retired,
-            BuiltInModel.removesQwen3(own: builtIn, ownComplete: ownModelReady, ownAnswered: true)
-        else { return }
+        guard let qwen3, !qwen3Retired, ownModelReady else { return }
         qwen3Retired = true
         qwen3Ready = false
         Task {

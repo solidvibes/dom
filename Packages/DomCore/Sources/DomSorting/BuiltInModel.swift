@@ -93,11 +93,6 @@ public struct BuiltInModel: Equatable, Sendable {
         return qwen3Complete ? .qwen3 : nil
     }
 
-    /// Qwen3 4B's files go only once this Mac's own model is a different one, is complete and gave one valid answer.
-    public static func removesQwen3(own: BuiltInModel, ownComplete: Bool, ownAnswered: Bool) -> Bool {
-        own != .qwen3 && ownComplete && ownAnswered
-    }
-
     /// An answer counts as valid when it is a JSON object, as the reader's schema asks.
     public static func isValidAnswer(_ answer: String) -> Bool {
         guard case .object = try? JSONDecoder().decode(JSONValue.self, from: Data(answer.utf8)) else { return false }
