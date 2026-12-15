@@ -17,9 +17,13 @@ actor BuiltInReader: DocumentReading {
     private let files: ModelFiles
     private var container: ModelContainer?
     private var unloadTask: Task<Void, Never>?
+    private let validAnswer: AsyncStream<Void>.Continuation
+    /// One element per valid answer, so the reader model knows this model works here.
+    nonisolated let validAnswers: AsyncStream<Void>
 
     init(files: ModelFiles) {
         self.files = files
+        (validAnswers, validAnswer) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     func installedModels() async throws -> [String] {
@@ -62,6 +66,7 @@ actor BuiltInReader: DocumentReading {
         keepLoadedForAWhile()
         try Task.checkCancellation()
         guard let answer else { throw OllamaError.timeout }
+        if BuiltInModel.isValidAnswer(answer) { validAnswer.yield() }
         return answer
     }
 
