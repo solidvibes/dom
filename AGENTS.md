@@ -16,7 +16,7 @@ Everything about the project lives in `docs/`. Start at `docs/README.md`. Why it
 - Apple's apps keep their data (Reminders, Calendar, Contacts); Dom shows and writes, never keeps a copy.
 - Everything in English: file names, folders, to-dos.
 - Clean and simple; capture now, sort later.
-- Premium feel: Apple-award polish, native animations, Liquid Glass, haptics. Look: Warm Studio (warm paper, ink text and buttons, flat cards, Dom blue #0066CC only as the to-do dot and selection, a first-page picture on letter cards); values in `docs/design/system.md`, screens in `docs/design/screens.md`
+- Premium feel: Apple-award polish, native animations, Liquid Glass, haptics. Look: moving from Warm Studio to Dieter Rams × Trade Republic × OpenAI × Apple, screen by screen (decision 2026-12-16-new-look: neutral black, white and soft greys, bold titles and numbers, lots of space, one clear button, Dom blue #0066CC only as the to-do dot and selection); values in `docs/design/system.md`, screens in `docs/design/screens.md`
 
 <!-- solidvibes:begin audience -->
 <!-- solidvibes:generated from sv 0.1.12 (setup/templates/AGENTS.md). Made by solidvibes init; changes between these markers are replaced the next time it runs. -->
