@@ -67,6 +67,31 @@ struct FolderEditorTests {
         #expect(try Data(contentsOf: f.folder.rulesURL) == Data("not json".utf8))
     }
 
+    @Test func renameKeepsTheFolderOnTheOnlineList() throws {
+        let f = try DomFixture()
+        let store = ReadingChoiceStore(folder: f.folder)
+        try store.write(ReadingChoice(reader: .mistral, excludedFolders: ["Health", "Car"]))
+        try FolderEditor(folder: f.folder).rename("Car", to: "Vehicle")
+        #expect(store.read()?.excludedFolders == ["Health", "Vehicle"])
+        try FolderEditor(folder: f.folder).rename("Apartment", to: "Home")
+        #expect(store.read()?.excludedFolders == ["Health", "Vehicle"])
+    }
+
+    @Test func renamingHealthKeepsHealthOnTheList() throws {
+        let f = try DomFixture()
+        let store = ReadingChoiceStore(folder: f.folder)
+        try store.write(ReadingChoice(reader: .claude))
+        try FolderEditor(folder: f.folder).rename("Health", to: "Doctors")
+        #expect(store.read()?.excludedFolders == ["Doctors", "Health"])
+    }
+
+    @Test func aListStillComingFromICloudStopsTheRename() throws {
+        let f = try DomFixture()
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: f.folder.readingChoiceURL))
+        #expect(throws: ReadingChoiceStoreError.waitingForICloud) { try FolderEditor(folder: f.folder).rename("Car", to: "Vehicle") }
+        #expect(try f.folder.folderNames().contains("Car"))
+    }
+
     @Test func renameNeverReplacesAFolder() throws {
         let f = try DomFixture()
         try f.file("Car", "My own notes.pdf")

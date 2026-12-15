@@ -206,13 +206,13 @@ Input: the household choice, this device (iPhone or Mac, named reader or not), w
 Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`/`Seams.swift` neighbours, so in sequence) → **P5a** → **P5b** → then **P6a → P6b** in parallel with **P7** → **P8**. P7 and P8 start only after new-look Phase 1 is merged. Each phase is one PR. Checks: the contract's "changed" set while building; **full before merging P1 (folders), P2, P3, P5a, P6a, P6b (sorting) and the last phase**. Mac screens: builds + a run of Dom Test on the Mac + screenshots (DomUITests are iOS-only).
 
 ### P1 — Choice, gate, claims · risk: sends data to another service (the gate decides what may leave)
-1. `ReaderKind`, `ReadingChoice`, store; tests.
-2. `OnlineGate` in its order; stems; tests on made-up letters incl. false positives and a missing Health folder.
-3. `ReadClaim` with `Coordinated.create`, release, conflict versions (earliest wins), freshness; tests.
-4. `InboxWriter.beforeMove`; `ReadWith.place`; `ReaderState.needsKey`.
-5. `FolderEditor` rename hook; test.
-6. `dom-folder.md`, dom-folder rule.
-7. Checks: fast; full before merge.
+- [x] 1. `ReaderKind`, `ReadingChoice`, store; tests.
+- [x] 2. `OnlineGate` in its order; stems; tests on made-up letters incl. false positives and a missing Health folder.
+- [x] 3. `ReadClaim` with `Coordinated.create`, release, conflict versions (earliest wins), freshness; tests.
+- [x] 4. `InboxWriter.beforeMove`; `ReadWith.place`; `ReaderState.needsKey`.
+- [x] 5. `FolderEditor` rename hook; test.
+- [x] 6. `dom-folder.md`, dom-folder rule.
+- [ ] 7. Checks: fast; full before merge.
 
 ### P2 — Online readers and keys · risk: sends data to another service, secrets
 1. `OnlineMessages` + `OnlineSchema.strict` + enum cap; tests (made-up letters only).
@@ -311,6 +311,16 @@ Agent's defaults, **owner to confirm at the morning gate**:
 - A2. Open at login stays on the first-open reading page as one row (not in the mockup; without it the Mac stops reading after a restart).
 - A3. Online readers get the same prompt and folder choices as local ones; quality is checked by the owner.
 - A4. Removing the chosen provider's key falls back to Apple's AI on that device, else Dom's own AI.
+
+## Deviations
+P1 (coder's calls, file formats as in decisions 4 and 5):
+- `InboxWriter.write(named:into:_:beforeMove:)`: `beforeMove` is `(URL) -> Void`, not throwing, and comes after `make`. A throw would lose the scan (the temp file is removed); the caller notes in the closure whether its claim was written.
+- Claims live in `ReadClaimStore` (in `ReadClaim.swift`): `find(id)` → `.claim(winner)` / `.downloading` / `.none`; released claims are left out before the earliest wins, and a conflict version not yet on this device means `.downloading`. `create` returns `false` when a file or placeholder is there. `release(claim, for:)` throws `ReadClaimError.notOwnClaim` unless the file holds exactly that claim. A released claim's file still blocks `create`, so P5a reads `create == false` with `find == .none` as "no claim: read".
+- `ReadPlace` (`iPhone` / `mac`) is one enum for `ReadWith.place` and `ReadClaim.device`.
+- `reading.json` conflict versions: the one changed last wins (`ConflictVersions.mergeAndResolve`). Claims' conflicts are never resolved.
+- The rename hook is two steps, so an excluded folder is never off the list: `ReadingChoiceStore.addRenamed` before the move (throws only while the file is still coming from iCloud, which stops the rename), `removeRenamed` after. Renaming Health keeps Health on the list as well, so the health words keep applying ("even if renamed"); Settings shows it missing until the person removes it.
+- The gate spells umlauts out (`ä` → `ae`, `ß` → `ss`) instead of dropping the dots, so "Ärztin" and "Aerztin" both match; it also joins words split by a hyphen at a line end and collapses white space ("residence\npermit"). `OnlineGate.check` takes the certain walk's folder as input (`Doors` is in `DomSorting`); P5a passes `Doors.certain(text:).path.folder`.
+- `ReaderState.needsKey` also needed an Inbox line (`ReaderLineView`, exhaustive switch): "The chosen AI needs your key on <Mac>. Add it in Settings there." P7 may reword it.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

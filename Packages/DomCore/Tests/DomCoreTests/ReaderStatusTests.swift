@@ -19,7 +19,7 @@ struct ReaderStatusTests {
 
     @Test(arguments: [
         ReaderState.idle, .reading(current: 2, total: 5), .cannotReachModel, .chooseModel, .modelNotInstalled,
-        .onlineModel, .paused, .off, .cannotOpenFolder,
+        .onlineModel, .needsKey, .paused, .off, .cannotOpenFolder,
     ])
     func everyStateRoundTrips(state: ReaderState) throws {
         let (folder, temp) = try folder()

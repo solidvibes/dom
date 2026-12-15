@@ -9,6 +9,7 @@ public struct ReaderLine: Equatable, Sendable {
         case chooseModel
         case modelNotInstalled
         case onlineModel
+        case needsKey
         /// This Mac's own state only.
         case cannotOpenFolder
         case paused
@@ -57,6 +58,7 @@ public struct ReaderLine: Equatable, Sendable {
         case .chooseModel: return waiting > 0 ? line(.chooseModel) : nil
         case .modelNotInstalled: return waiting > 0 ? line(.modelNotInstalled) : nil
         case .onlineModel: return waiting > 0 ? line(.onlineModel) : nil
+        case .needsKey: return waiting > 0 ? line(.needsKey) : nil
         case .paused: return waiting > 0 ? line(.paused) : nil
         case .off: return waiting > 0 ? line(.off) : nil
         }
@@ -66,7 +68,7 @@ public struct ReaderLine: Equatable, Sendable {
 /// Settings › Reading on your Mac, "AI model answers": whether the reader's model answered when it last looked.
 public enum ModelAnswers: Equatable, Sendable {
     case yes
-    /// Why not: `cannotReachModel`, `chooseModel`, `modelNotInstalled` or `onlineModel`.
+    /// Why not: `cannotReachModel`, `chooseModel`, `modelNotInstalled`, `onlineModel` or `needsKey`.
     case no(ReaderState)
     case notKnown
 
@@ -79,6 +81,7 @@ public enum ModelAnswers: Equatable, Sendable {
         case .chooseModel?: return .no(.chooseModel)
         case .modelNotInstalled?: return .no(.modelNotInstalled)
         case .onlineModel?: return .no(.onlineModel)
+        case .needsKey?: return .no(.needsKey)
         case .paused, .off, .cannotOpenFolder, nil: return .notKnown
         }
     }

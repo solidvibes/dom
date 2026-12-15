@@ -51,6 +51,8 @@ struct ReaderLineView: View {
             return "The chosen AI model isn't on \(mac) any more. Choose another in Settings › Reading \(there)."
         case .onlineModel:
             return "The chosen model runs online, so \(app) sends it nothing. Choose one that runs on \(mac)."
+        case .needsKey:
+            return "The chosen AI needs your key on \(mac). Add it in Settings \(there)."
         case .cannotOpenFolder:
             return "\(app) can't open your \(Flavor.current.folderName) folder on this Mac. Choose it again in Settings."
         case .paused:

@@ -85,15 +85,19 @@ public enum InboxWriter {
         return target
     }
 
-    /// `make` writes the file at a temporary URL; it is then moved into Inbox under `name`. Returns where it landed.
+    /// `make` writes the file at a temporary URL; `beforeMove` sees it there (to claim the letter before it lands), then
+    /// it is moved into Inbox under `name`. Returns where it landed.
     @discardableResult
-    public static func write(named name: String, into folder: DomFolder, _ make: (URL) throws -> Void) throws -> URL {
+    public static func write(
+        named name: String, into folder: DomFolder, _ make: (URL) throws -> Void, beforeMove: (URL) -> Void = { _ in }
+    ) throws -> URL {
         let temp = FileManager.default.temporaryDirectory.appending(path: "Dom-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temp) }
         let name = safeName(name)
         let file = temp.appending(path: name, directoryHint: .notDirectory)
         try make(file)
+        beforeMove(file)
         return try FileMover.move(file, to: folder.inbox.appending(path: name, directoryHint: .notDirectory))
     }
 

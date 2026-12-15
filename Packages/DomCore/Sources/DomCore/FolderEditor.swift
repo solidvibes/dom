@@ -42,12 +42,14 @@ public struct FolderEditor {
     private let store: DetailsStore
     private let topics: TopicStore
     private let rules: RuleStore
+    private let readingChoice: ReadingChoiceStore
 
     public init(folder: DomFolder) {
         self.folder = folder
         store = DetailsStore(folder: folder)
         topics = TopicStore(folder: folder)
         rules = RuleStore(folder: folder)
+        readingChoice = ReadingChoiceStore(folder: folder)
     }
 
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "DomCore", category: "topics")
@@ -84,9 +86,10 @@ public struct FolderEditor {
         return path
     }
 
-    /// Renames a top folder (a coordinated move that never replaces), moves its topics and rules to the new name, and points
-    /// the details of every document inside it or its subfolders at the new path. Ready letters in Inbox that
-    /// suggested the old folder or one below it now suggest the new path (on the Mac their folder tag too).
+    /// Renames a top folder (a coordinated move that never replaces), moves its topics, rules and place on the list of
+    /// folders online AIs may not read to the new name (that list first: the rename fails rather than leave the folder
+    /// off it), and points the details of every document inside it or its subfolders at the new path. Ready letters in
+    /// Inbox that suggested the old folder or one below it now suggest the new path (on the Mac their folder tag too).
     /// Returns the cleaned new name.
     @discardableResult
     public func rename(_ oldName: String, to newName: String) throws -> String {
@@ -96,6 +99,7 @@ public struct FolderEditor {
         guard newName != oldName else { return newName }
         // A change of case only ("car" → "Car") finds the same folder on a case-insensitive disk.
         guard !exists(newName) || newName.lowercased() == oldName.lowercased() else { throw FolderEditorError.nameTaken }
+        try readingChoice.addRenamed(from: oldName, to: newName)
         try Coordinated.move(url(of: oldName), to: url(of: newName))
         do {
             try topics.renameArea(oldName, to: newName)
@@ -108,6 +112,11 @@ public struct FolderEditor {
             } catch {
                 Self.log.notice("rules: 1 folder rename not written")
             }
+        }
+        do {
+            try readingChoice.removeRenamed(from: oldName, to: newName)
+        } catch {
+            Self.log.notice("reading: 1 old folder name kept")
         }
         for var details in try store.all() {
             if let moved = Self.renamed(details.folder, from: oldName, to: newName) {

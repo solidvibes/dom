@@ -99,13 +99,32 @@ public struct OriginalImage: Codable, Equatable, Sendable {
     }
 }
 
+/// The device that read a letter or claimed it.
+public enum ReadPlace: String, Codable, Sendable {
+    case iPhone, mac
+}
+
 public struct ReadWith: Codable, Equatable, Sendable {
     public var model: String
     public var ocr: Bool
+    /// Where it was read; `nil` for letters read before it was written, or a place this build doesn't know.
+    public var place: ReadPlace?
 
-    public init(model: String, ocr: Bool) {
+    public init(model: String, ocr: Bool, place: ReadPlace? = nil) {
         self.model = model
         self.ocr = ocr
+        self.place = place
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case model, ocr, place
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        model = try values.decode(String.self, forKey: .model)
+        ocr = try values.decode(Bool.self, forKey: .ocr)
+        place = try? values.decodeIfPresent(ReadPlace.self, forKey: .place)
     }
 }
 

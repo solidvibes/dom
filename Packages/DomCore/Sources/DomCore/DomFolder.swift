@@ -65,6 +65,16 @@ public struct DomFolder: Sendable, Equatable {
         fileRequestsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }
 
+    /// `.dom/reading.json`: the household's choice of AI. Written through `ReadingChoiceStore`.
+    public var readingChoiceURL: URL { dataFolder.appending(path: "reading.json", directoryHint: .notDirectory) }
+
+    /// `.dom/claims/`: which device reads each new letter, one file per letter. Created once, never deleted.
+    public var claimsFolder: URL { dataFolder.appending(path: "claims", directoryHint: .isDirectory) }
+
+    public func claimURL(for id: DocumentID) -> URL {
+        claimsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
+    }
+
     public func detailsURL(for id: DocumentID) -> URL {
         dataFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }
