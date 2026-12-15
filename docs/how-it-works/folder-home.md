@@ -48,6 +48,10 @@ One card per thing (decision `2026-12-01-folder-things.md`, which replaced facts
 - Each subfolder row shows its own rules muted under its name ("From Kestrel or Has 40112993").
 - **Use company topics** (decision `2026-12-08-sorting-quality.md`): on the page of a top folder an addressee (To) rule points at, when that folder never had topics, a row under the subfolders, "Use company topics", with muted "Tax, Accounting, Bank, Registry & Legal, Contracts, Invoices & Receipts". One tap adds the six to the folder's topic list and says "Added 6 topics to <folder>. A topic's folder is made when you file a letter into it." The row is gone once topics exist; never shown for Work, Other or a folder whose topics you removed.
 
+### Sentence rules on folder pages
+**Status:** Planned (plan `docs/plans/2026-12-16-rules-map.md`).
+- What goes here lists rules as sentences; **Add rule** replaces Add a condition and opens the sentence sheet with this folder set.
+
 ### Folder notes ("What's in here")
 **Status:** Built (decision of 2026-12-04, "numbers decide", Phase 5).
 - One short note per folder (up to 150 characters, one line), typed only by you; Dom never drafts or changes one. A folder can have a note when it is a top folder, a topic of an area (`Car › Insurance`), an employer folder (`Work › Norvik GmbH`) or a Work topic, which is one note shared by every employer: the folder home of `Work › Norvik GmbH › Payroll` shows and edits it, saying "For Payroll in every employer". Other subfolders (made in Finder) have none.

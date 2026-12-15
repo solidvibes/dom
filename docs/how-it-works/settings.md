@@ -27,6 +27,14 @@ Rules, topics and the Mac sorter were invisible. Settings shows them and lets yo
 - A To rule wins a tie with a From rule at the same level, since who a letter is for outranks who sent it; there is no list order (`2026-12-07-rules-follow-folders.md`).
 - A number one of your cards knows is a rule on its folder, listed with your rules.
 
+### Rules map and sentence rules
+**Status:** Planned (plan `docs/plans/2026-12-16-rules-map.md`; decision `2026-12-16-rules-map-and-sentences.md`).
+- Every rule reads as a sentence: "Letters from Finanzamt", "Letters for Stojanov Ventures", "Letters that mention Grundsteuer". Older parts read the same way ("Invoice letters from Kestrel", "Letters from HKV over €100.00 to pay"). Numbers show in capitals ("HRB 12345"), several words in quotes ("Letters that mention “Steuer ID”"); sentences on one line join with " · ".
+- **Suggested** offers only From and For ideas; the sender + type idea goes.
+- **Rule sheet**: the sentence on top, then "Letters" with up to three parts, From, For (the name on the address) and Mentions (words or a number), "Go to", "And then" (Labels, Mark as paid, No reminder; File as-is when Mentions is set) and one button, "Add rule" or "Save". A saved rule's Type, Amount or Payment still works and shows as a part that can be removed, not added, under "Older rule parts still work. You can remove them, not add them." A rule opened and saved without changes stays exactly as it was.
+- **Mac, Settings › Sorting › Rules** (replaces Scheme): Inbox on the left, lines to every top folder, lines on to every subfolder. Each folder card shows its rules as sentences or "No rule · the AI decides". "+ Add rule" shows on hover, on keyboard focus and to VoiceOver, and makes a rule on that folder. A click shows the folder's rules and their flags in a side panel and its path from Inbox in Dom blue.
+- These lines replace the Scheme, Rule sheet and Sorting rules lines above when built.
+
 ## Do / Don't
 - Nothing in Settings deletes a folder or a letter.
 - The iPhone never changes the Mac's reading settings (model, wait, login); they stay on the Mac.
