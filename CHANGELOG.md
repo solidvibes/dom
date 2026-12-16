@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Settings › Reading lists every AI with its state, takes your Mistral or Claude key and sets which folders online AIs may read.
 - Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key.
 - On Macs with more than 8 GB of memory, the AI built into Dom is now Gemma 4, and it replaces Qwen3 4B once it has read a letter.
 - Dom has a new neutral look: white and black with soft greys.

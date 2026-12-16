@@ -266,14 +266,14 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 5. Checks: changed (`-only-testing:DomUITests/PhoneReadingTests -only-testing:DomUITests/InboxFlowTests`); full before merge.
 
 ### P7 — Settings › Reading · risk: secrets (key entry), sends data (turns it on, sets folders)
-1. `ReadingSettings` per platform; state chips; selection in Dom blue; the "no key here" row.
-2. `KeySheet` with the household and folders lines.
-3. `OnlineFoldersView` with Me papers switch and missing folders.
-4. `SettingsView` call sites; fold/delete old reading rows.
-5. Explain remove-key line.
-6. UI tests (iPhone) + Mac run and screenshots (light, dark, largest text on iPhone).
-7. Docs, CHANGELOG.
-8. Checks: changed (`-only-testing:DomUITests/ReadingSettingsTests -only-testing:DomUITests/SettingsTests -only-testing:DomUITests/ExplainTests -only-testing:DomUITests/AccessibilityAuditTests`; macOS builds).
+- [x] 1. `ReadingSettings` per platform; state chips; selection in Dom blue; the "no key here" row.
+- [x] 2. `KeySheet` with the household and folders lines.
+- [x] 3. `OnlineFoldersView` with Me papers switch and missing folders.
+- [x] 4. `SettingsView` call sites; fold/delete old reading rows.
+- [x] 5. Explain remove-key line.
+- [ ] 6. UI tests (iPhone) + Mac run and screenshots (light, dark, largest text on iPhone).
+- [x] 7. Docs, CHANGELOG.
+- [x] 8. Checks: changed (`-only-testing:DomUITests/ReadingSettingsTests -only-testing:DomUITests/SettingsTests -only-testing:DomUITests/ExplainTests -only-testing:DomUITests/AccessibilityAuditTests`; macOS builds).
 
 ### P8 — First open on the Mac · risk: secrets (key entry), sends data (the choice)
 1. `ReadingSetupView` rewrite; Continue writes the choice, names this Mac the reader, starts the download only for Dom's own AI.
@@ -371,6 +371,20 @@ P5b (coder's calls):
 - `ReadingEngine.choose` and `.model` deleted; `available`, `offersDownload`, `ollamaModel` and `guide` stay for the Model menu and guide.
 - `ReaderModel` sends the Sorter only a changed `SorterSettings` (each update starts a pass). The menu adds "Reads with <name>" under the state.
 - Type-checking: the macOS builds of Dom and Dom Test with `-IDEBuildingContinueBuildingAfterErrors=YES` compile every Swift file of both app targets; only the MLX Metal steps fail (no Metal Toolchain here).
+
+
+P7 (Settings › Reading):
+- Picking Mistral or Claude always opens the key page first, also when the key is already here (Claude's from Explain: "Read with Claude", no field), so what leaves, the household line and the folders are seen before any text goes out. Picking it there makes it the choice.
+- Removing a key is a "Your keys" section (shown only with a key saved) with Remove… and a question; for the chosen AI the question says online reading stops and which AI takes over. An `OptionRow` is one button, so it can't hold a second one.
+- The key page is presented by `SettingsView` (`ReadingSettings(keyFor:)`): a `.sheet` inside a list section closed the whole Settings sheet on the iPhone. The field isn't focused on open, so the keyboard doesn't cover what leaves.
+- The folder line on the key page reads the list as it is ("…except Health and Me papers"), not fixed words. Cost lines: Mistral "Less than a cent a letter", Claude "About 1 to 2 cents a letter" (decision 20).
+- `choose(.builtIn)` / `chooseOllama` also write `macReader`, so the iPhone's "Your Mac" picks the Mac's own AI again. Apple's AI can't be picked on a device where it's "Not on this Mac/iPhone".
+- The iPhone keeps the Mac's read-only state under "Your Mac" (status, last letter, model, answers, Mac); "No: Ollama isn't running" became "No: can't reach the AI".
+- `ExplainModel.hasKey` reads `ReadingChoiceModel`'s key state, so a key removed in Reading shows in Explain at once; Dom Test's fake keys are set up in one place (`ReadingChoiceModel`, `-DomExplainFake`, `-DomExplainNoKey`, new `-DomMistralKey`).
+- `ModelSetup.swift` and `OllamaGuide.swift` stay until P8: the old first-run page still uses them; P8 rewrites it and deletes them.
+- The mockup's "Reads right after you scan" on the iPhone rows waits for P6b (the iPhone doesn't read before it); P7 says "Only the letter's text goes out." / "On this iPhone, built in.". P6b can add it.
+- Review fixes: reading.json changes are written one at a time (`lastWrite`), so two quick changes never read the same file and the second never gets lost; Explain's footer says a Claude key also reads the household's letters while Claude is the choice; Remove buttons are 44 pt with the visible word in their VoiceOver names.
+- Mac: no local run or screenshots (no Metal Toolchain on the build Mac). The Mac app was type-checked with a scratch project that stubs `BuiltInReader` (MLX left out); CI "app · Mac" builds it for real.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

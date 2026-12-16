@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed). Planned: the iPhone reading, Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`), set to Ollama or Dom's own AI by a pick in the Mac's Model menu, and otherwise changed by editing `reading.json`; Explain's key is Claude's key.
+**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), and Settings › Reading on the Mac and the iPhone (every AI, the key page, the folder list). Planned: the iPhone reading and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`) and changed in Settings › Reading; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
@@ -55,8 +55,9 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 - An install from before this change sees the same question once on each Mac, with its current reader selected.
 
 ### Settings › Reading
-- **Mac**: "Which AI reads your letters" lists every AI, always, each with its state: Dom's own AI (Ready · Remove…, Download, Downloading 40 %), Apple's AI (Ready, Turn on Apple Intelligence, Not on this Mac), Ollama (Running with its model menu, Not running · Open Ollama, Not on this Mac), Mistral and Claude (Add key…, Key added). Dom blue marks the one chosen. An online AI chosen without a key on this device says "Chosen · no key on this Mac. Letters here are read with Dom's own AI." Under it, while an online AI is chosen: "Online AIs may read", "All folders, except:" the list, + Folder. Then the switch, the wait for an answer, and Reminders and Calendar, as before.
+- **Mac**: "Which AI reads your letters" lists every AI, always, each with its state: Dom's own AI (Ready · Remove…, Download, Downloading 40 %), Apple's AI (Ready, Turn on Apple Intelligence, Not on this Mac), Ollama (Running with its model menu, Not running · Open Ollama, Not on this Mac), Mistral and Claude (Add key…, Key added). Dom blue marks the one chosen. An online AI chosen without a key on this device says "Mistral is chosen · no key on this Mac" and "Letters here are read with Gemma 4." (whichever local AI reads), with Add Key…. Under it, while an online AI is chosen: "Online AIs may read", "All folders, except:" the list, + Folder. Then the switch, the wait for an answer, and Reminders and Calendar, as before.
 - **iPhone**: "Reading": Mistral, Claude, Apple's AI ("On this iPhone") and Your Mac (its reader and name, "Dom's own AI on MacBook Air"), each with its state; "The same choice on your Mac. Change it here or there." The folder list as on the Mac.
+- Picking Mistral or Claude opens its key page first, also when the key is already here, so what leaves, who it reads for and which folders go online are seen before any text does. Details: `settings.md`.
 - A key added in Reading or in Explain is the same key.
 
 ## Do / Don't

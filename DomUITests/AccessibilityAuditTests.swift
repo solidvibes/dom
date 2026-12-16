@@ -184,6 +184,23 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit()
     }
 
+    /// Settings › Reading and the Mistral key page, in light, then in dark.
+    func testReadingSettings() throws {
+        for dark in [false, true] {
+            if dark { relaunchInDark() }
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            let mistral = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mistral,")).firstMatch)
+            XCTAssertTrue(mistral.waitForExistence(timeout: 5))
+            try audit()
+            mistral.tap()
+            XCTAssertTrue(element("Add your Mistral key").waitForExistence(timeout: 5))
+            try audit()
+            app.buttons["Cancel"].tap()
+            app.buttons["Done"].tap()
+        }
+    }
+
     func testFoldersAndFolder() throws {
         tab("Folders").tap()
         let apartment = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apartment")).firstMatch
@@ -342,7 +359,7 @@ final class AccessibilityAuditTests: XCTestCase {
             try FileManager.default.removeItem(at: file)
         }
         app.launch()
-        XCTAssertTrue(app.staticTexts["All sorted."].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("All sorted.").waitForExistence(timeout: 10))
         try audit()
     }
 
