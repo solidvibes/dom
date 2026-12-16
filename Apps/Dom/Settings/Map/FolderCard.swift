@@ -31,7 +31,7 @@ struct FolderCard: View {
         }
         .padding(12)
         .frame(width: Self.width, alignment: .leading)
-        .background(DomTheme.paper, in: shape)
+        .background(DomTheme.surface, in: shape)
         .overlay {
             if isSelected {
                 shape.strokeBorder(DomTheme.accent, lineWidth: 2)
@@ -80,7 +80,7 @@ struct FolderCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .focusable()
         .focused($focus, equals: .card)
-        .onKeyPress(.return) {
+        .onKeyPress(keys: [.return, .space]) { _ in
             select()
             return .handled
         }
@@ -117,7 +117,7 @@ struct FolderCard: View {
                 .foregroundStyle(DomTheme.ink)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 28)
-                .background(DomTheme.surface, in: .capsule)
+                .background(DomTheme.paper, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)

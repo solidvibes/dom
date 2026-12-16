@@ -9,6 +9,7 @@ import SwiftUI
 /// this view only draws it.
 struct RulesMapView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var map: RulesMap?
     @State private var selected: FolderPath?
     @State private var chosenThing: String?
@@ -41,10 +42,10 @@ struct RulesMapView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let map, !map.things.isEmpty {
                     ThingsToCheck(things: map.things, chosen: chosenThing) { thing in
-                        chosenThing = thing.id
                         guard let node = map.node(for: thing.door.folder) else { return }
-                        selected = node.folder
-                        withAnimation(.snappy) { proxy.scrollTo(node.id, anchor: .center) }
+                        select(node.folder)
+                        chosenThing = thing.id
+                        withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(node.id, anchor: .center) }
                     }
                 }
                 HStack(alignment: .top, spacing: 0) {
@@ -58,11 +59,11 @@ struct RulesMapView: View {
                     if let selectedNode {
                         Divider().overlay(DomTheme.line)
                         MapPanel(
-                            node: selectedNode, close: { selected = nil }, edit: open,
+                            node: selectedNode, close: { select(nil) }, edit: open,
                             add: { editing = RuleDraft(folder: selectedNode.folder) }, addIdea: add, decline: decline
                         )
                         .frame(width: 300)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     }
                 }
                 .animation(.snappy, value: selected)
@@ -71,19 +72,20 @@ struct RulesMapView: View {
         .padding(24)
         .task(id: inputs) {
             let inputs = inputs
-            map = await Task.detached {
+            let built = await Task.detached {
                 RulesMap(
                     doors: inputs.doors, ideas: inputs.ideas, folders: inputs.folders, unmade: inputs.unmade,
                     itemFolders: inputs.itemFolders, results: inputs.results
                 )
             }.value
+            if !Task.isCancelled { map = built }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             fullKeyboardAccess = NSApp.isFullKeyboardAccessEnabled
         }
         .onKeyPress(.escape) {
             guard selected != nil else { return .ignored }
-            selected = nil
+            select(nil)
             return .handled
         }
         .sheet(item: $editing) { RuleSheet(draft: $0) }
@@ -153,7 +155,7 @@ struct RulesMapView: View {
                         FolderCard(
                             node: node, isSelected: selectedNode?.id == node.id,
                             fullKeyboardAccess: fullKeyboardAccess,
-                            select: { selected = node.folder },
+                            select: { select(node.folder) },
                             add: { editing = RuleDraft(folder: node.folder) }
                         )
                         .mapAnchor(node.id)
@@ -170,6 +172,12 @@ struct RulesMapView: View {
     }
 
     // MARK: Actions
+
+    /// A folder chosen on the map (or none): a flag chosen in Things to check no longer shows as selected.
+    private func select(_ folder: FolderPath?) {
+        selected = folder
+        chosenThing = nil
+    }
 
     /// The owner's rule opens in the rule sheet; a card's rule opens its card.
     private func open(_ door: SortingRule) {
@@ -279,11 +287,12 @@ private struct MapPanel: View {
             .accessibilityElement(children: .combine)
             HStack(spacing: 6) {
                 Button("Add") { addIdea(idea) }
+                    .buttonStyle(PrimaryButtonStyle())
                     .accessibilityLabel("Add \(idea.rule.summary)")
                 Button("No thanks") { decline(idea) }
+                    .buttonStyle(SecondaryButtonStyle(onCard: true, isMain: true))
                     .accessibilityLabel("No thanks to \(idea.rule.summary)")
             }
-            .controlSize(.small)
         }
         .padding(.vertical, 4)
     }
