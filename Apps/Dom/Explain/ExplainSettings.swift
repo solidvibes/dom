@@ -14,7 +14,7 @@ struct ExplainSettings: View {
 
     var body: some View {
         @Bindable var explain = model.explain
-        Section {
+        DomSection("Explain letters") {
             Toggle("Explain with Claude", isOn: $explain.isOn)
                 .foregroundStyle(DomTheme.ink)
                 .frame(minHeight: 44)
@@ -43,12 +43,9 @@ struct ExplainSettings: View {
                 .foregroundStyle(DomTheme.ink)
                 .frame(minHeight: 44)
             }
-        } header: {
-            SectionHeader(title: "Explain letters")
         } footer: {
             footer(isOn: explain.isOn)
         }
-        .domRows()
     }
 
     @ViewBuilder
@@ -95,7 +92,6 @@ struct ExplainSettings: View {
                 Text("Sends one letter's text to Claude (Anthropic) when you tap Send. Your details are taken out first.")
             }
         }
-        .foregroundStyle(DomTheme.muted)
     }
 
     private func save() {
