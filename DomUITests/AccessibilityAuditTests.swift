@@ -26,7 +26,10 @@ final class AccessibilityAuditTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// In light, then in dark.
     func testInbox() throws {
+        try audit()
+        relaunchInDark()
         try audit()
     }
 
@@ -161,7 +164,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["List"].tap()
     }
 
-    /// Settings, a rule being changed, and a folder's topics.
+    /// Settings, a rule being changed, and a folder's topics; then Settings again in dark.
     func testSettings() throws {
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
@@ -174,6 +177,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
+        try audit()
+        relaunchInDark()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
     }
 
@@ -392,6 +399,15 @@ final class AccessibilityAuditTests: XCTestCase {
             .press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
         let expanded = expectation(for: NSPredicate(format: "value == %@", "Expanded"), evaluatedWith: grabber)
         wait(for: [expanded], timeout: 5)
+    }
+
+    /// The same folder copy again, in dark mode (Dom Test's `-DomDark`).
+    private func relaunchInDark() {
+        app.terminate()
+        app.launchArguments += ["-DomDark", "YES"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ready to file")).firstMatch
+            .waitForExistence(timeout: 10))
     }
 
     /// Dom's own bar, not the hidden system one.

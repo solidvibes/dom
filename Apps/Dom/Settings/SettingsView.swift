@@ -26,7 +26,7 @@ struct SettingsView: View {
         NavigationStack {
             settings
                 .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(.large)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
@@ -56,6 +56,7 @@ struct SettingsView: View {
                     calendars
                     ExplainSettings()
                 }
+                .listStyle(.insetGrouped)
                 .domList()
                 #endif
             }
@@ -96,12 +97,17 @@ struct SettingsView: View {
                 }
             }
             Tab("General", systemImage: "gearshape") {
-                page {
+                Form {
                     general
                     gettingFilesIn
                     calendars
                     ExplainSettings()
                 }
+                .formStyle(.grouped)
+                .domList()
+                .toggleStyle(.switch)
+                .frame(width: 520)
+                .frame(minHeight: 420)
             }
         }
     }
@@ -282,29 +288,15 @@ struct SettingsView: View {
     // MARK: Topics
 
     private var topics: some View {
-        Section {
+        DomSection("Topics", footer: "Dom suggests a folder's topics when it sorts a letter.") {
             ForEach(model.library?.folderNames ?? [], id: \.self) { area in
                 NavigationLink {
                     TopicsView(area: area)
                 } label: {
-                    HStack {
-                        Label(area, systemImage: "folder")
-                            .foregroundStyle(DomTheme.ink)
-                        Spacer()
-                        Text(topicCount(area))
-                            .foregroundStyle(DomTheme.muted)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .frame(minHeight: 44)
+                    DomRow(area, value: topicCount(area), systemImage: "folder")
                 }
             }
-        } header: {
-            SectionHeader(title: "Topics")
-        } footer: {
-            Text("Dom suggests a folder's topics when it sorts a letter.")
-                .foregroundStyle(DomTheme.muted)
         }
-        .domRows()
     }
 
     private func topicCount(_ area: String) -> String {
@@ -345,14 +337,13 @@ struct SettingsView: View {
     }
 
     private var general: some View {
-        Section {
+        DomSection {
             OpenAtLoginRow(loginItem: model.reading.loginItem)
         }
-        .domRows()
     }
 
     private var gettingFilesIn: some View {
-        Section {
+        DomSection("Getting files in") {
             LabeledContent {
                 Button("Open…") { ShareSettings.open() }
                     .accessibilityLabel("Open Share settings")
@@ -367,10 +358,7 @@ struct SettingsView: View {
                 Text("Open With and the Dock")
                 Text("Right-click › Open With, or drop files on \(Flavor.current.appName) in the Dock.")
             }
-        } header: {
-            SectionHeader(title: "Getting files in")
         }
-        .domRows()
     }
     #else
     private var reading: some View {
@@ -427,31 +415,17 @@ struct SettingsView: View {
     // MARK: Upcoming
 
     private var calendars: some View {
-        Section {
+        DomSection("Upcoming") {
             Button {
                 choosingCalendars = true
             } label: {
-                HStack {
-                    Label("Calendars and lists", systemImage: "calendar")
-                        .foregroundStyle(DomTheme.ink)
-                    Spacer()
-                    if upcoming.isLoaded {
-                        Text("\(shownCount) shown")
-                            .foregroundStyle(DomTheme.muted)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(DomTheme.muted)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                DomRow(
+                    "Calendars and lists", value: upcoming.isLoaded ? "\(shownCount) shown" : nil, systemImage: "calendar",
+                    showsChevron: true
+                )
             }
             .buttonStyle(.plain)
-        } header: {
-            SectionHeader(title: "Upcoming")
         }
-        .domRows()
     }
 
     private var shownCount: Int {

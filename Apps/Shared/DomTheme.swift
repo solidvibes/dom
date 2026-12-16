@@ -1,27 +1,27 @@
 import DomCore
 import SwiftUI
 
-/// Dom's look, Warm Studio (`docs/design/system.md`): warm paper, ink text and buttons, flat Surface cards.
-/// Ink is what you tap; Dom blue is only the to-do dot and what is selected.
-/// Contrast (WCAG), light / dark: ink on paper 17.11 / 15.90, ink on surface 15.56 / 13.86, muted on paper 5.10 / 6.00,
-/// muted on surface 4.64 / 5.23, on-primary on ink 17.11 / 15.90, ink on line 13.98 / 11.78, blue on paper 5.34 / 7.00,
-/// blue on surface 4.85 / 6.10, error on surface 5.73 / 6.99, success on surface 5.60 / 7.95, black on the TEST orange 9.55.
-/// Never muted text on line (4.17 / 4.44).
+/// Dom's look (`docs/design/system.md`, decision 2026-12-16-new-look): white and black paper, soft grey surfaces, ink text
+/// and buttons. Ink is what you tap; Dom blue is only the to-do dot and what is selected.
+/// Contrast (WCAG), light / dark: ink on paper 19.80 / 19.29, ink on surface 18.18 / 15.63, muted on paper 5.07 / 7.31,
+/// muted on surface 4.66 / 5.93, on-primary on ink 19.80 / 19.29, ink on line 15.77 / 12.80, blue on paper 5.57 / 8.00,
+/// blue on surface 5.11 / 6.48, on-accent on blue 5.57 / 8.00, error on surface 5.30 / 6.03, success on surface 4.93 / 8.42,
+/// black on the TEST orange 9.55. Never muted text on line (4.04 / 4.85).
 enum DomTheme {
-    static let paper = Color(light: 0xFBFAF8, dark: 0x161412)
-    static let surface = Color(light: 0xF2EFEA, dark: 0x24211E)
-    static let line = Color(light: 0xE8E3DC, dark: 0x322D29)
-    static let ink = Color(light: 0x1A1714, dark: 0xF2EEE8)
-    static let muted = Color(light: 0x716A63, dark: 0x9A928A)
-    static let onPrimary = Color(light: 0xFBFAF8, dark: 0x161412)
+    static let paper = Color(light: 0xFFFFFF, dark: 0x000000)
+    static let surface = Color(light: 0xF5F5F7, dark: 0x1C1C1E)
+    static let line = Color(light: 0xE5E5EA, dark: 0x2C2C2E)
+    static let ink = Color(light: 0x0A0A0A, dark: 0xF5F5F7)
+    static let muted = Color(light: 0x6E6E73, dark: 0x98989D)
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x000000)
     static let accent = Color(light: 0x0066CC, dark: 0x4DA3FF)
-    static let onAccent = Color(light: 0xFFFFFF, dark: 0x161412)
-    static let error = Color(light: 0xB42318, dark: 0xFF8A7A)
-    static let success = Color(light: 0x276B43, dark: 0x6CC995)
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x000000)
+    static let error = Color(light: 0xC4261D, dark: 0xFF6961)
+    static let success = Color(light: 0x1F7A3D, dark: 0x30D158)
     /// A chip on a Surface card. A chip on Paper uses Surface.
-    static let chip = Color(light: 0xFBFAF8, dark: 0x161412)
-    static let thumbnailPaper = Color(light: 0xFFFFFF, dark: 0x2E2A26)
-    static let thumbnailLines = Color(light: 0xD9D3CB, dark: 0x45403A)
+    static let chip = Color(light: 0xFFFFFF, dark: 0x000000)
+    static let thumbnailPaper = Color(light: 0xFFFFFF, dark: 0x2C2C2E)
+    static let thumbnailLines = Color(light: 0xD1D1D6, dark: 0x48484A)
     static let testBadge = Color(hex: 0xFF9500)
     /// The selected tab's pill.
     static let tabPill = line
@@ -194,6 +194,12 @@ struct Chip: View {
         case toDo
         /// A date that has passed, or a paid letter: muted words.
         case past
+        /// Ready: `checkmark.circle` in Success before ink words.
+        case good
+        /// Needs something: `exclamationmark.circle` in Error before ink words.
+        case attention
+        /// Working ("Downloading 40 %"): a small spinner before ink words.
+        case busy
     }
 
     @ScaledMetric(relativeTo: .subheadline) private var horizontal: CGFloat = 12
@@ -207,11 +213,27 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if style == .toDo {
+            switch style {
+            case .toDo:
                 Circle()
                     .fill(DomTheme.accent)
                     .frame(width: dot, height: dot)
                     .accessibilityHidden(true)
+            case .good:
+                Image(systemName: "checkmark.circle")
+                    .foregroundStyle(DomTheme.success)
+                    .accessibilityHidden(true)
+            case .attention:
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(DomTheme.error)
+                    .accessibilityHidden(true)
+            case .busy:
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(DomTheme.ink)
+                    .accessibilityHidden(true)
+            case .plain, .past:
+                EmptyView()
             }
             if let systemImage {
                 Image(systemName: systemImage)
@@ -226,6 +248,7 @@ struct Chip: View {
         .padding(.horizontal, horizontal)
         .padding(.vertical, vertical)
         .background(DomTheme.chip, in: .capsule)
+        .accessibilityAddTraits(style == .busy ? .updatesFrequently : [])
     }
 
     /// "→ Work › Norvik GmbH", or "→ New · Work › Norvik GmbH" with `folder.badge.plus` when filing makes the folder;
