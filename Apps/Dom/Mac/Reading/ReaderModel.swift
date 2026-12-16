@@ -61,9 +61,11 @@ final class ReaderModel {
     /// Qwen3 4B from before, on a Mac whose own model is Gemma 4: it reads until Gemma is complete and goes once Gemma
     /// has answered.
     private(set) var qwen3Ready: Bool
+    /// Gemma 4 failed to load or answer here since Dom opened, so Qwen3 4B reads.
+    private(set) var gemmaFailed = false
     /// The model built into Dom that reads now: downloaded into the app's own container, run with MLX.
     var readingBuiltIn: BuiltInModel? {
-        BuiltInModel.reading(own: builtIn, ownComplete: ownModelReady, qwen3Complete: qwen3Ready)
+        BuiltInModel.reading(own: builtIn, ownComplete: ownModelReady, ownFailed: gemmaFailed, qwen3Complete: qwen3Ready)
     }
     var builtInReady: Bool { readingBuiltIn != nil }
     private(set) var builtInDownload: ModelDownload = .idle
@@ -95,6 +97,8 @@ final class ReaderModel {
     @ObservationIgnored private let builtInReader: BuiltInReader
     /// Qwen3 4B's files and reader on a Mac whose own model is Gemma 4; `nil` where Qwen3 is the own model.
     @ObservationIgnored private let qwen3: (files: ModelFiles, reader: BuiltInReader)?
+    /// Gemma 4 with Qwen3 4B behind it until Gemma's first valid answer; `nil` where Qwen3 is the own model.
+    @ObservationIgnored private let fallback: BuiltInFallback?
     @ObservationIgnored private var qwen3Retired = false
     @ObservationIgnored private var appliedSettings: SorterSettings?
     @ObservationIgnored private var builtInTask: Task<Void, Never>?
@@ -122,10 +126,13 @@ final class ReaderModel {
         ownModelReady = builtInFiles.isComplete
         if builtIn == .qwen3 {
             qwen3 = nil
+            fallback = nil
             qwen3Ready = false
         } else {
             let files = ModelFiles(model: .qwen3, root: models)
-            qwen3 = (files, BuiltInReader(files: files))
+            let reader = BuiltInReader(files: files)
+            qwen3 = (files, reader)
+            fallback = BuiltInFallback(own: builtInReader, qwen3: reader, qwen3Complete: { files.isComplete })
             qwen3Ready = files.isComplete
         }
         readingChoice.changed = { [weak self] in self?.applySettings() }
@@ -276,6 +283,8 @@ final class ReaderModel {
                 }
                 builtInDownload = .idle
                 ownModelReady = files.isComplete
+                fallback?.retry()
+                gemmaFailed = false
                 if ownModelReady, let qwen3 { await qwen3.reader.unload() }
                 applySettings()
                 rescan()
@@ -297,6 +306,8 @@ final class ReaderModel {
     /// Removes the built-in model and frees its space.
     func removeBuiltInModel() {
         ownModelReady = false
+        fallback?.retry()
+        gemmaFailed = false
         applySettings()
         let files = builtInFiles
         let reader = builtInReader
@@ -359,9 +370,21 @@ final class ReaderModel {
     private func start(_ folder: URL) {
         let files = builtInFiles
         var locals: [ModelRouter.Local] = [.init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader)]
-        if let qwen3 {
+        if let qwen3, let fallback {
             let qwen3Files = qwen3.files
-            locals.append(.init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader))
+            let own = builtIn
+            locals = [
+                .init(
+                    id: own.id,
+                    ready: {
+                        BuiltInModel.reading(
+                            own: own, ownComplete: files.isComplete, ownFailed: fallback.failed, qwen3Complete: qwen3Files.isComplete
+                        ) == own
+                    },
+                    reader: fallback
+                ),
+                .init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader),
+            ]
         }
         let apple = AppleReader()
         let mistralKey = readingChoice.mistralKey
@@ -389,11 +412,20 @@ final class ReaderModel {
                 self?.show(status)
             }
         }
-        if qwen3 != nil {
+        if let fallback {
             let validAnswers = builtInReader.validAnswers
             Task { [weak self] in
                 for await _ in validAnswers {
                     self?.retireQwen3()
+                }
+            }
+            let failures = fallback.failures
+            let gemma = builtInReader
+            Task { [weak self] in
+                for await _ in failures {
+                    self?.gemmaFailed = true
+                    self?.applySettings()
+                    await gemma.unload()
                 }
             }
         }

@@ -19,6 +19,9 @@ struct ReaderMenu: View {
             if let name = reader.readerName {
                 Text("Reads with \(name)")
             }
+            if let fallback = reader.fallbackWords {
+                Text(fallback)
+            }
             if !reader.needsLook.isEmpty {
                 Menu("Needs a look (\(reader.needsLook.count))") {
                     ForEach(reader.needsLook) { item in
@@ -99,6 +102,12 @@ extension ReaderModel {
         case .claude: "Claude"
         case .ollama: model
         }
+    }
+
+    /// Why Qwen3 4B reads although Gemma 4 is on this Mac.
+    var fallbackWords: String? {
+        guard gemmaFailed, readingBuiltIn == .qwen3 else { return nil }
+        return "Gemma 4 couldn't read on this Mac, so Qwen3 4B reads. \(Flavor.current.appName) tries Gemma 4 again next time it opens."
     }
 
     nonisolated static var oldSorterWords: String {
