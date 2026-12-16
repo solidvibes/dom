@@ -1,6 +1,6 @@
 ---
 name: ui-tests
-description: Use when running or changing the UI tests — DomUITests, `xcodebuild test`, `-only-testing:DomUITests/<Class>`, the simulator they run on, the test fixture in DomUITests/Fixture/Dom, `-DomReaderState`.
+description: Use when running or changing the UI tests — DomUITests, `xcodebuild test`, `-only-testing:DomUITests/<Class>`, the simulator they run on, the test fixture in DomUITests/Fixture/Dom, `-DomReaderState`, `-DomReadingFake`, `-DomImport`.
 ---
 
 # Running the UI tests
@@ -25,3 +25,4 @@ description: Use when running or changing the UI tests — DomUITests, `xcodebui
 - The fixture's Other holds the Me card (`Other/Me.md`: Alex Example, two addresses, an ID card the owner typed) and the made-up Meldebescheinigung it was filled from (`FixtureLetters.writeMe`), so Other's folder home has a card and a letter, and the Me page (`me-button`, rows `me-row`, sources `me-source`) has every group.
 - Lists only hold rows near the screen. In the folder picker an open folder's last row (`new-folder-in-<path>`) and the rule sheet's fits line (`rule-fits`) often sit below the fold, and `InboxFlowTests` keeps Recent folders between tests, which pushes the tree down: scroll to them before tapping or asserting, never just wait.
 - On a folder page a card row can start with a subfolder's name (Car's "Insurance, Kestrel …" card row above the Insurance subfolder). Match subfolders by `identifier == "subfolder"`, and cards by `card-title`; What goes here names cards too ("From your Lindenstr. 12 card").
+- iPhone reading tests (`PhoneReadingTests`) write a made-up `.dom/reading.json` (Mistral) into the fixture copy and pass `-DomReadingFake YES` (Dom Test's fake online reader: a fixed made-up answer after 3 s, `-DomReadingFakeDelay <s>` for screenshots; no network, no key). `-DomImport <path>` adds a file outside the Dom folder to Inbox as the Files picker would, after the choice is read, so it is claimed for this iPhone; only into the `-DomFolderPath` fixture. Without a `reading.json` the iPhone never reads, so every other class is unchanged.

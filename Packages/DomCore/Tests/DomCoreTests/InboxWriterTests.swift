@@ -130,6 +130,22 @@ struct InboxWriterTests {
         }
     }
 
+    @Test func addDroppedShowsEachAcceptedFileBeforeItsCopyLands() throws {
+        let temp = try TempFolder()
+        let folder = try domFolder(temp)
+        let letter = try temp.file("Letter.pdf", "%PDF-1.7 made-up letter")
+        let notes = try temp.file("Notes.txt", "made-up notes")
+        var seen: [(String, InboxWriter.Kind, Bool)] = []
+        _ = InboxWriter.addDropped([letter, notes], into: folder) { file, kind in
+            let landed = FileManager.default.fileExists(atPath: folder.inbox.appending(path: file.lastPathComponent).path(percentEncoded: false))
+            seen.append((file.lastPathComponent, kind, landed))
+        }
+        #expect(seen.count == 1)
+        #expect(seen.first?.0 == "Letter.pdf")
+        #expect(seen.first?.1 == .pdf)
+        #expect(seen.first?.2 == false, "Seen before it is in Inbox")
+    }
+
     @Test func addDroppedLeavesFilesAlreadyInTheDomFolderUncounted() throws {
         let temp = try TempFolder()
         let folder = try domFolder(temp)

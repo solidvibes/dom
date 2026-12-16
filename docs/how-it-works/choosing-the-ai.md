@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed). Planned: the iPhone reading, Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`), set to Ollama or Dom's own AI by a pick in the Mac's Model menu, and otherwise changed by editing `reading.json`; Explain's key is Claude's key.
+**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), and the iPhone reads right after a scan or an import (claims, the Inbox words, "Read on…"). Planned: Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`), set to Ollama or Dom's own AI by a pick in the Mac's Model menu, and otherwise changed by editing `reading.json`; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
@@ -34,6 +34,7 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 | Apple's AI | The iPhone reads it right away, if Apple's AI is on there | The named Mac reads it |
 | Dom's own AI or Ollama | The named Mac reads it; the iPhone shows its first guess, as today | The named Mac reads it |
 
+- A letter shared through Share → Dom on the iPhone isn't claimed (the extension doesn't read): the named Mac reads it, or the iPhone when no Mac reads.
 - **Read once.** The device that starts a letter first writes a claim, `.dom/claims/<id>.json` (that device's install ID, iPhone or Mac, when), created only when none is there. The iPhone writes it before the scan lands in Inbox, and while the choice is online or Apple's AI the Mac waits 2 minutes on a new unclaimed letter, so a claim still syncing arrives first. If iCloud ever ends up with two claims, the earliest wins. The other device skips a letter with a fresh claim. An iPhone that can't read a letter after all (Apple's AI declined it) marks its claim released and leaves it for the Mac. A claim older than 30 minutes on a letter still unread lets the named Mac read it; the iPhone resumes only its own claims younger than 30 minutes on letters not yet read. If a letter is ever read twice, nothing is overwritten: it is renamed once and its details merge.
 - Claim files stay, one small file per letter.
 - **No Mac reading** (no reader seen in 30 minutes): the iPhone also claims unread Inbox letters it didn't add.

@@ -115,6 +115,8 @@ public struct SorterStatus: Equatable, Sendable {
     /// The last to-do write found no account on this Mac that takes reminders (or events).
     public var noReminderAccount = false
     public var noCalendarAccount = false
+    /// The letter being read now, for the iPhone's Inbox row.
+    public var reading: DocumentID?
 }
 
 struct SorterBlocked: Error {

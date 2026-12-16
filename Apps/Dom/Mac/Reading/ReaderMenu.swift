@@ -87,14 +87,7 @@ extension ReaderModel {
 
     /// The AI that reads new letters here now, by its plain name.
     var readerName: String? {
-        guard let model = readingModel else { return nil }
-        return switch ReaderKind(model: model) {
-        case .builtIn: [BuiltInModel.gemma4, .qwen3].first { $0.id == model }?.displayName ?? model
-        case .apple: "Apple's AI"
-        case .mistral: "Mistral"
-        case .claude: "Claude"
-        case .ollama: model
-        }
+        readingModel.map(ReaderKind.name(of:))
     }
 
     nonisolated static var oldSorterWords: String {

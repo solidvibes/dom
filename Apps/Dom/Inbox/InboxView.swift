@@ -109,7 +109,7 @@ struct InboxContent: View {
                     .listRowSeparator(.hidden)
                 }
                 if let line = model.readerLine {
-                    ReaderLineView(line: line)
+                    ReaderLineView(line: line, household: model.readingChoice.choice?.reader)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)

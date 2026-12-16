@@ -13,7 +13,7 @@ struct ScanFlowView: View {
                     onFinish: { scan in
                         guard let folder = model.folder else { return session.failed() }
                         Task {
-                            await session.save(scan, into: folder)
+                            await session.save(scan, into: folder, claim: model.readClaim)
                             await model.refresh()
                         }
                     },

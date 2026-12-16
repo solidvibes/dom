@@ -1,7 +1,5 @@
 import DomCore
-#if os(macOS)
 import DomSorting
-#endif
 import Foundation
 import Observation
 import SwiftUI
@@ -116,6 +114,12 @@ final class AppModel {
     var isImporting = false
     /// Letters whose PDF couldn't be read here (broken, locked), by item ID: tried again at the next launch.
     @ObservationIgnored private var unreadableLetters: Set<String> = []
+    /// Reads new letters on this iPhone when the household chose an online AI or Apple's AI.
+    let phoneReader: PhoneReader
+    /// Being-read letters whose claim was given up (released), by item ID: they wait for the Mac.
+    private(set) var leftForMac: Set<String> = []
+    /// Being-read letters this iPhone claimed and still reads (fresh claims), by item ID.
+    private(set) var claimedHere: Set<String> = []
     #else
     /// Reading new letters in this process, when this Mac is the named reader.
     let reading: ReaderModel
@@ -172,6 +176,8 @@ final class AppModel {
         self.defaults = defaults
         #if os(macOS)
         reading = ReaderModel(readingChoice: readingChoice)
+        #else
+        phoneReader = PhoneReader(readingChoice: readingChoice, defaults: defaults)
         #endif
         switch start {
         case .neverChosen:
@@ -187,6 +193,12 @@ final class AppModel {
         #if os(macOS)
         reading.use(library?.folder.root)
         watchShared()
+        #else
+        phoneReader.read = { [weak self] in Task { await self?.refresh() } }
+        phoneReader.use(library?.folder)
+        #endif
+        #if DOM_TEST && os(iOS)
+        importForTests()
         #endif
         #if DEBUG
         // Screenshots and UI tests open one first-run step: `-DomFirstRunStep dueDates`.
@@ -217,6 +229,21 @@ final class AppModel {
     }
     #endif
 
+    #if DOM_TEST && os(iOS)
+    /// UI tests: `-DomImport <path>` adds that file to Inbox as the Files picker would, once the household's choice is read,
+    /// so it is claimed and read on this iPhone. Only into the fixture folder given by `-DomFolderPath`.
+    private func importForTests() {
+        let defaults = UserDefaults.standard
+        guard let path = defaults.string(forKey: "DomImport"), let fixture = defaults.string(forKey: "DomFolderPath"),
+              folder?.root.standardizedFileURL == URL(filePath: fixture, directoryHint: .isDirectory).standardizedFileURL
+        else { return }
+        Task {
+            await readingChoice.refresh()
+            await addToInbox([URL(filePath: path)])
+        }
+    }
+    #endif
+
     func choose(_ url: URL) {
         let previous = library?.folder.root
         do {
@@ -234,6 +261,8 @@ final class AppModel {
             #if os(macOS)
             reading.use(url)
             Task { await takeShared() }
+            #else
+            phoneReader.use(folder)
             #endif
             if !defaults.bool(forKey: Self.firstRunDoneKey) {
                 defaults.set(true, forKey: Self.firstRunDoneKey)
@@ -287,6 +316,9 @@ final class AppModel {
                 Task { await readNewLetters() }
                 Task { await checkDoors() }
                 Task { await readingChoice.refresh() }
+                #if os(iOS)
+                if !isSample, snapshot.library.inbox.contains(where: { $0.status == .beingRead }) { phoneReader.readSoon() }
+                #endif
             } else {
                 load = .failed
             }
@@ -363,6 +395,10 @@ final class AppModel {
         let waiting = library.inbox.filter { $0.status == .beingRead && !$0.isPlaceholder && $0.url.pathExtension.lowercased() == "pdf" }
         let ids = Set(waiting.map(\.id))
         letterIDs = letterIDs.filter { ids.contains($0.key) }
+        #if os(iOS)
+        if leftForMac.contains(where: { !ids.contains($0) }) { leftForMac = leftForMac.filter { ids.contains($0) } }
+        if claimedHere.contains(where: { !ids.contains($0) }) { claimedHere = claimedHere.filter { ids.contains($0) } }
+        #endif
         firstSortKeys = firstSortKeys.filter { ids.contains($0.key) }
         findingsKeys = findingsKeys.filter { ids.contains($0.key) }
         if firstSorts.keys.contains(where: { !ids.contains($0) }) { firstSorts = firstSorts.filter { ids.contains($0.key) } }
@@ -381,6 +417,9 @@ final class AppModel {
         let knownIDs = Set(letterIDs.keys)
         for item in waiting where item.details == nil { _ = await workOutID(of: item) }
         if !Set(letterIDs.keys).isSubset(of: knownIDs) { Task { await refresh() } }
+        #if os(iOS)
+        await findClaims(waiting, in: folder)
+        #endif
         for item in waiting {
             guard folder == self.library?.folder else { return }
             guard let id = await workOutID(of: item) else { continue }
@@ -441,6 +480,39 @@ final class AppModel {
     }
 
     #if os(iOS)
+    /// Which being-read letters this iPhone reads (its own fresh claim) and which were given up: a claim file that holds
+    /// no claim any more was released by an iPhone, so the letter waits for the Mac.
+    private func findClaims(_ waiting: [LibraryItem], in folder: DomFolder) async {
+        let letters = waiting.compactMap { item in letterID(of: item).map { (item.id, $0) } }
+        let me = phoneReader.installID
+        let (left, mine) = await Task.detached { () -> (Set<String>, Set<String>) in
+            let claims = ReadClaimStore(folder: folder)
+            var left: Set<String> = [], mine: Set<String> = []
+            for (item, id) in letters {
+                switch claims.find(id) {
+                case .claim(let claim) where claim.installID == me && claim.isFresh(now: .now): mine.insert(item)
+                case .none where FileManager.default.fileExists(atPath: folder.claimURL(for: id).path(percentEncoded: false)): left.insert(item)
+                default: continue
+                }
+            }
+            return (left, mine)
+        }.value
+        guard folder == library?.folder else { return }
+        if left != leftForMac { leftForMac = left }
+        if mine != claimedHere { claimedHere = mine }
+    }
+
+    /// Being read on this iPhone: now, or next (its own fresh claim) while this iPhone can read.
+    func isReadingHere(_ item: LibraryItem) -> Bool {
+        if let reading = phoneReader.reading, letterID(of: item) == reading { return true }
+        return phoneReader.canRead && claimedHere.contains(item.id)
+    }
+
+    /// The claim a scan or an import writes before the letter lands, so this iPhone reads it; none for the sample letters.
+    var readClaim: (@Sendable (URL) -> Void)? {
+        isSample ? nil : phoneReader.claim
+    }
+
     /// Reads the whole PDF (up to 30 pages) two ways and saves its text when none is there yet, an empty one too, so it
     /// isn't read again; then the second reading from the same read, only when this device just wrote the text. Runs on
     /// in the background for a while if the app goes away meanwhile. A PDF that can't be read is left until the next launch.
@@ -566,6 +638,12 @@ final class AppModel {
         let live = reading.liveState
         let isReader = reading.isNamedReader
         #else
+        switch phoneReader.activity {
+        case .reading: return .phone(.readingOnThisIPhone)
+        case .needsKey: return .phone(.phoneNeedsKey)
+        case .waitingForAI: return .phone(.phoneCannotReachAI)
+        default: break
+        }
         let live: ReaderState? = nil
         let isReader = false
         #endif
@@ -656,7 +734,14 @@ final class AppModel {
     /// folders; the originals stay where they are. Files already in the Dom folder are left alone, so filed letters aren't read twice.
     func addToInbox(_ dropped: [URL]) async {
         guard let folder else { return }
-        let (added, skipped) = await Task.detached { InboxWriter.addDropped(dropped, into: folder) }.value
+        #if os(iOS)
+        let claim = readClaim
+        #else
+        let claim: (@Sendable (URL) -> Void)? = nil
+        #endif
+        let (added, skipped) = await Task.detached {
+            InboxWriter.addDropped(dropped, into: folder) { file, kind in if kind == .pdf { claim?(file) } }
+        }.value
         if added > 0 {
             AccessibilityNotification.Announcement(added == 1 ? "Added 1 file to Inbox" : "Added \(added) files to Inbox").post()
         }
@@ -673,7 +758,7 @@ final class AppModel {
 #if os(iOS)
 /// Background time for one piece of work, ended once: by the work, or by iOS when the time is up.
 @MainActor
-private final class BackgroundTime {
+final class BackgroundTime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init(name: String) {
