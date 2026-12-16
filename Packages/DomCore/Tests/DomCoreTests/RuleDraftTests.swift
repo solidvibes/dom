@@ -121,7 +121,7 @@ struct RuleDraftTests {
         SortingRule(id: "r2", folder: FolderPath(path: "Car")!, when: .init(sender: "Kestrel", type: "Invoice")),
         SortingRule(id: "r3", folder: FolderPath(path: "Car")!, when: .init(words: "Schaden", number: "40-112-993")),
         SortingRule(id: "r4", folder: FolderPath(path: "Car")!, when: .init(words: "4711")),
-        SortingRule(id: "r5", folder: FolderPath(path: "Car")!, when: .init(number: "4711", addressee: "Example Ventures UG", payment: .none)),
+        SortingRule(id: "r5", folder: FolderPath(path: "Car")!, when: .init(number: "4711", addressee: "Example Ventures UG", payment: SortingRule.Payment.none)),
         SortingRule(id: "r6", folder: FolderPath(path: "Car")!, when: .init(amount: .init(.over, Amount(minor: 10000, currency: "EUR")))),
     ]
 
