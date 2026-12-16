@@ -237,12 +237,12 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 5. Checks: changed (macOS builds, a run, screenshots of the download states). Owner check: the 6.8 GB download and one reading.
 
 ### P5a — Sorter · risk: sends data to another service
-1. `ReadingPlan` + tests for every row.
-2. Router by Dom ids; `localOnly`.
-3. Sorter: two readers; local-only for number, card, tidy, topic steps; claims (grace, conflict, release, stale); gate; error mapping; `kind`.
-4. The privacy test across every path; claim and gate tests.
-5. Sorter rule.
-6. Checks: changed; full before merge.
+- [x] 1. `ReadingPlan` + tests for every row.
+- [x] 2. Router by Dom ids; `localOnly`.
+- [x] 3. Sorter: two readers; local-only for number, card, tidy, topic steps; claims (grace, conflict, release, stale); gate; error mapping; `kind`.
+- [x] 4. The privacy test across every path; claim and gate tests.
+- [x] 5. Sorter rule.
+- [ ] 6. Checks: changed; full before merge.
 
 ### P5b — Mac app wiring · risk: sends data to another service, secrets
 1. `ReadingChoiceModel`.
@@ -347,6 +347,20 @@ P3 (coder's calls):
 - Errors: `AppleReaderError.refused` (guardrail, refusal, context too long, unsupported language or schema, unreadable answer) and `.notReady` (unavailable, assets missing, rate limited, another request running). A timeout is a race with `Task.sleep` that throws `OllamaError.timeout`, the one `Sorter.ask` already counts as `modelTimeout`. P5a maps the two Apple errors (refused: a failed answer, counts as an attempt; notReady: wait, no attempt).
 - A rebuilding retry sends the same system and letter messages plus the problem, never the earlier answer; Apple's reader joins all user messages into one prompt and ignores assistant messages.
 - Swift Testing can't mark a test `@available(macOS 26)` in a package that builds for macOS 15: the FoundationModels tests guard on `#available` in their bodies.
+
+P5a (coder's calls):
+- **Apple's errors:** `AppleReaderError` (`refused`, `notReady`) moved from the app into `DomSorting` (`Seams.swift`); the app's `AppleReader` throws it, so the Sorter maps it without seeing FoundationModels. Apple's model id is `ReaderKind.appleModel` in `DomSorting` (`AppleReader.id` points at it).
+- **A locked device waits:** `MistralReader`/`ClaudeReader.installedModels()` now list their id while a key is saved, locked or not (P2 listed it only while readable), so `ReadingPlan` picks the online reader and `answer()`'s `keyLocked` makes the queue wait. No key at all → not listed → the letter is read locally (decision 18); `noKey` from `answer()` (a key removed meanwhile) → `needsKey`.
+- **Unreadable claims:** `ReadClaimStore.Found` gains `.unreadable` (a claim file or conflict version that doesn't decode); the Sorter leaves the letter, never reads it as no claim. `dom-folder.md` and the dom-folder rule say so.
+- `ReadingPlan.reader(choice: ReaderKind?, place: ReadPlace, ready: Ready, gate:)`; `Ready(installed:ollamaChosen:)` is built from the full router's `installedModels()` and `choice.ollamaModel` (Gemma before Qwen3, Apple by its id, keys by the online ids, the Ollama model as `ReadingEngine.ollamaModel` picks). A `nil` reader (not chosen, or unknown to this build) reads locally. `macReader` isn't used. `ReadingPlan.localReader(place:ready:)` is the local order, for `SorterSettings.localModel`.
+- Waits: `wait(.ollama)` → `SorterActivity.waitingForOllama`; `noLocalReader`, `appleUnavailable` and `download` → `SorterActivity.noLocalReader` (`ReaderState.modelNotInstalled` in `sorter.json`). Both apps got words for `needsKey` and `noLocalReader`; P7 may reword them.
+- `ReadingEngine.available/choose/offersDownload/model` stay: the app still uses them until P5b moves `ReaderModel` to `ReadingPlan`; P5b deletes what is then unused.
+- With no `SorterSettings.choice` (Dom Sorter; Dom on the Mac until P5b) the old single-model path stays: `settings.model`, no gate, no claims, and an online id is refused (`chooseModel`), since online reading needs the household's exclusions. Number, card, tidy and topic steps go through `localReader` + `localModel` in both paths; today's apps pass the same reader and model (Dom: `ModelRouter.localOnly` over the same locals and Ollama).
+- `localModel()` refuses an online or cloud id, so those steps skip rather than reach `OnlineNotAllowed`. A topic question inside a first read with no local model: the door's folder stands.
+- Claims only on a first read; Read again (the letter has details, which the iPhone never reads) doesn't claim. Claims need the reader identity (Dom Sorter has none: no claims). The Mac's claim stays when the plan then waits (e.g. a health letter with no local reader); P6a may release it.
+- The gate's known folder for Read again is the letter's folder, or in Inbox its suggested folder. Exclusions are the settings' choice joined with `reading.json` read at the gate, so a folder kept offline on another device counts before this Mac's settings catch up.
+- The grace period sets `filesWaiting`, so the follow-up rescans every 5 s until it ends.
+- `ModelRouter`: the full `init(locals:apple:mistral:claude:ollama:)` and `ModelRouter.localOnly(locals:apple:ollama:)`; an online id with no reader set throws `OnlineNotAllowed`, Apple's id with no reader `AppleReaderError.notReady`.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

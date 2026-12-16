@@ -63,8 +63,9 @@ struct RuleUpkeep {
 
     /// The doors walked on the model's answer, the model's pick followed only where no door fits: the folder the last
     /// door leads to (a topic asked for when the pick isn't a place inside it), its mark, and the actions of every door
-    /// passed except the labels, which `labelled` adds after the number step.
-    func apply(_ doors: Doors, to result: ReadResult, text: String, model: String) async -> (result: ReadResult, path: DoorWalk.Path) {
+    /// passed except the labels, which `labelled` adds after the number step. `model` is a local one, `nil` when there
+    /// is none now: then no topic question, the door's folder stands.
+    func apply(_ doors: Doors, to result: ReadResult, text: String, model: String?) async -> (result: ReadResult, path: DoorWalk.Path) {
         let path = Self.walk(doors, text: text, result: result)
         guard let target = Self.target(path, suggested: result.suggestedFolder, doors: doors) else { return (result, path) }
         let suggestion: String
@@ -72,10 +73,13 @@ struct RuleUpkeep {
         case .folder(let found):
             suggestion = found
         case .askTopic(let parent, let list):
-            let topic = await RuleSuggestion.askTopic(
-                TopicGuessRequest(topics: list, parent: parent, in: doors.topics), sender: result.sender, type: result.type, subject: result.subject,
-                text: text, reader: reader, model: model, timeout: timeout
-            )
+            var topic: String?
+            if let model {
+                topic = await RuleSuggestion.askTopic(
+                    TopicGuessRequest(topics: list, parent: parent, in: doors.topics), sender: result.sender, type: result.type,
+                    subject: result.subject, text: text, reader: reader, model: model, timeout: timeout
+                )
+            }
             suggestion = RuleSuggestion.folder(topic, in: parent, folders: doors.folders)
         }
         var refiled = ModelAnswer.refiled(result, to: suggestion, employerArea: doors.topics.employerArea)

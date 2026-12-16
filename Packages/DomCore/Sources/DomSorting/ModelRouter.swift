@@ -73,7 +73,12 @@ public enum ReadingEngine {
     }
 }
 
-/// The model call for Dom on the Mac: the model Dom runs itself by its id, every other name to Ollama on this Mac.
+/// An online model id asked of a local-only router: nothing is sent.
+public struct OnlineNotAllowed: Error, Equatable, Sendable {}
+
+/// The model call, routed by Dom's own model ids: the models Dom runs itself, Apple's AI, Mistral, Claude, every
+/// other name to Ollama on this Mac. A `localOnly` router has no online readers and throws `OnlineNotAllowed` for an
+/// online id, so the steps that get it can never send a letter out.
 public struct ModelRouter: DocumentReading {
     public struct Local: Sendable {
         let id: String
@@ -88,16 +93,45 @@ public struct ModelRouter: DocumentReading {
     }
 
     let locals: [Local]
+    let apple: DocumentReading?
+    let mistral: DocumentReading?
+    let claude: DocumentReading?
     let ollama: DocumentReading
+    public let localOnly: Bool
 
-    public init(locals: [Local], ollama: DocumentReading) {
+    /// The full router: only the Sorter's first read and Read again get it, after the gate.
+    public init(
+        locals: [Local], apple: DocumentReading? = nil, mistral: DocumentReading? = nil, claude: DocumentReading? = nil,
+        ollama: DocumentReading
+    ) {
         self.locals = locals
+        self.apple = apple
+        self.mistral = mistral
+        self.claude = claude
         self.ollama = ollama
+        localOnly = false
     }
 
-    /// The local models that are ready, plus Ollama's when it answers. Throws only when none is there.
+    private init(locals: [Local], apple: DocumentReading?, ollama: DocumentReading) {
+        self.locals = locals
+        self.apple = apple
+        mistral = nil
+        claude = nil
+        self.ollama = ollama
+        localOnly = true
+    }
+
+    /// For every step that never goes online.
+    public static func localOnly(locals: [Local], apple: DocumentReading? = nil, ollama: DocumentReading) -> ModelRouter {
+        ModelRouter(locals: locals, apple: apple, ollama: ollama)
+    }
+
+    /// The models that can read now, plus Ollama's when it answers. Throws only when none is there.
     public func installedModels() async throws -> [String] {
-        let ready = locals.filter { $0.ready() }.map(\.id)
+        var ready = locals.filter { $0.ready() }.map(\.id)
+        for reader in [apple, mistral, claude].compactMap({ $0 }) {
+            ready += (try? await reader.installedModels()) ?? []
+        }
         do {
             return ready + (try await ollama.installedModels())
         } catch {
@@ -111,10 +145,19 @@ public struct ModelRouter: DocumentReading {
     }
 
     public func budget(for model: String) -> ReadingBudget {
-        reader(for: model).budget(for: model)
+        (try? reader(for: model))?.budget(for: model) ?? .full
     }
 
-    private func reader(for model: String) -> DocumentReading {
-        locals.first { $0.id == model }?.reader ?? ollama
+    private func reader(for model: String) throws -> DocumentReading {
+        switch ReaderKind(model: model) {
+        case .mistral, .claude:
+            guard !localOnly, let online = ReaderKind(model: model) == .mistral ? mistral : claude else { throw OnlineNotAllowed() }
+            return online
+        case .apple:
+            guard let apple else { throw AppleReaderError.notReady }
+            return apple
+        case .builtIn, .ollama:
+            return locals.first { $0.id == model }?.reader ?? ollama
+        }
     }
 }

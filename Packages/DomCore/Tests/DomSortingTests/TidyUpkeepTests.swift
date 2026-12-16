@@ -551,7 +551,7 @@ struct TidyUpkeepTests {
 
     private func sorter(model: DocumentReading? = nil, now: Date = Harness.today) -> Sorter {
         Sorter(
-            settings: h.settings, documentReader: model ?? guesser, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: model ?? guesser, localReader: model ?? guesser, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { now }
         )
     }
@@ -595,6 +595,7 @@ struct TidyUpkeepTests {
     @Test func theSorterDoesNotGuessWithoutAModel() async throws {
         try letter(1, in: "Car/Kestrel")
         h.settings.model = nil
+        h.settings.localModel = nil
         await sorter().sortInbox()
         #expect(guesser.calls.isEmpty)
     }

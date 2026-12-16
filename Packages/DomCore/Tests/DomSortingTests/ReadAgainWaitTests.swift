@@ -84,7 +84,7 @@ struct ReadAgainWaitTests {
         #expect(updated.pageCount == 2)
         #expect(updated.readAt == later)
         #expect(updated.rereadAt == later)
-        #expect(updated.readWith == ReadWith(model: "mistral", ocr: true))
+        #expect(updated.readWith == ReadWith(model: "mistral", ocr: true, place: .mac))
         #expect(updated.readAgain == nil)
         #expect(updated.cardsRead == nil)
         #expect(updated.readCardsAgain == later, "Read for cards again too")

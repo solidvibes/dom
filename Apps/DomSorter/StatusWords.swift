@@ -10,6 +10,8 @@ extension SorterActivity {
         case .chooseModel: "Choose a model in Settings."
         case let .modelNotInstalled(name): "The model \(name) isn't installed on this Mac."
         case .cloudModel: "This model runs on ollama.com, not on this Mac. Choose a model that runs here."
+        case .needsKey: "The chosen AI needs your key. Add it in Settings."
+        case .noLocalReader: "Nothing on this Mac can read now. Set it up in Settings."
         case let .otherReader(name): "\(name) reads your letters now."
         case .oldSorterReading: "Another app reads your letters now."
         case .paused: "Paused"
@@ -21,7 +23,7 @@ extension SorterActivity {
         switch self {
         case .allSorted, .paused: "tray.and.arrow.down"
         case .reading: "tray.and.arrow.down.fill"
-        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .otherReader, .oldSorterReading, .cannotOpenFolder: "exclamationmark.triangle"
+        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .needsKey, .noLocalReader, .otherReader, .oldSorterReading, .cannotOpenFolder: "exclamationmark.triangle"
         }
     }
 }

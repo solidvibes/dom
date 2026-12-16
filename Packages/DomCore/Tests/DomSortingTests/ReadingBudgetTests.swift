@@ -91,7 +91,7 @@ struct ReadingBudgetTests {
         try h.inboxFile("A.pdf", "A nonsense made-up letter")
         let reader = BudgetedReader(model: h.model, budget: small(contextTokens: 8_000))
         let sorter = Sorter(
-            settings: h.settings, documentReader: reader, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: reader, localReader: reader, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
         )
         await sorter.sortInbox()
@@ -115,7 +115,7 @@ struct ReadingBudgetTests {
         try h.inboxFile("A.pdf", "Made-up electricity bill")
         let reader = BudgetedReader(model: h.model, budget: ReadingBudget(maxPlaces: 3, maxCharacters: 500, endCharacters: 50))
         let sorter = Sorter(
-            settings: h.settings, documentReader: reader, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: reader, localReader: reader, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
         )
         await sorter.sortInbox()
@@ -127,8 +127,8 @@ struct ReadingBudgetTests {
 
     @Test func theRouterForwardsTheBudgetByModel() {
         let apple = BudgetedReader(model: FakeModel(), budget: small())
-        let router = ModelRouter(locals: [.init(id: "Apple's AI (on device)", ready: { true }, reader: apple)], ollama: FakeModel())
-        #expect(router.budget(for: "Apple's AI (on device)").retryRebuilds)
+        let router = ModelRouter(locals: [], apple: apple, ollama: FakeModel())
+        #expect(router.budget(for: ReaderKind.appleModel).retryRebuilds)
         #expect(router.budget(for: "mistral").maxPlaces == 100)
     }
 }

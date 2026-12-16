@@ -21,7 +21,7 @@ struct ReaderStateTests {
         _ h: Harness, clock: Clock = Clock(), reader: ReaderIdentity? = nil, paused: PauseReason? = nil
     ) -> Sorter {
         Sorter(
-            settings: h.settings, documentReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: h.model, localReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now }, reader: reader, paused: paused
         )
     }

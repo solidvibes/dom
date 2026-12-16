@@ -23,17 +23,10 @@ enum AppleAvailability: Equatable, Sendable {
 import DomCore
 import DomSorting
 
-enum AppleReaderError: Error, Equatable {
-    /// It won't answer this letter: its guardrails, a context too long even cut down, a schema or answer it can't keep.
-    case refused
-    /// It can't answer now: not ready, busy, or limited for a while. Not the letter's fault.
-    case notReady
-}
-
 /// Reads with Apple's AI on this device (FoundationModels): nothing leaves it. The prompt is kept to the model's small
 /// context: `budget(for:)` shrinks the request, and the answer is held to the reading's schema.
 struct AppleReader: DocumentReading {
-    static let id = "Apple's AI (on device)"
+    static let id = ReaderKind.appleModel
     static let reservedOutputTokens = 800
 
     func installedModels() async throws -> [String] {

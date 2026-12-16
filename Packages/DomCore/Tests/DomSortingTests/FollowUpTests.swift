@@ -60,7 +60,7 @@ struct FollowUpTests {
     func sorter() -> Sorter {
         let sleep = sleep
         return Sorter(
-            settings: h.settings, documentReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: h.model, localReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }, sleep: { await sleep.sleep($0) }
         )
     }

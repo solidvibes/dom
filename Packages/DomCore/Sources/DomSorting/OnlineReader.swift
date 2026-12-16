@@ -34,8 +34,9 @@ public struct MistralReader: DocumentReading {
         self.session = session
     }
 
+    /// Listed while a key is saved, also on a locked device, so the Sorter asks and waits on `keyLocked`.
     public func installedModels() async throws -> [String] {
-        if case .key = key() { [Self.id] } else { [] }
+        key() == .none ? [] : [Self.id]
     }
 
     public func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
@@ -66,8 +67,9 @@ public struct ClaudeReader: DocumentReading {
         self.session = session
     }
 
+    /// Listed while a key is saved, also on a locked device, so the Sorter asks and waits on `keyLocked`.
     public func installedModels() async throws -> [String] {
-        if case .key = key() { [Self.id] } else { [] }
+        key() == .none ? [] : [Self.id]
     }
 
     public func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
