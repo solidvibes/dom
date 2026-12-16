@@ -297,14 +297,18 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 13. Ollama in Settings always, in first open only when found — **agent's** reading of decision items 1 and 8.
 14. First-open sheet once per device for existing installs — **agent's**.
 
-Agent's defaults, **owner to confirm at the morning gate**:
-15. A new letter with no rule, no known folder and none of the stems goes online when the choice is online — follows decision item 7 (all folders except Health and Me papers); the key page says so.
-16. Word stems wide, privacy first (some false positives read locally).
-17. Keys stay `WhenUnlocked`; a locked device waits.
-18. A Mac without the key, while the choice is online, reads locally.
-19. Qwen3 removed automatically after Gemma 4 answered once.
-20. Claude reads with Sonnet 5.5, the same model as Explain (about 1–2 cents a letter; Haiku 5.5 is about 20× cheaper and weaker).
-21. The key page says one person's key reads the household's letters.
+Owner's answers at the morning gate (17 Dec 2026, "ok to all 8"):
+15. A new letter with no rule, no known folder and none of the stems goes online when the choice is online — follows decision item 7 (all folders except Health and Me papers); the key page says so — **mine (owner, 17 Dec)**.
+16. Word stems wide, privacy first (some false positives read locally) — **mine (owner, 17 Dec)**.
+17. Keys stay `WhenUnlocked`; a locked device waits — **mine (owner, 17 Dec)**.
+18. A Mac without the key, while the choice is online, reads locally — **mine (owner, 17 Dec)**.
+19. Qwen3 removed automatically after Gemma 4 answered once — **mine (owner, 17 Dec)**.
+20. Claude reads with Sonnet 5.5, the same model as Explain (about 1–2 cents a letter; Haiku 5.5 is about 20× cheaper and weaker) — **mine (owner, 17 Dec)**.
+21. The key page says one person's key reads the household's letters — **mine (owner, 17 Dec)**.
+22. Mistral Medium 3.5 (`mistral-medium-3-5`) for now; switch to Mistral Large 4 before Medium 3.5 retires on 30 Apr 2027 — **mine (owner, 17 Dec)**.
+23. Files shared from other iPhone apps stay unclaimed for now — **mine (owner, 17 Dec)**.
+24. The places sent to an online AI leave out every excluded folder and everything inside it (Health, its subfolders, any folder the person excluded); a letter whose best place would be excluded already never goes online — **mine (owner, 17 Dec)**.
+25. Qwen3 4B (when on disk) stays behind Gemma 4 until Gemma's first valid answer: a Gemma load or answer failure reads that letter with Qwen3, Qwen3 reads until Dom opens again, and Settings › Reading and the menu say so; Qwen3 is removed only after Gemma's first valid answer — **mine (owner, 17 Dec)**.
 
 ## Deviations
 - P4, spike: no Metal Toolchain on the build Mac, so the spike was read and partly run instead of a full load: `mlx-swift-lm` 3.33.0 maps `model_type: gemma4_unified` (the pinned repo's) to `Gemma4Model` in `LLMModelFactory`, whose `sanitize` skips the vision and audio weights and names this repo; every weight key in the pinned `model.safetensors.index.json` maps onto that module tree; `config.json` decodes into `Gemma4TextConfiguration`; swift-transformers 1.4.0 loads the pinned `tokenizer.json` (byte fallback, 262,144 tokens, matching the model) and renders `chat_template.jinja` with system and user turns. Loader picked: `LLMModelFactory`, as for Qwen3, so `BuiltInReader` keeps its loader. Not proven: a load on Metal, one answer, memory — owner checks.
@@ -405,3 +409,7 @@ P6b (coder's calls):
 - `.agents/skills/dom-folder/SKILL.md`: `reading.json` and `claims/` are Dom's own files; claims created only when absent, only their maker releases them, never deleted (applied in P1).
 - `.agents/skills/concurrency/SKILL.md`: key as a `@Sendable` closure (applied in P2).
 - `AGENTS.md`: the "only ClaudeClient sends" principle (P2) and the Factory `layers` line (P6a).
+
+Owner calls 5 and 6 (17 Dec, coder's calls):
+- Call 5: `ReadingRequest(excluded:)` drops every place under an excluded top folder after the `within` step, and the prompt's fixed examples that name Apartment's topics, Car/Insurance or the employer area are left out when that top folder is excluded. Only online readers get the exclusions; the local prompt is unchanged.
+- Call 6: `BuiltInFallback` (DomSorting) wraps Gemma with Qwen3 while Qwen3 is complete and Gemma has not answered validly. A thrown error (load, timeout) or an answer that isn't a JSON object marks Gemma failed for this run; the router stops listing Gemma, so the Sorter reads with Qwen3; Remove… or a fresh download gives Gemma another chance. Known gap: the one letter Qwen3 reads in the failing call is recorded as read with Gemma 4.

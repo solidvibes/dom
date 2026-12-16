@@ -689,7 +689,8 @@ public actor Sorter {
             today: Day(date: now()),
             within: within,
             budget: budget,
-            placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:]
+            placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:],
+            excluded: ReaderKind(model: model).isOnline ? settings.choice.map { exclusions($0).folders } ?? [] : []
         )
         let opening: [ChatMessage] = [.system(request.systemPrompt), .user(await request.fittedUserMessage(text: text))]
         var messages = opening
