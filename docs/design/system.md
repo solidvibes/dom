@@ -1,48 +1,49 @@
 # Design system
 
-Built from `docs/design/direction.md` (Warm Studio, simpler, more space). It becomes `Apps/Shared/DomTheme.swift` in Phase 1 of `docs/plans/2026-11-29-app-redesign.md`.
+Built from `docs/design/direction.md`: the new look, Dieter Rams × Trade Republic × OpenAI × Apple (decision `docs/decisions/2026-12-16-new-look.md`), which replaces Warm Studio step by step. The values live in `Apps/Shared/DomTheme.swift`. Screens not yet moved keep their layouts and Warm Studio type weights (600 titles) until their round (`direction.md`, Next rounds); only the colours moved for every screen at once.
 
 **The rule that changed:** blue no longer means "you can tap this". Ink does: every button, switch and the + button is ink. Dom blue is only the to-do dot and what is selected (Mac list and sidebar selection, focus rings). Exception: in the calendar grids the chosen day is a Surface cell, not blue ("no colour in the grid"). The words on a chip or button always say what it is, so colour never carries meaning alone.
 
 ## Colours
 | Job | Light | Dark |
 |---|---|---|
-| background (Paper) | #FBFAF8 | #161412 |
-| surface | #F2EFEA | #24211E |
-| text (Ink) | #1A1714 | #F2EEE8 |
-| muted text | #716A63 | #9A928A |
-| primary (Ink, buttons and switches) | #1A1714 | #F2EEE8 |
-| on primary | #FBFAF8 | #161412 |
+| background (Paper) | #FFFFFF | #000000 |
+| surface | #F5F5F7 | #1C1C1E |
+| text (Ink) | #0A0A0A | #F5F5F7 |
+| muted text | #6E6E73 | #98989D |
+| primary (Ink, buttons and switches) | #0A0A0A | #F5F5F7 |
+| on primary | #FFFFFF | #000000 |
 | accent (Dom blue: to-do dot, selection, focus) | #0066CC | #4DA3FF |
-| on accent | #FFFFFF | #161412 |
-| error | #B42318 | #FF8A7A |
-| on error | #FFFFFF | #161412 |
-| success | #276B43 | #6CC995 |
-| line (hairlines, thumbnail edge, pressed card) | #E8E3DC | #322D29 |
-| chip (a chip on a Surface card) | #FBFAF8 | #161412 |
-| thumbnail paper (placeholder page) | #FFFFFF | #2E2A26 |
-| thumbnail lines (placeholder text lines) | #D9D3CB | #45403A |
+| on accent | #FFFFFF | #000000 |
+| error | #C4261D | #FF6961 |
+| success | #1F7A3D | #30D158 |
+| line (hairlines, thumbnail edge, pressed card) | #E5E5EA | #2C2C2E |
+| chip (a chip on a Surface card) | #FFFFFF | #000000 |
+| thumbnail paper (placeholder page) | #FFFFFF | #2C2C2E |
+| thumbnail lines (placeholder text lines) | #D1D1D6 | #48484A |
 | test badge | #FF9500 (text #000000) | #FF9500 (text #000000) |
 
 - A chip on Paper (not inside a card) uses Surface as its fill.
-- Never muted text on Line: 4.17:1 light, 4.44:1 dark. A pressed card goes to Line with ink text only.
-- Thumbnails show the real first page as it is (white paper) in both modes, with a 0.5 pt Line edge.
+- Nothing draws text on an Error fill, so there is no on-error colour.
+- Never muted text on Line: 4.04:1 light. A pressed card goes to Line with ink text only.
+- Thumbnails show the real first page as it is (white paper) in both modes, with a 0.5 pt Line edge on a Surface card.
 
 ## Type
-| Role | Font | Size | Weight | Line height |
+| Role | Font | Size | Weight | Tracking |
 |---|---|---|---|---|
-| display | SF Pro (`.largeTitle`) | 34 | 600 | 1.1 |
-| title | SF Pro (`.title`) | 28 | 600 | 1.15 |
-| heading | SF Pro (`.headline`) | 17 | 600 | 1.3 |
-| body | SF Pro (`.body`) | 17 | 400 | 1.35 |
-| label | SF Pro (`.subheadline`) | 15 | 500 | 1.3 |
-| small | SF Pro (`.footnote`) | 13 | 400 | 1.3 |
+| display | SF Pro (`.largeTitle`) | 34 | 700 | −0.8 |
+| title | SF Pro (`.title`) | 28 | 700 | −0.6 |
+| heading | SF Pro (`.headline`) | 17 | 600 | −0.2 |
+| body | SF Pro (`.body`) | 17 | 400 | 0 |
+| label | SF Pro (`.subheadline`) | 15 | 500 | 0 |
+| small | SF Pro (`.footnote`) | 13 | 400 | 0 |
 
 - Sizes are Dynamic Type's at the default size; every role grows with the system text size. Nothing uses a fixed size.
-- Headings (display, title, heading) use tight tracking: −0.6 pt at display, −0.4 at title, −0.2 at heading (`.tracking`, scaled with `@ScaledMetric`).
-- Amounts and dates use tabular digits (`.monospacedDigit()`).
+- Tracking is scaled with `@ScaledMetric` relative to the role's text style.
+- Big numbers (amounts, counts) use display or title with tabular digits (`.monospacedDigit()`); dates use tabular digits too.
 - Screen titles stay the system navigation titles, so they collapse on scroll as Apple's do.
-- `small` is for dates, counts and captions only, never for a sentence you must read.
+- `small` is for dates, counts, captions and section footers only, never for a sentence you must read.
+- Screens not yet moved still use 600 for display and title; each moves in its round.
 
 ## Spacing
 Base: 4. Scale: 4, 8, 12, 16, 20, 24, 32, 48, 64.
@@ -78,7 +79,13 @@ None. The only pictures are the letters' own first pages.
 - **Ink primary button:** capsule, Ink fill, on-primary label (heading), min height 52, full width on iPhone. States: normal; pressed (scale 0.97 and 80 % opacity; just opacity under Reduce Motion); disabled (Surface fill, muted label); focused (system focus ring in Dom blue); busy (a small spinner replaces the label, width kept).
 - **Secondary button:** capsule, Surface fill (Paper when on a card), ink label. Same states. For "Open PDF" and "Edit".
 - **Switch row:** label on the left (body), system Toggle tinted Ink, a muted hint under it when needed. States: on, off, disabled (muted label, hint says why), changing (selection haptic once).
-- **Section header:** heading in ink with a muted count on the right ("Ready to file  2"). 32 above, 12 below. Header trait. No box.
+- **Section header:** heading in ink with a muted count on the right ("Ready to file  2"). 32 above, 12 below. Header trait. No box. For Inbox-type lists; grouped lists use `DomSection`.
+- **`DomSection`** (grouped list block, Settings and sheets): Apple's grouped section. Header in label style, weight 600, muted, sentence case, header trait; rows on Surface; footer small and muted, links allowed. Title and footer optional.
+- **`DomRow`** (plain row): title in ink (body), optional detail under it (label, muted), value at the trailing edge (muted, wraps), optional chevron, optional leading symbol. At least 44 tall; read as one element ("AI model, Gemma 4"). At accessibility sizes the value moves under the title. Used as a button or navigation link label.
+- **`OptionRow`** (one choice among several): a round mark, title in ink, optional muted detail, optional state chip. Selected: filled Dom blue circle with an on-accent dot, and the selected trait; not selected: a muted ring. The whole row is the button, at least 44 tall; a selection haptic when it becomes selected. At accessibility sizes the chip moves under the title.
+- **Chip states:** good (`checkmark.circle` in Success + ink words, "Ready"), attention (`exclamationmark.circle` in Error + ink words, "Needs a key"), busy (a small spinner + ink words, "Downloading 40 %", updates frequently for VoiceOver). The words always say the state.
+- **`SheetHeader`** (top of a sheet or first-open page): eyebrow (small, semibold, muted, uppercase; VoiceOver reads the plain words) over a display title (700, −0.8, ink, header trait, wraps). A word in the title can be marked selected with a Dom blue underline.
+- **Action bar (`domActionBar`):** the screen's one clear button pinned to the bottom on a solid Paper bar, not glass: full-width ink button with 20 pt sides on the iPhone, bottom-trailing at its own width with 24 pt sides (the Mac content margin) on the Mac. Return presses it.
 - **Empty / All sorted:** full screen on Paper, centred: "All sorted." (display), one muted line, no picture. Other empty screens: title (heading), one muted line saying what goes here and the one next step.
 - **Error message:** inline under the thing it is about, `exclamationmark.circle` in Error colour + ink words ("That folder was renamed. Pick it again."), announced by VoiceOver.
 - **Sidebar row (Mac):** system sidebar row: SF Symbol, name, muted count badge. Selected: system selection in Dom blue. A folder's subfolders are not in the sidebar; they open in the list.
@@ -93,24 +100,24 @@ Checked: basics 1 (contrast), 2 (text grows), 6 (touch size), 7 (colour never al
 
 | Pair | Light | Dark |
 |---|---|---|
-| Ink on Paper | 17.11:1 | 15.90:1 |
-| Ink on Surface | 15.56:1 | 13.86:1 |
-| Muted on Paper | 5.10:1 | 6.00:1 |
-| Muted on Surface | 4.64:1 | 5.23:1 |
-| On primary on Ink (buttons) | 17.11:1 | 15.90:1 |
-| Ink on Chip (Paper) inside a card | 17.11:1 | 15.90:1 |
-| Ink on Line (pressed card) | 13.98:1 | 11.78:1 |
-| Dom blue on Paper (dot, non-text, 3:1 needed) | 5.34:1 | 7.00:1 |
-| Dom blue on Surface (dot, selection bar) | 4.85:1 | 6.10:1 |
-| On accent on Dom blue | 5.57:1 | 7.00:1 |
-| Error on Paper | 6.30:1 | 8.02:1 |
-| Error on Surface | 5.73:1 | 6.99:1 |
-| Success on Paper | 6.16:1 | 9.12:1 |
-| Success on Surface | 5.60:1 | 7.95:1 |
+| Ink on Paper | 19.80:1 | 19.29:1 |
+| Ink on Surface | 18.18:1 | 15.63:1 |
+| Muted on Paper | 5.07:1 | 7.31:1 |
+| Muted on Surface | 4.66:1 | 5.93:1 |
+| Muted on Chip inside a card | 5.07:1 | 7.31:1 |
+| On primary on Ink (buttons) | 19.80:1 | 19.29:1 |
+| Ink on Chip inside a card | 19.80:1 | 19.29:1 |
+| Ink on Line (pressed card) | 15.77:1 | 12.80:1 |
+| Dom blue on Paper (dot, non-text, 3:1 needed) | 5.57:1 | 8.00:1 |
+| Dom blue on Surface (dot, selection bar) | 5.11:1 | 6.48:1 |
+| On accent on Dom blue (option mark's dot) | 5.57:1 | 8.00:1 |
+| Error on Paper | 5.77:1 | 7.45:1 |
+| Error on Surface | 5.30:1 | 6.03:1 |
+| Success on Paper | 5.37:1 | 10.39:1 |
+| Success on Surface | 4.93:1 | 8.42:1 |
 | Black on test badge | 9.55:1 | 9.55:1 |
 
-- Muted on Line fails (4.17:1, 4.44:1), so it is never used.
-- Success light went from #2E7D4F (4.40:1 on Surface) to #276B43.
+- Muted on Line fails in light (4.04:1; 4.85:1 dark), so it is never used.
 - Text grows: every role is a Dynamic Type style; cards and chips wrap and stack (`ViewThatFits`) up to the largest accessibility size; the thumbnail moves above the text there.
 - Touch size: every tappable thing is at least 44 × 44 pt, including a label chip's ✕.
 - Colour never alone: the to-do dot always sits next to the words; a selected row also has the selected trait; past dates have `clock` and "Was due"; needs a look has its icon and words.
