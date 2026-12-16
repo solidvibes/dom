@@ -5,6 +5,7 @@ import SwiftUI
 /// is the household's choice. A folder on the list that isn't in the Dom folder is marked, never dropped.
 struct OnlineFoldersView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let choice: ReadingChoice
 
     private var topFolders: [String] { model.library?.folderNames ?? [] }
@@ -15,7 +16,7 @@ struct OnlineFoldersView: View {
                 .foregroundStyle(DomTheme.muted)
                 .frame(minHeight: 32, alignment: .leading)
             ForEach(choice.excludedFolders, id: \.self) { folder in
-                HStack(spacing: 12) {
+                rowWithButton {
                     DomRow(folder, detail: isTopFolder(folder) ? nil : "Not in your \(Flavor.current.folderName) folder", systemImage: "folder")
                     Button {
                         model.readingChoice.include(folder)
@@ -61,6 +62,14 @@ struct OnlineFoldersView: View {
 
     private var addable: [String] {
         topFolders.filter { folder in !choice.excludedFolders.contains { $0.caseInsensitiveCompare(folder) == .orderedSame } }
+    }
+
+    /// The button moves under the row at accessibility text sizes, so neither breaks inside a word.
+    private func rowWithButton(@ViewBuilder _ content: () -> some View) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout(content)
     }
 
     private func isTopFolder(_ name: String) -> Bool {

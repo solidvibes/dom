@@ -9,6 +9,7 @@ import DomSorting
 /// The key page is presented by the screen around it (`keyFor`): a sheet from inside a list section closes Settings.
 struct ReadingSettings: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var keyFor: KeyRequest?
     @State private var removing: KeyRequest?
 
@@ -151,7 +152,7 @@ struct ReadingSettings: View {
         if !saved.isEmpty {
             DomSection("Your keys", footer: "Kept in your iCloud Keychain, never in a file. Remove a key to stop reading online with it.") {
                 ForEach(saved, id: \.self) { kind in
-                    HStack(spacing: 12) {
+                    rowWithButton {
                         DomRow("\(Self.name(kind)) key", value: readingChoice.keyState(kind) == .locked ? "Locked" : "Saved")
                         Button(role: .destructive) {
                             removing = KeyRequest(provider: kind)
@@ -166,6 +167,14 @@ struct ReadingSettings: View {
                 }
             }
         }
+    }
+
+    /// The button moves under the row at accessibility text sizes, so neither breaks inside a word.
+    private func rowWithButton(@ViewBuilder _ content: () -> some View) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout(content)
     }
 
     private func removeMessage(_ kind: ReaderKind) -> String {
