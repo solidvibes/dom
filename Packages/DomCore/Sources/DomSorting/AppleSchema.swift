@@ -29,9 +29,9 @@ import FoundationModels
 extension AppleSchema {
     /// The reading's JSON schema as one Apple's AI keeps its answer to. A field that may be null, or isn't required,
     /// becomes an optional one; Apple's schemas have no null type.
-    public static func generationSchema(from schema: JSONValue, name: String = "Letter") throws -> GenerationSchema {
-        let root = try node(schema, name: name)
-        guard !root.isNullable else { throw AppleSchemaError(at: name) }
+    public static func generationSchema(from schema: JSONValue) throws -> GenerationSchema {
+        let root = try node(schema, name: "Letter")
+        guard !root.isNullable else { throw AppleSchemaError(at: "Letter") }
         return try GenerationSchema(root: root.schema, dependencies: [])
     }
 

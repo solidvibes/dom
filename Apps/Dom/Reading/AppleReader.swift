@@ -47,7 +47,7 @@ struct AppleReader: DocumentReading {
         )
     }
 
-    /// The model's own count (iOS and macOS 26.4); older systems get an estimate that errs high.
+    /// The model's own count (iOS and macOS 26.4); older systems get an estimate.
     @Sendable static func tokens(in prompt: String) async -> Int {
         if #available(macOS 26.4, iOS 26.4, *), let count = try? await SystemLanguageModel.default.tokenCount(for: prompt) {
             return count

@@ -176,7 +176,7 @@ public struct ReadingRequest: Sendable {
     /// The letter's message cut so the whole prompt (instructions, letter, schema) and the reserved answer fit the
     /// reader's context: the letter shrinks until `budget.measure` says so. Without a limit, `userMessage(text:)`.
     public func fittedUserMessage(text: String) async -> String {
-        guard let limit = budget.maxPromptTokens, let measure = budget.measure else { return userMessage(text: text) }
+        guard let limit = budget.contextTokens, let measure = budget.measure else { return userMessage(text: text) }
         let room = limit - budget.reservedOutputTokens
         let fixed = systemPrompt + "\n" + String(decoding: (try? JSONEncoder().encode(schema)) ?? Data(), as: UTF8.self) + "\n"
         var characters = min(text.count, budget.maxCharacters)
