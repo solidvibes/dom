@@ -87,9 +87,10 @@ public struct BuiltInModel: Equatable, Sendable {
     }
 
     /// The built-in model that reads now: this Mac's own once its files are complete, else Qwen3 4B while it is
-    /// still here from before; `nil` when neither is.
-    public static func reading(own: BuiltInModel, ownComplete: Bool, qwen3Complete: Bool) -> BuiltInModel? {
-        if ownComplete { return own }
+    /// still here from before; `nil` when neither is. After the own model failed to load or answer (`ownFailed`),
+    /// Qwen3 reads while it is here.
+    public static func reading(own: BuiltInModel, ownComplete: Bool, ownFailed: Bool, qwen3Complete: Bool) -> BuiltInModel? {
+        if ownComplete, !(ownFailed && qwen3Complete && own != .qwen3) { return own }
         return qwen3Complete ? .qwen3 : nil
     }
 

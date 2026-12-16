@@ -9,6 +9,7 @@ import Testing
 final class RecordingOnlineReader: DocumentReading {
     private struct State {
         var calls: [[ChatMessage]] = []
+        var formats: [JSONValue] = []
         var script: [(any Error)?] = []
         var listed = [MistralReader.id, ClaudeReader.id]
     }
@@ -18,8 +19,11 @@ final class RecordingOnlineReader: DocumentReading {
 
     var calls: [[ChatMessage]] { state.withLock { $0.calls } }
 
-    /// Every message's text it was sent.
-    var texts: [String] { calls.flatMap { $0.map(\.content) } }
+    /// Every message's text it was sent, and each answer shape as JSON.
+    var texts: [String] {
+        calls.flatMap { $0.map(\.content) }
+            + state.withLock { $0.formats }.map { String(decoding: (try? JSONEncoder().encode($0)) ?? Data(), as: UTF8.self) }
+    }
 
     /// One entry per call, from the front: an error to throw, or `nil` to answer.
     var script: [(any Error)?] {
@@ -39,6 +43,7 @@ final class RecordingOnlineReader: DocumentReading {
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
         let failure = state.withLock { state -> (any Error)? in
             state.calls.append(messages)
+            state.formats.append(format)
             return state.script.isEmpty ? nil : state.script.removeFirst()
         }
         if let failure { throw failure }
@@ -197,6 +202,32 @@ struct SorterGateTests {
         try s.h.inboxFile("B.pdf", "Made-up appointment at the Zahnarztpraxis Sonnenschein")
         await s.passes(s.sorter())
         #expect(s.online.calls.count == 2, "Nothing excluded: both go online")
+    }
+
+    @Test func excludedFoldersAndEverythingInThemAreLeftOutOfTheOnlineRequest() async throws {
+        func onlineTexts(excluded: [String]) async throws -> String {
+            let s = try ChoiceSetup(choice: ReadingChoice(reader: .mistral, ollamaModel: "mistral", excludedFolders: excluded))
+            for folder in ["Health/Doctor", "Family Matters/Court Papers", "Apartment/Rent"] {
+                try FileManager.default.createDirectory(
+                    at: s.h.folder.root.appending(path: folder, directoryHint: .isDirectory), withIntermediateDirectories: true
+                )
+            }
+            try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
+            await s.passes(s.sorter())
+            #expect(s.online.calls.count == 1)
+            return s.online.texts.joined(separator: "\n")
+        }
+
+        let all = try await onlineTexts(excluded: [])
+        #expect(all.contains("Family Matters"), "Nothing excluded: every place is listed")
+        #expect(all.contains("Health"))
+        #expect(all.contains("Car/Insurance") && all.contains("Work/"))
+
+        let sent = try await onlineTexts(excluded: ["Health", "family matters", "Car", "Work"])
+        #expect(sent.contains("Apartment"))
+        for name in ["Health", "Doctor", "Family Matters", "Court Papers", "Car", "Work", "Payroll"] {
+            #expect(!sent.contains(name), "\(name) is never sent")
+        }
     }
 
     @Test func exclusionsInReadingJSONCountBeforeTheSettingsCatchUp() async throws {
