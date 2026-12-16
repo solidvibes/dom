@@ -51,16 +51,26 @@ final class PhoneReader {
         readSoon()
     }
 
-    /// After a scan, an import or a refresh: a pass now. Nothing while this iPhone can't read.
+    /// After a scan, an import or a refresh: a pass now. Nothing while this iPhone can't read, while it reads, or while
+    /// it is stuck: the Sorter's own wait (5 s doubling to 60 s) retries, so a busy or refusing AI isn't asked every refresh.
     func readSoon() {
-        guard canRead, let sorter else { return }
+        guard canRead, !isBusyOrStuck, let sorter else { return }
         Task { await sorter.rescan() }
+    }
+
+    /// Reading now, waiting for the AI, or its key refused.
+    var isBusyOrStuck: Bool {
+        switch activity {
+        case .reading, .waitingForAI, .waitingForOllama, .needsKey: true
+        default: false
+        }
     }
 
     /// The claim a scan or an import writes before its PDF lands in Inbox, so the Mac leaves the letter to this iPhone.
     /// `nil` while this iPhone can't read; photos aren't claimed (the Mac makes their PDF).
+    /// Also none while the key is refused or locked, so letters this iPhone can't read now don't wait 30 minutes for the Mac.
     var claim: (@Sendable (URL) -> Void)? {
-        guard canRead, let folder else { return nil }
+        guard canRead, activity != .needsKey, activity != .waitingForAI(.keyLocked), let folder else { return nil }
         let installID = installID
         return { file in
             guard file.pathExtension.lowercased() == "pdf", let id = try? DocumentID.of(fileAt: file) else { return }
@@ -86,6 +96,8 @@ final class PhoneReader {
             return start(next)
         }
         let changed = next != applied
+        // A key added or changed after a refusal: try again now.
+        if !changed, activity == .needsKey { Task { await sorter.rescan() } }
         applied = next
         let resumes = isPaused
         isPaused = false
@@ -134,8 +146,8 @@ final class PhoneReader {
     /// Background time only while a letter is read, so a scan finishes reading when the app goes away.
     private func show(_ status: SorterStatus) {
         let wasReading = reading
-        activity = status.activity
-        reading = status.reading
+        if activity != status.activity { activity = status.activity }
+        if reading != status.reading { reading = status.reading }
         if reading != nil {
             if time == nil { time = BackgroundTime(name: "Read a new letter") }
         } else {

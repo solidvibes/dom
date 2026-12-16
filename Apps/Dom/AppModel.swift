@@ -480,8 +480,8 @@ final class AppModel {
     }
 
     #if os(iOS)
-    /// Which being-read letters this iPhone reads (its own fresh claim) and which were given up: a claim file that holds
-    /// no claim any more was released by an iPhone, so the letter waits for the Mac.
+    /// Which being-read letters this iPhone reads (its own fresh claim) and which an iPhone gave up: its released claim is
+    /// the only one in the file, so the letter waits for the Mac.
     private func findClaims(_ waiting: [LibraryItem], in folder: DomFolder) async {
         let letters = waiting.compactMap { item in letterID(of: item).map { (item.id, $0) } }
         let me = phoneReader.installID
@@ -491,7 +491,7 @@ final class AppModel {
             for (item, id) in letters {
                 switch claims.find(id) {
                 case .claim(let claim) where claim.installID == me && claim.isFresh(now: .now): mine.insert(item)
-                case .none where FileManager.default.fileExists(atPath: folder.claimURL(for: id).path(percentEncoded: false)): left.insert(item)
+                case .none where Self.releasedByAnIPhone(folder.claimURL(for: id)): left.insert(item)
                 default: continue
                 }
             }
@@ -502,10 +502,18 @@ final class AppModel {
         if mine != claimedHere { claimedHere = mine }
     }
 
-    /// Being read on this iPhone: now, or next (its own fresh claim) while this iPhone can read.
+    nonisolated private static func releasedByAnIPhone(_ url: URL) -> Bool {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? Data(contentsOf: url), let claim = try? decoder.decode(ReadClaim.self, from: data) else { return false }
+        return claim.released && claim.device == .iPhone
+    }
+
+    /// Being read on this iPhone: now, or next (its own fresh claim) while this iPhone can read and isn't stuck.
     func isReadingHere(_ item: LibraryItem) -> Bool {
         if let reading = phoneReader.reading, letterID(of: item) == reading { return true }
-        return phoneReader.canRead && claimedHere.contains(item.id)
+        let stuck = phoneReader.activity == .needsKey || { if case .waitingForAI = phoneReader.activity { true } else { false } }()
+        return phoneReader.canRead && !stuck && claimedHere.contains(item.id)
     }
 
     /// The claim a scan or an import writes before the letter lands, so this iPhone reads it; none for the sample letters.
@@ -639,9 +647,10 @@ final class AppModel {
         let isReader = reading.isNamedReader
         #else
         switch phoneReader.activity {
+        case _ where isSample: break
         case .reading: return .phone(.readingOnThisIPhone)
-        case .needsKey: return .phone(.phoneNeedsKey)
-        case .waitingForAI: return .phone(.phoneCannotReachAI)
+        case .needsKey where waiting > 0: return .phone(.phoneNeedsKey)
+        case .waitingForAI where waiting > 0: return .phone(.phoneCannotReachAI)
         default: break
         }
         let live: ReaderState? = nil

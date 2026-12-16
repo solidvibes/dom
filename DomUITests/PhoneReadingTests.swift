@@ -84,14 +84,14 @@ final class PhoneReadingTests: XCTestCase {
         return url
     }
 
-    /// A fresh claim of another device, or a given-up (released) one, on an Inbox letter.
+    /// A fresh claim of another device (a Mac), or one an iPhone gave up (released), on an Inbox letter.
     private func writeClaim(for name: String, released: Bool) throws {
         let data = try Data(contentsOf: folder.appending(path: "Inbox").appending(path: name))
         let id = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let claims = folder.appending(path: ".dom/claims", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: claims, withIntermediateDirectories: true)
         let now = ISO8601DateFormatter().string(from: .now)
-        try Data(#"{"installID": "other-device", "device": "mac", "claimedAt": "\#(now)", "released": \#(released)}"#.utf8)
+        try Data(#"{"installID": "other-device", "device": "\#(released ? "iPhone" : "mac")", "claimedAt": "\#(now)", "released": \#(released)}"#.utf8)
             .write(to: claims.appending(path: "\(id).json"))
     }
 

@@ -7,7 +7,10 @@ import Foundation
 /// It stands in for the online readers, answers every letter with the same made-up reading after a short pause (so the
 /// "Reading on this iPhone…" line can be seen; `-DomReadingFakeDelay <seconds>` for screenshots) and never sees a key.
 struct FakeReader: DocumentReading {
-    static var isOn: Bool { UserDefaults.standard.bool(forKey: "DomReadingFake") }
+    /// Only with a fixture folder (`-DomFolderPath`), never on Dom Test's own folder.
+    static var isOn: Bool {
+        UserDefaults.standard.bool(forKey: "DomReadingFake") && UserDefaults.standard.string(forKey: "DomFolderPath") != nil
+    }
 
     static let answer = """
     {"sender": "Example Energy", "senderFull": null, "addressee": null, "type": "Electricity bill", "subject": "Test", \

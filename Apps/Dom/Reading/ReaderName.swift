@@ -6,10 +6,19 @@ extension ReaderKind {
     static func name(of model: String) -> String {
         switch ReaderKind(model: model) {
         case .builtIn: [BuiltInModel.gemma4, .qwen3].first { $0.id == model }?.displayName ?? model
+        case .ollama: model
+        case let kind: kind.name
+        }
+    }
+
+    /// "Dom's own AI", "Apple's AI", "Ollama", "Mistral", "Claude".
+    var name: String {
+        switch self {
+        case .builtIn: "Dom's own AI"
         case .apple: "Apple's AI"
+        case .ollama: "Ollama"
         case .mistral: "Mistral"
         case .claude: "Claude"
-        case .ollama: model
         }
     }
 }

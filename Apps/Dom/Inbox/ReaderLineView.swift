@@ -81,18 +81,9 @@ struct ReaderLineView: View {
         case .readingOnThisIPhone:
             return "Reading on this iPhone…"
         case .phoneNeedsKey:
-            return "\(household.map(Self.name) ?? "The chosen AI") needs your key on this iPhone. Add it in Settings › Reading."
+            return "\(household?.name ?? "The chosen AI") needs a working key on this iPhone. Check it in Settings › Reading."
         case .phoneCannotReachAI:
             return "Can't reach the AI right now. \(app) tries again in a moment."
-        }
-    }
-
-    private static func name(_ kind: ReaderKind) -> String {
-        switch kind {
-        case .mistral: "Mistral"
-        case .claude: "Claude"
-        case .apple: "Apple's AI"
-        case .builtIn, .ollama: "The chosen AI"
         }
     }
 }
