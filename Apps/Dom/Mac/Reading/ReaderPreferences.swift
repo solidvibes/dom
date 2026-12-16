@@ -12,6 +12,7 @@ struct ReaderPreferences {
         static let model = "readerModel"
         static let answerTimeout = "readerAnswerTimeout"
         static let source = "readerSource"
+        static let readingChoiceAsked = "readingChoiceAsked"
     }
 
     private static let timeoutRange: ClosedRange<TimeInterval> = 30...3600
@@ -23,6 +24,8 @@ struct ReaderPreferences {
     let model: String?
     let source: ReadingSource?
     let answerTimeout: TimeInterval
+    /// "How should Dom read your letters?" was answered or closed on this Mac, once per device.
+    let readingChoiceAsked: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -31,11 +34,13 @@ struct ReaderPreferences {
         readingOn = defaults.bool(forKey: Key.readingOn)
         model = defaults.string(forKey: Key.model)
         source = defaults.string(forKey: Key.source).flatMap(ReadingSource.init(rawValue:))
+        readingChoiceAsked = defaults.bool(forKey: Key.readingChoiceAsked)
         let stored = defaults.double(forKey: Key.answerTimeout)
         answerTimeout = stored > 0 ? min(max(stored, Self.timeoutRange.lowerBound), Self.timeoutRange.upperBound) : Self.defaultTimeout
     }
 
     func save(readingOn: Bool) { defaults.set(readingOn, forKey: Key.readingOn) }
     func save(answerTimeout: TimeInterval) { defaults.set(answerTimeout, forKey: Key.answerTimeout) }
+    func saveReadingChoiceAsked() { defaults.set(true, forKey: Key.readingChoiceAsked) }
 }
 #endif

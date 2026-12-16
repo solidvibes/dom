@@ -28,6 +28,8 @@ struct KeyPage: View {
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 28
     let provider: ReaderKind
+    /// First open's "Use Claude instead" and Back, under the lines; none in the sheet.
+    var alternatives: [(title: String, action: () -> Void)] = []
     let done: () -> Void
     @State private var typed = ""
     @State private var problem: ProviderKey.Problem?
@@ -48,6 +50,10 @@ struct KeyPage: View {
                     line("folder", foldersLine)
                     line("creditcard", costLine)
                     line("key", "Your key stays in your iCloud Keychain. Remove it in Settings › Reading to stop.")
+                }
+                ForEach(alternatives, id: \.title) { alternative in
+                    Button(alternative.title, action: alternative.action)
+                        .buttonStyle(SecondaryButtonStyle(isMain: true))
                 }
             }
             .padding(.horizontal, 20)

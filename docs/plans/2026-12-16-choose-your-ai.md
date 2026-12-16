@@ -276,10 +276,10 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [x] 8. Checks: changed (`-only-testing:DomUITests/ReadingSettingsTests -only-testing:DomUITests/SettingsTests -only-testing:DomUITests/ExplainTests -only-testing:DomUITests/AccessibilityAuditTests`; macOS builds).
 
 ### P8 — First open on the Mac · risk: secrets (key entry), sends data (the choice)
-1. `ReadingSetupView` rewrite; Continue writes the choice, names this Mac the reader, starts the download only for Dom's own AI.
-2. Once-per-device sheet on the `readingChoiceAsked` flag.
-3. Docs, CHANGELOG.
-4. Checks: changed (macOS builds, a run, screenshots of every page in light and dark); full before the last merge.
+- [x] 1. `ReadingSetupView` rewrite; Continue writes the choice, names this Mac the reader, starts the download only for Dom's own AI.
+- [x] 2. Once-per-device sheet on the `readingChoiceAsked` flag.
+- [x] 3. Docs, CHANGELOG.
+- [ ] 4. Checks: changed (macOS builds, a run, screenshots of every page in light and dark); full before the last merge.
 
 ## Decisions
 1. Choice, readers, household sync, read once, online folders, Settings listing every AI — **mine** (decision `2026-12-16-choose-your-ai`, items 1–8).
@@ -385,6 +385,17 @@ P7 (Settings › Reading):
 - The mockup's "Reads right after you scan" on the iPhone rows waits for P6b (the iPhone doesn't read before it); P7 says "Only the letter's text goes out." / "On this iPhone, built in.". P6b can add it.
 - Review fixes: reading.json changes are written one at a time (`lastWrite`), so two quick changes never read the same file and the second never gets lost; Explain's footer says a Claude key also reads the household's letters while Claude is the choice; Remove buttons are 44 pt with the visible word in their VoiceOver names.
 - Mac: no local run or screenshots (no Metal Toolchain on the build Mac). The Mac app was type-checked with a scratch project that stubs `BuiltInReader` (MLX left out); CI "app · Mac" builds it for real.
+
+
+P8 (first open on the Mac):
+- One view, `ReadingSetupView(reader:done:)`, is both the first-run step and the once-per-Mac sheet (`ReadingChoiceSheet`, from `MacRootView`); its pages are the choice, the download and the key page (`KeyPage` with Use Claude Instead and Back).
+- Continue names this Mac the reader only when no other Mac or Dom Sorter reads (their words show as the footer); taking over stays Read Here Instead in Settings, so a first open never silently moves the role.
+- The flag `readingChoiceAsked` lives with the reader's preferences (`ReaderPreferences`, per Mac) and is set when the question shows, so closing the sheet also counts as asked. Not shown with the sample letters or while Dom Test takes window shots.
+- Not Now (Escape) on the choice and key pages leaves without writing anything (review fix: a Mac without the household's online key had no way out). The selection follows the household's reader as it loads, only for options that can be picked here; Apple's AI only when ready.
+- Dom's own AI downloads from first open only when this Mac becomes the reader; the meanwhile line names Qwen3 4B, Apple's AI or that letters wait, whichever is true.
+- The download page names what reads meanwhile only when Apple's AI is ready; otherwise "New letters wait in Inbox until it's done."
+- `ModelSetup.swift`, `OllamaGuide.swift` and `ReaderModel.offersDownload` deleted (no longer used). `ReadingEngine.offersDownload` in `DomSorting` stays (shared with the parallel P6 work).
+- Mac: no local run or screenshots (no Metal Toolchain); type-checked with the stubbed scratch project, CI "app · Mac" builds it.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

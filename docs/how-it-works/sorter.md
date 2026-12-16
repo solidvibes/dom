@@ -10,22 +10,22 @@ Mail gets scanned in seconds and sorted without you, by the AI the household cho
 ## Reading in Dom on the Mac
 - **Same reading as Dom Sorter**, described below: the same steps, answers, checks, details files, reminders and events. This section says what is different in Dom. Dom's sandbox gives it only the Dom folder you picked (its bookmark) and the network only for Ollama on this Mac at 127.0.0.1, the built-in model's download from Hugging Face, and `api.mistral.ai` or `api.anthropic.com` while that AI reads. Which model reads: `mac-app.md`.
 - **Readers and the gate.** Dom on the Mac passes the household's choice (`reading.json`) to the reading. Before a new letter or Read again goes to Mistral or Claude, a check without a model decides (the letter's folder, the folder the rules lead to, then health and ID words; `choosing-the-ai.md`); a letter it keeps offline is read on this Mac. Only that first read and Read again may go online: numbers, cards, Tidy up guesses and topic suggestions always use a reader on this Mac and skip a pass when there is none. A claim (`.dom/claims/`) is written before a first read, so another device never reads the same letter. Dom Sorter has no choice and reads as before, local only.
-- **Off until you turn it on.** Settings › Reading (or "Read New Letters on This Mac" in the menu bar menu) names this Mac as the reader. Then Dom reads new letters while it runs, also with the window closed. The menu bar icon shows whenever Dom runs (state, Needs a look, model, Pause Reading, Stop Reading on This Mac, Open Dom, Settings…, Quit Dom). Closing the window keeps Dom running; opening Dom again shows it.
+- **Off until you turn it on.** Settings › Reading, Continue in "How should Dom read your letters?" while no other Mac reads, or "Read New Letters on This Mac" in the menu bar menu names this Mac as the reader. Then Dom reads new letters while it runs, also with the window closed. The menu bar icon shows whenever Dom runs (state, Needs a look, model, Pause Reading, Stop Reading on This Mac, Open Dom, Settings…, Quit Dom). Closing the window keeps Dom running; opening Dom again shows it.
 - **One named reader.** Each Dom install on a Mac has a random ID. `sorter.json` holds the ID and name of the reader (`readerID`, `readerName`). Another Mac, or a second copy, reads nothing and says "Your <Mac name> reads your letters. Only one Mac reads at a time." with **Read here instead**. Only that tap moves the role; the Mac that lost it stops at its next pass and says "<Mac name> reads your letters now." Nothing takes over by time. Stop Reading keeps the Mac named.
 - **Dom Sorter in the way.** While Dom Sorter runs on this Mac, or its sign of life (with no reader named) is under 30 minutes old, Dom reads nothing and says "Dom Sorter is still reading. Quit it and remove it; Dom reads now."
 - **Settings › Reading** (Mac): every AI with its state (Dom's own AI with its download, Apple's AI, Ollama with its model menu, Mistral, Claude), the switch with the state in words under it, how long to wait for an answer (1, 2, 5, 10, 30 minutes or 1 hour), and a row each for Reminders and Calendar, each with its own Allow; Open at login is under Settings › General (`settings.md`). The iPhone shows the same choice and the Mac's state.
 - **Open at login** is off until you turn it on; macOS may ask you to approve it in System Settings › General › Login Items. A login launch opens no window and only the menu bar icon.
-- **No model, no crash.** Everything else in Dom works. With nothing to read with, the Mac's first-run setup offers Get Qwen3 4B (`mac-app.md`) and this guide to Ollama; Settings › Reading shows the same states as the Ollama row's state and button:
-  | State | Dom says | Button |
+- **No model, no crash.** Everything else in Dom works. Settings › Reading shows Ollama's state and the one button that moves it on:
+  | State | Chip | Button |
   |---|---|---|
-  | Looking | "Looking for Ollama…" | none |
-  | Not installed | "Already use Ollama, a free app that runs AI on this Mac? Dom can read with it instead. Open Ollama and Dom finds it on its own." | Get Ollama (opens ollama.com) |
-  | Installed, not running | "Ollama isn't running." | Open Ollama |
-  | Running, models installed | "Choose a model." | the model picker |
-  | Running, no model | "Get Gemma 4 12B (7.7 GB). Ollama downloads it and keeps it on this Mac." | Get Gemma 4 12B…, then a question that names the size; after a failed download "ollama pull gemma4:12b" with Copy and Try Again |
-  | Ready | "Reading new letters on this Mac." (while reading is off: "Ready to read with <model>.") | the model picker |
+  | Looking | "Looking" | none |
+  | Not installed | "Not on this Mac" | Get Ollama (opens ollama.com) |
+  | Installed, not running | "Not running" | Open Ollama |
+  | Running, models installed, none chosen | "Choose a model" | the Ollama model menu |
+  | Running, no model | "No model" | Get Gemma 4 12B…, then a question that names the size; Try Again after a failed download |
+  | Ready | "Running", with the model | the Ollama model menu when there are several |
 - **Local models only.** A name ending `:cloud` or `-cloud`, or a model Ollama reports as remote, is hidden, never chosen and never sent a letter, even when it was set before.
-- **First run on the Mac:** welcome, built on what you have, the Dom folder, Sort on this Mac (skippable), then Reminders and Calendar, and Contacts (`inbox-and-filing.md`, "First open"). It shows only on a fresh install.
+- **First run on the Mac:** welcome, built on what you have, the Dom folder, How should Dom read your letters?, then Reminders and Calendar, and Contacts (`inbox-and-filing.md`, "First open"). It shows only on a fresh install; a Mac that used Dom before gets the reading question once, as a sheet.
 - **Starter folders:** choosing an empty Dom folder in either app makes the seven folders (Inbox, Car, Apartment, Health, Bank & Tax, Work, Other); a folder that already has folders of its own gets only Inbox (and `.dom`) when they are missing.
 - **Read again** and the Mac's "reading now" states work as below, in process; no system-wide note is needed.
 

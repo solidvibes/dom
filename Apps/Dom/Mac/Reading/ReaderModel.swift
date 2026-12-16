@@ -70,6 +70,8 @@ final class ReaderModel {
     private(set) var remindersAccess = ToDoAccessState(.reminders)
     private(set) var calendarAccess = ToDoAccessState(.calendar)
     let loginItem = LoginItem()
+    /// This Mac was asked how Dom should read; until then the Mac window asks once (installs from before the choice).
+    private(set) var readingChoiceAsked: Bool
 
     /// The Ollama model the household chose; before `reading.json`, the one picked on this Mac.
     var model: String? {
@@ -110,6 +112,7 @@ final class ReaderModel {
         identity = ReaderIdentity(id: preferences.installID, name: ReaderIdentity.macName)
         isReadingOn = preferences.readingOn
         answerTimeout = preferences.answerTimeout
+        readingChoiceAsked = preferences.readingChoiceAsked
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let models = support.appending(path: "Models", directoryHint: .isDirectory)
         let builtIn = BuiltInModel.forThisMac(memory: ProcessInfo.processInfo.physicalMemory)
@@ -167,6 +170,11 @@ final class ReaderModel {
             _ = await toDoWriter.requestAccess()
             if let sorter { await sorter.rescan() }
         }
+    }
+
+    func markReadingChoiceAsked() {
+        readingChoiceAsked = true
+        preferences.saveReadingChoiceAsked()
     }
 
     func stopReading() {
@@ -243,11 +251,6 @@ final class ReaderModel {
         case .ollama: readingChoice.chooseOllama(ollamaModel ?? model)
         case .builtIn: readingChoice.choose(.builtIn)
         }
-    }
-
-    /// Get model, only when nothing on this Mac can read, so a model the Mac has is never downloaded twice.
-    var offersDownload: Bool {
-        ReadingEngine.offersDownload(available: available)
     }
 
     /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.

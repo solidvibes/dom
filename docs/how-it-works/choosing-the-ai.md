@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), and Settings › Reading on the Mac and the iPhone (every AI, the key page, the folder list). Planned: the iPhone reading and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`) and changed in Settings › Reading; Explain's key is Claude's key.
+**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), Settings › Reading on the Mac and the iPhone (every AI, the key page, the folder list), and the first-open question on the Mac. Planned: the iPhone reading. Until then the choice is written once from what reads on the Mac today (`mac-app.md`) and changed in Settings › Reading; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
@@ -50,8 +50,9 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 
 ### First open (Mac)
 - "How should Dom read your letters?" after the Dom folder: **On this Mac, private** (Dom's own AI, selected, "Recommended"), **Start now, no download** (Apple's AI, "Instant"), **Online, with your own key** (Mistral or Claude, "Your key"), and **Ollama** only when Dom finds it running ("Found"). Continue names this Mac the reader.
-- Dom's own AI: "Getting Dom's AI", "2.7 of 6.8 GB. You can close this window; it carries on.", "Meanwhile Apple's AI reads new letters, so nothing waits. When the download finishes, Dom switches over by itself." Cancel and Continue.
-- Online: "Read with Mistral" with "Paste your Mistral key", what leaves in one line, "Use Claude instead", Save key.
+- Dom's own AI: "Getting Dom's AI", "2.7 of 6.8 GB. You can close this window; it carries on.", "Meanwhile Apple's AI reads new letters, so nothing waits. When the download finishes, Dom switches over by itself." (without Apple's AI: "New letters wait in Inbox until it's done.") Cancel Download and Continue.
+- Online: the key page from Settings › Reading ("Add your Mistral key", what leaves, the household line, the folders), with Use Claude Instead and Back; Save Key makes it the choice.
+- Continue doesn't take the reader role from another Mac or Dom Sorter (and then starts no download); that stays Read Here Instead in Settings. Not Now changes nothing.
 - An install from before this change sees the same question once on each Mac, with its current reader selected.
 
 ### Settings › Reading
