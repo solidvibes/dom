@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- The rule sheet reads as a sentence, and Suggest rules on a letter offers rules to tick.
 - Rules read as plain sentences, such as "Letters from Finanzamt".
 - Dom has a new neutral look: white and black with soft greys.
 - On the Mac, the first window opens tall enough that the welcome screens fit without scrolling.

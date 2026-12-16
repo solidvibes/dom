@@ -171,12 +171,12 @@ struct FolderDetailView: View {
 
     // MARK: What goes here
 
-    /// The rules that lead into this folder, in walk order, then Dom's suggested ones; "+ Add a condition" makes a new
-    /// rule here. A tap opens the rule, or a card's number its card.
+    /// The rules that lead into this folder, in walk order, then Dom's suggested ones; "Add rule" makes a new rule here.
+    /// A tap opens the rule, or a card's number its card.
     private func whatGoesHere(_ folder: FolderPath) -> some View {
         let doors = (model.rules.rules + model.cardDoors).filter { Self.isSame($0.folder, folder) }.sorted(by: SortingRule.ranks)
         let ideas = model.ruleIdeas.filter { Self.isSame($0.folder, folder) }
-        return Section {
+        return DomSection("What goes here") {
             if doors.isEmpty, ideas.isEmpty {
                 Text("No rules. Letters land here when the AI picks it or you file them.")
                     .foregroundStyle(DomTheme.muted)
@@ -198,18 +198,12 @@ struct FolderDetailView: View {
             Button {
                 editingRule = RuleDraft(folder: folder)
             } label: {
-                Label("Add a condition", systemImage: "plus")
-                    .foregroundStyle(DomTheme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
+                DomRow("Add rule", systemImage: "plus.circle")
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens a new rule for letters that go into \(folder.name).")
-            .accessibilityIdentifier("add-condition")
-        } header: {
-            SectionHeader(title: "What goes here")
+            .accessibilityIdentifier("add-rule")
         }
-        .domRows()
     }
 
     /// "Has HRB 12345" over "Dom suggests · 9 letters here", with Add and No thanks.
@@ -248,11 +242,11 @@ struct FolderDetailView: View {
             && model.rules.rules.contains { $0.when.addressee != nil && Self.isSame($0.folder, folder) }
     }
 
-    /// A subfolder's own rules, muted under its name: "From Kestrel or Has 40112993".
+    /// A subfolder's own rules, muted under its name: "Letters from Kestrel · letters that mention 40112993".
     private func doorLine(_ path: String) -> String? {
         guard let folder = FolderPath(path: path) else { return nil }
         let doors = (model.rules.rules + model.cardDoors).filter { Self.isSame($0.folder, folder) }.sorted(by: SortingRule.ranks)
-        return doors.isEmpty ? nil : doors.map(\.summary).joined(separator: " or ")
+        return doors.isEmpty ? nil : SortingRule.joined(doors)
     }
 
     private static func isSame(_ a: FolderPath, _ b: FolderPath) -> Bool {

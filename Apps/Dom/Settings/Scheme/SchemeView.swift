@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Settings › Sorting › Scheme on the Mac: how a letter finds its folder, drawn left to right. Letter → the rules on
 /// the top folders → the top folders → the rules inside → subfolders → and one level more. Folders with no rule at or
-/// below them fold into "6 more folders". ＋ after a folder (or after Letter) adds a rule that leads one level down;
+/// below them fold into "6 more folders". ＋ after a folder (or after Letter) adds a rule;
 /// a click on a rule edits it. Things to check sits on top. The layout is `DoorScheme`; this view only draws it.
 struct SchemeView: View {
     @Environment(AppModel.self) private var model
@@ -16,10 +16,8 @@ struct SchemeView: View {
     @State private var editing: Edit?
     @State private var problem: String?
 
-    /// The rule sheet, with Go to limited when it was opened from ＋.
     struct Edit: Identifiable {
         let draft: RuleDraft
-        let limit: FolderPicker.Limit?
         var id: String { draft.id }
     }
 
@@ -82,7 +80,7 @@ struct SchemeView: View {
                 DoorScheme(doors: inputs.doors, ideas: inputs.ideas, folders: inputs.folders, unmade: inputs.unmade, results: inputs.results)
             }.value
         }
-        .sheet(item: $editing) { RuleSheet(draft: $0.draft, limit: $0.limit) }
+        .sheet(item: $editing) { RuleSheet(draft: $0.draft) }
         .alert(
             "Couldn't change your rules",
             isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
@@ -111,8 +109,8 @@ struct SchemeView: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Every letter starts here")
             if canAdd {
-                plus(help: "Add a rule that leads to a top folder", accessibility: "Add a rule for a top folder") {
-                    editing = Edit(draft: RuleDraft(), limit: .top)
+                plus(help: "Add a rule", accessibility: "Add a rule") {
+                    editing = Edit(draft: RuleDraft())
                 }
             }
         }
@@ -220,10 +218,9 @@ struct SchemeView: View {
                 HStack {
                     Spacer()
                     plus(
-                        help: "Add a rule that leads to a folder in \(branch.folder.name)",
-                        accessibility: "Add a rule for a folder in \(branch.folder.name)"
+                        help: "Add a rule", accessibility: "Add a rule"
                     ) {
-                        editing = Edit(draft: RuleDraft(), limit: .inside(branch.folder))
+                        editing = Edit(draft: RuleDraft())
                     }
                 }
             }
@@ -280,7 +277,7 @@ struct SchemeView: View {
         selected = block.id
         chosenThing = nil
         guard case .card(let card, let slot) = block.door.source else {
-            editing = Edit(draft: RuleDraft(block.door), limit: nil)
+            editing = Edit(draft: RuleDraft(block.door))
             return
         }
         model.navigation.show(.card(card, slot: slot))

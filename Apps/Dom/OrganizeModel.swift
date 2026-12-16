@@ -41,6 +41,11 @@ final class OrganizeModel {
         }
     }
 
+    /// Several new rules in one write, as Suggest rules adds them.
+    func saveRules(_ rules: [SortingRule]) async -> String? {
+        await changeRules { try $0.add(rules) }
+    }
+
     /// Declines the ideas the rule was holding back, so the deleted rule doesn't come straight back as one.
     func removeRule(id: String) async -> String? {
         let items = app.library?.items ?? []

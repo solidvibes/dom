@@ -194,6 +194,22 @@ final class FilingModel {
         return RuleDraft(letter: details, text: app.searchIndex.text(for: details.id), folder: hint.folder, tick: hint.tick)
     }
 
+    /// The rules Suggest rules offers for the letter in `folder`. The search index and items are copied here and read
+    /// off the main actor.
+    func rulesFromLetter(for item: LibraryItem, in folder: FolderPath) async -> [RulesFromLetter.Proposal] {
+        guard let details = item.details, let items = app.library?.items else { return [] }
+        let index = app.searchIndex, doors = app.rules.rules + app.cardDoors, cards = app.cards
+        return await Task.detached {
+            let filed = items.compactMap { item -> (id: DocumentID, folder: String, tokens: Set<String>)? in
+                guard item.status == .filed, let id = item.details?.id, let text = index.text(for: id) else { return nil }
+                return (id, item.folder, RulesFromLetter.tokens(text))
+            }
+            return RulesFromLetter.proposals(
+                details: details, text: index.text(for: details.id) ?? "", folder: folder, filed: filed, doors: doors, items: items, cards: cards
+            )
+        }.value
+    }
+
     /// Where a letter filed or moved by hand this session came from.
     func placedFrom(_ item: LibraryItem) -> String? {
         item.details.flatMap { placedByHand[$0.id] }

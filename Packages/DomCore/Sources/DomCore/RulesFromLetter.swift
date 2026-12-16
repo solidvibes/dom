@@ -54,6 +54,11 @@ public enum RulesFromLetter {
         return here(door) ? .alreadyHere : .elsewhere(door.folder)
     }
 
+    /// A letter's folded word tokens, for `filed`.
+    public static func tokens(_ text: String) -> Set<String> {
+        Set(SortingRule.words(text))
+    }
+
     /// Folded tokens of 5 or more letters, no digits, not the sender's or addressee's, in this letter and in at least 2
     /// other filed letters, every one of which sits in `folder` or below it. Most letters first, then first in the text;
     /// in the letter's own spelling.

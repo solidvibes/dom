@@ -145,7 +145,7 @@ struct SettingsView: View {
     private var suggested: some View {
         let ideas = model.ruleIdeas
         if !ideas.isEmpty {
-            Section {
+            DomSection("Suggested", footer: "Dom spotted these in your folders. Add makes one a rule.") {
                 ForEach(ideas) { idea in
                     VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -168,13 +168,7 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            } header: {
-                SectionHeader(title: "Suggested")
-            } footer: {
-                Text("Dom spotted these in your folders. Add makes one a rule.")
-                    .foregroundStyle(DomTheme.muted)
             }
-            .domRows()
         }
     }
 
@@ -184,7 +178,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var rules: some View {
         let groups = Self.groups(model.rules.rules + model.cardDoors)
-        Section {
+        DomSection("Sorting rules") {
             if groups.isEmpty {
                 Text("No rules yet. When you pick another folder for a letter, Make this a rule… makes one.")
                     .foregroundStyle(DomTheme.muted)
@@ -220,8 +214,6 @@ struct SettingsView: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-        } header: {
-            SectionHeader(title: "Sorting rules")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if !groups.isEmpty {
@@ -229,9 +221,7 @@ struct SettingsView: View {
                 }
                 Text("A number one of your cards knows is a rule too. Change it on the card.")
             }
-            .foregroundStyle(DomTheme.muted)
         }
-        .domRows()
     }
 
     /// Doors by folder: folders in tree order, doors in walk order.

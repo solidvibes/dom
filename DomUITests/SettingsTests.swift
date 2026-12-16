@@ -44,13 +44,17 @@ final class SettingsTests: XCTestCase {
     func testAddARule() throws {
         let add = app.buttons["Add a rule…"]
         add.tap()
-        let name = app.textFields["Sender"]
+        let condition = app.buttons["add-condition"]
         // A tap while the Settings sheet is still rising is dropped.
-        if !name.waitForExistence(timeout: 2) { add.tap() }
+        if !condition.waitForExistence(timeout: 2) { add.tap() }
+        XCTAssertTrue(condition.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["save-rule"].isEnabled)
+        condition.tap()
+        app.buttons["From (sender)"].tap()
+        let name = app.textFields["Sender"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Save"].isEnabled)
         name.tap()
-        name.typeText("HKV")
+        name.typeText("HKV\n")
         app.buttons["Folder"].tap()
         let search = app.searchFields["Search folders"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -64,7 +68,7 @@ final class SettingsTests: XCTestCase {
         found.tap()
         app.buttons["Choose"].tap()
         screenshot("New rule")
-        app.buttons["Save"].tap()
+        app.buttons["save-rule"].tap()
 
         XCTAssertTrue(app.buttons["Letters from HKV, Car, Insurance"].waitForExistence(timeout: 5))
         let rules = try rules()
@@ -74,15 +78,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(rules.last?["folder"] as? String, "Car/Insurance")
     }
 
-    func testChangeARuleToTo() throws {
+    func testChangeFromToFor() throws {
         app.buttons["Letters from Finanzamt, Bank & Tax"].tap()
-        let from = app.switches["From"]
-        XCTAssertTrue(from.waitForExistence(timeout: 5))
-        from.tap()
-        let to = app.textFields["Name on the address"]
-        to.tap()
-        to.typeText("Finanzamt")
-        app.buttons["Save"].tap()
+        let verb = app.buttons["part-from"]
+        XCTAssertTrue(verb.waitForExistence(timeout: 5))
+        verb.tap()
+        app.buttons["for"].tap()
+        XCTAssertEqual(app.textFields["Name on the address"].value as? String, "Finanzamt", "The name moves with the verb")
+        app.buttons["save-rule"].tap()
         XCTAssertTrue(app.buttons["Letters for Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
         let rules = try rules()
         XCTAssertEqual(rules.count, 2)
