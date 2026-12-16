@@ -5,7 +5,7 @@
 > "Explain this letter": Claude says in plain English or Bulgarian what a letter wants, after Dom takes your details out and you've seen what goes.
 
 ## Intent
-The local AI sorts letters but can't explain a hard German letter. This is the one written exception to "documents never leave": one letter's cleaned text, on the owner's tap, after he has seen it (decision `docs/decisions/2026-12-05-explain-a-letter-with-claude.md`, plan `2026-12-05-explain-a-letter`).
+The local AI sorts letters but can't explain a hard German letter. It is one of two written exceptions to "documents never leave": one letter's cleaned text, on the owner's tap, after he has seen it (decision `docs/decisions/2026-12-05-explain-a-letter-with-claude.md`, plan `2026-12-05-explain-a-letter`). The other is reading with Mistral or Claude when the household chose it (`choosing-the-ai.md`); its Claude key is this same key, and removing it here while Claude reads moves reading to Apple's AI or Dom's own AI.
 
 ## How it works
 - **Off by default.** Settings › Explain letters (iPhone: the Settings sheet; Mac: the General tab): the switch "Explain with Claude", the owner's own Claude key, and "Explain in" English or Български. With the switch on, the letter screen shows "Explain this letter" under the summary card.

@@ -148,4 +148,25 @@ struct RouterByIDTests {
             try await ModelRouter(locals: [], ollama: ollama).answer(model: ReaderKind.appleModel, messages: [], format: .null, timeout: 5)
         }
     }
+
+    // MARK: The first reading.json
+
+    @Test func theFirstChoiceIsWhatReadsTodayElseTheOwnersPickElseDomsOwnAI() {
+        func first(_ preferred: ReadingSource?, _ available: [ReadingSource]) -> ReaderKind? {
+            ReadingChoice.first(preferred: preferred, available: available, ollamaModel: "llama3.2").reader
+        }
+        #expect(first(nil, [.ollama, .builtIn]) == .ollama, "Dom's old order: Ollama first")
+        #expect(first(.builtIn, [.ollama, .builtIn]) == .builtIn, "The owner's pick while it can read")
+        #expect(first(.builtIn, [.ollama]) == .ollama, "What reads today beats a pick that can't")
+        #expect(first(nil, [.builtIn]) == .builtIn)
+        #expect(first(.ollama, []) == .ollama, "Nothing reads: the owner's pick")
+        #expect(first(nil, []) == .builtIn, "Nothing reads, nothing picked: Dom's own AI")
+    }
+
+    @Test func theFirstChoiceKeepsTheOllamaModelAndTheDefaultExclusions() {
+        let choice = ReadingChoice.first(preferred: nil, available: [.ollama], ollamaModel: "llama3.2")
+        #expect(choice == ReadingChoice(reader: .ollama, ollamaModel: "llama3.2"))
+        #expect(choice.excludedFolders == ["Health"])
+        #expect(choice.mePapersExcluded)
+    }
 }

@@ -86,6 +86,14 @@ struct FollowUpTests {
         await sorter.pause(.paused)
     }
 
+    @Test func theChosenAIWaitsLikeOllama() {
+        for wait in [AIWait.keyLocked, .unreachable, .appleNotReady] {
+            #expect(SorterActivity.waitingForAI(wait).isWaiting)
+        }
+        #expect(!SorterActivity.needsKey.isWaiting)
+        #expect(!SorterActivity.noLocalReader.isWaiting)
+    }
+
     @Test(.timeLimit(.minutes(1))) func filesStillArrivingAreLookedAtAgainAfterFiveSeconds() async throws {
         try h.inboxFile(".Scan.pdf.icloud", "Not downloaded yet")
         let sorter = sorter()

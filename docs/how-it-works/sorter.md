@@ -5,10 +5,11 @@
 > One Mac reads every new file in Dom › Inbox, names it, and puts what you have to do into Reminders and Calendar. Dom on the Mac does it from its menu bar icon, with its window closed.
 
 ## Intent
-Mail gets scanned in seconds and sorted without you. Nothing leaves your devices: the reading uses a model that runs on this Mac. Dom Sorter's plan: `docs/plans/2026-10-31-sorter.md`.
+Mail gets scanned in seconds and sorted without you, by the AI the household chose (`choosing-the-ai.md`). Dom's own AI, Apple's AI and Ollama run on this Mac; Mistral or Claude get a letter's saved text only when chosen, with your own key, and never for the folders kept offline. Dom Sorter's plan: `docs/plans/2026-10-31-sorter.md`.
 
 ## Reading in Dom on the Mac
-- **Same reading as Dom Sorter**, described below: the same steps, answers, checks, details files, reminders and events. This section says what is different in Dom. Dom's sandbox gives it only the Dom folder you picked (its bookmark) and the network only for Ollama on this Mac at 127.0.0.1 and for the built-in model's download from Hugging Face. Which model reads (Ollama or one Dom downloads): `mac-app.md`.
+- **Same reading as Dom Sorter**, described below: the same steps, answers, checks, details files, reminders and events. This section says what is different in Dom. Dom's sandbox gives it only the Dom folder you picked (its bookmark) and the network only for Ollama on this Mac at 127.0.0.1, the built-in model's download from Hugging Face, and `api.mistral.ai` or `api.anthropic.com` while that AI reads. Which model reads: `mac-app.md`.
+- **Readers and the gate.** Dom on the Mac passes the household's choice (`reading.json`) to the reading. Before a new letter or Read again goes to Mistral or Claude, a check without a model decides (the letter's folder, the folder the rules lead to, then health and ID words; `choosing-the-ai.md`); a letter it keeps offline is read on this Mac. Only that first read and Read again may go online: numbers, cards, Tidy up guesses and topic suggestions always use a reader on this Mac and skip a pass when there is none. A claim (`.dom/claims/`) is written before a first read, so another device never reads the same letter. Dom Sorter has no choice and reads as before, local only.
 - **Off until you turn it on.** Settings › Reading (or "Read New Letters on This Mac" in the menu bar menu) names this Mac as the reader. Then Dom reads new letters while it runs, also with the window closed. The menu bar icon shows whenever Dom runs (state, Needs a look, model, Pause Reading, Stop Reading on This Mac, Open Dom, Settings…, Quit Dom). Closing the window keeps Dom running; opening Dom again shows it.
 - **One named reader.** Each Dom install on a Mac has a random ID. `sorter.json` holds the ID and name of the reader (`readerID`, `readerName`). Another Mac, or a second copy, reads nothing and says "Your <Mac name> reads your letters. Only one Mac reads at a time." with **Read here instead**. Only that tap moves the role; the Mac that lost it stops at its next pass and says "<Mac name> reads your letters now." Nothing takes over by time. Stop Reading keeps the Mac named.
 - **Dom Sorter in the way.** While Dom Sorter runs on this Mac, or its sign of life (with no reader named) is under 30 minutes old, Dom reads nothing and says "Dom Sorter is still reading. Quit it and remove it; Dom reads now."
@@ -95,6 +96,7 @@ The menu bar icon (drawn as a plain image) is a tray (filled while reading, a wa
 | All sorted | Inbox is done |
 | Reading 2 of 5… | Working |
 | Waiting for Ollama. Open Ollama to continue. | Ollama isn't running; files wait untouched, it tries again on its own |
+| Unlock your Mac to continue. / Can't reach the AI. … tries again in a moment. / Apple's AI isn't ready yet. … | Dom on the Mac only: the online AI's key can't be read while the Mac is locked, the online AI is busy or offline, or Apple's AI isn't ready; files wait and it tries again on its own |
 | Choose a model in Settings. | No model picked yet |
 | The model … isn't installed on this Mac. | Install it in Ollama |
 | This model runs on ollama.com, not on this Mac. Choose a model that runs here. | The chosen model is a cloud model; nothing is sent to it and letters wait |
@@ -205,7 +207,7 @@ Dom Sorter asks for Reminders and Calendar access when it opens, and macOS asks 
 - Read again writes the times again; editing the due date on the letter clears them, so it falls back to an all-day event. Editing the to-do once the appointment has begun keeps the reminder and event already made. A residents' notice ("An alle Bewohner") counts as yours, so "Not for you?" never holds it.
 
 ### Do / Don't
-- Never sends a document anywhere. The only connection is to Ollama on the same Mac.
+- Never sends a document anywhere. Dom Sorter's only connection is to Ollama on the same Mac; Dom on the Mac sends a letter's saved text to Mistral or Claude only as above.
 - Never deletes, never overwrites. Only renames inside Inbox; reading a letter again never renames or moves it. Moves a letter only to carry out your tap on File on the iPhone, after its rename.
 - Never touches reminders or events outside its own list and calendar ("Dom"; "Dom Test" for the test app).
 - Logs hold only short IDs and states, never names, text or amounts; the tidy-up guesses log counts only.

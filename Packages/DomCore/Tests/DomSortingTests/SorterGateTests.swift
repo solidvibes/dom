@@ -242,15 +242,18 @@ struct SorterGateTests {
         #expect(s.online.calls.count == 3)
     }
 
-    @Test(arguments: [OnlineReaderError.keyLocked, .busy, .offline])
-    func aLockedDeviceOrABusyOrMissingNetworkWaits(error: OnlineReaderError) async throws {
+    @Test(arguments: [
+        (OnlineReaderError.keyLocked, AIWait.keyLocked), (.busy, .unreachable), (.offline, .unreachable),
+    ])
+    func aLockedDeviceOrABusyOrMissingNetworkWaits(error: OnlineReaderError, wait: AIWait) async throws {
         let s = try ChoiceSetup()
         s.online.script = [error, error, error]
         try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
         let sorter = s.sorter()
         await s.passes(sorter, at: [0, 3, 4, 5])
 
-        #expect(await sorter.status.activity == .waitingForOllama)
+        #expect(await sorter.status.activity == .waitingForAI(wait))
+        #expect(await sorter.status.activity.readerState(pauseReason: .paused) == .cannotReachModel)
         #expect(try s.h.details().isEmpty)
         await s.passes(sorter, at: [6])
         #expect(try s.details(named: "Scan.pdf")?.state == .ready, "Read once it answers")
@@ -294,7 +297,7 @@ struct SorterGateTests {
         let sorter = s.sorter(apple: apple)
         await s.passes(sorter, at: [0, 3, 4])
 
-        #expect(await sorter.status.activity == .waitingForOllama)
+        #expect(await sorter.status.activity == .waitingForAI(.appleNotReady))
         #expect(try s.h.details().isEmpty)
     }
 

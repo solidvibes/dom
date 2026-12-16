@@ -51,34 +51,30 @@ final class ExplainModel {
         self.app = app
         isOn = app.defaults.bool(forKey: Self.isOnKey)
         language = app.defaults.string(forKey: Self.languageKey).flatMap(ExplainLanguage.init(rawValue:)) ?? .english
+        key = app.readingChoice.claudeKey
         #if DOM_TEST
         if FakeExplainer.isOn {
             explainer = FakeExplainer()
-            key = .fakeClaude
             if UserDefaults.standard.bool(forKey: "DomExplainNoKey") { key.remove() } else { try? key.save(FakeExplainer.key) }
         } else {
             explainer = ClaudeClient()
-            key = .claude
         }
         #else
         explainer = ClaudeClient()
-        key = .claude
         #endif
         hasKey = key.hasKey
     }
 
+    /// The same key reads letters when Claude is the household's AI.
     func saveKey(_ typed: String) -> ProviderKey.Problem? {
-        do {
-            try key.save(typed)
-        } catch {
-            return error
-        }
+        if let problem = app.readingChoice.addKey(typed, for: .claude) { return problem }
         hasKey = true
         return nil
     }
 
+    /// When Claude reads the household's letters, another AI takes over (`ReadingChoiceModel.removeKey`).
     func removeKey() {
-        key.remove()
+        app.readingChoice.removeKey(for: .claude)
         hasKey = key.hasKey
     }
 

@@ -24,9 +24,8 @@ public enum OllamaGuideState: Equatable, Sendable {
     case ready(model: String)
 }
 
-/// Which model reads (owner, 2026-12-01): Ollama when it runs a local model, else the built-in model once downloaded.
-/// The owner may pick the other while it can read. A model the Mac already has is never downloaded again: Get model
-/// is offered only while neither can read.
+/// What Ollama and the built-in model can do on this Mac. A model the Mac already has is never downloaded again: Get
+/// model is offered only while neither can read. Which AI reads is the household's choice (`ReadingPlan`).
 public enum ReadingEngine {
     /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.
     public static func guide(checked: Bool, reachable: Bool, appInstalled: Bool, inUse: String?, installedCount: Int) -> OllamaGuideState {
@@ -49,27 +48,9 @@ public enum ReadingEngine {
         [ollamaModel != nil ? .ollama : nil, builtInReady ? .builtIn : nil].compactMap { $0 }
     }
 
-    /// The owner's pick when it can read now, else the first that can; `nil` when none can and the setup shows.
-    public static func choose(preferred: ReadingSource?, available: [ReadingSource]) -> ReadingSource? {
-        if let preferred, available.contains(preferred) { return preferred }
-        return available.first
-    }
-
     /// Get model is offered only when nothing on this Mac can read: no Ollama model, none downloaded.
     public static func offersDownload(available: [ReadingSource]) -> Bool {
         available.isEmpty
-    }
-
-    /// The model the reader is set to. With nothing to read with, the Ollama choice stays, so the reader says what it
-    /// waits for.
-    public static func model(
-        for source: ReadingSource?, ollamaModel: String?, chosen: String?, builtIn: BuiltInModel = .qwen3
-    ) -> String? {
-        switch source {
-        case .ollama: ollamaModel
-        case .builtIn: builtIn.id
-        case nil: chosen
-        }
     }
 }
 

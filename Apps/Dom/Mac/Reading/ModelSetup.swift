@@ -3,7 +3,8 @@ import DomSorting
 import SwiftUI
 
 /// The model part of first run and Settings › Reading (owner, 2026-12-02): one Model menu with every model that can
-/// read now, Ollama's and the built-in one; with nothing to read with, Get model and the Ollama guide.
+/// read now, Ollama's and the built-in one; with nothing to read with, Get model and the Ollama guide. A pick is the
+/// household's choice (`reading.json`).
 struct ModelSetup: View {
     @Bindable var reader: ReaderModel
 
@@ -53,10 +54,9 @@ struct ModelSetup: View {
         } set: { choice in
             switch choice {
             case .ollama(let name):
-                reader.model = name
-                reader.preferredSource = .ollama
+                reader.read(with: .ollama, ollamaModel: name)
             case .builtIn:
-                reader.preferredSource = .builtIn
+                reader.read(with: .builtIn)
             case nil:
                 break
             }

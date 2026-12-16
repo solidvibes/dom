@@ -245,11 +245,11 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 6. Checks: changed; full before merge.
 
 ### P5b — Mac app wiring · risk: sends data to another service, secrets
-1. `ReadingChoiceModel`.
-2. `ReaderModel`: both routers, Apple during download, first `reading.json`, no key here → local.
-3. Menu words; preferences migration.
-4. Docs to Built; CHANGELOG: "Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key."
-5. Checks: changed (macOS builds, run with Apple's AI and with a fake online key in Dom Test, screenshots).
+- [x] 1. `ReadingChoiceModel`.
+- [x] 2. `ReaderModel`: both routers, Apple during download, first `reading.json`, no key here → local.
+- [x] 3. Menu words; preferences migration.
+- [x] 4. Docs to Built; CHANGELOG: "Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key."
+- [ ] 5. Checks: changed (macOS builds, run with Apple's AI and with a fake online key in Dom Test, screenshots).
 
 ### P6a — Sorter on iOS · risk: sends data, moving people's data (the iPhone renames in Inbox and carries out filing requests)
 1. `project.yml`; iOS build of `DomSorting`.
@@ -361,6 +361,16 @@ P5a (coder's calls):
 - The gate's known folder for Read again is the letter's folder, or in Inbox its suggested folder. Exclusions are the settings' choice joined with `reading.json` read at the gate, so a folder kept offline on another device counts before this Mac's settings catch up.
 - The grace period sets `filesWaiting`, so the follow-up rescans every 5 s until it ends.
 - `ModelRouter`: the full `init(locals:apple:mistral:claude:ollama:)` and `ModelRouter.localOnly(locals:apple:ollama:)`; an online id with no reader set throws `OnlineNotAllowed`, Apple's id with no reader `AppleReaderError.notReady`.
+
+P5b (coder's calls):
+- **Wait words:** `SorterActivity.waitingForAI(AIWait)` (`keyLocked`, `unreachable`, `appleNotReady`) replaces `waitingForOllama` for those errors; `isWaiting` gives it the same growing retry. `sorter.json` still writes `cannotReachModel` (no file-format change), so the iPhone's Inbox line still says "Open Ollama there" for these waits; P6b or P7 may add a state. Mac menu: "Unlock your Mac to continue.", "Can't reach the AI. Dom tries again in a moment.", "Apple's AI isn't ready yet. Dom tries again in a moment."
+- `ReadingChoiceModel` is a plain `let` on `AppModel` (both platforms), not the lazy `unowned app` pattern: `ReaderModel` (a `let`) needs it at init. It holds no app; `changed` tells `ReaderModel` to update the Sorter. It reads only exclusions; their setters come with P7's folder list.
+- Keys go through `ReadingChoiceModel`: `ExplainModel` uses its `claudeKey` and saves and removes through it, so removing Claude's key in Explain already falls back (A4) before P7's alert line. `ProviderKey.state` (saved / none / locked) asks the Keychain without reading the key.
+- The first `reading.json`: `ReadingChoiceStore.create` (only when no file or placeholder is there) with `ReadingChoice.first(preferred:available:ollamaModel:)` (DomSorting, tested): what read before, else the old pick, else Dom's own AI. Written only by the named reader, after Ollama was checked. `macReader` is not written (nothing reads it).
+- Until P7, Settings › Reading keeps the Model menu and Ollama guide; a pick there writes the household's choice (`ReaderModel.read(with:)`, `ReadingChoiceModel.chooseOllama`). With Apple's AI or an online AI chosen, that menu shows no selection.
+- `ReadingEngine.choose` and `.model` deleted; `available`, `offersDownload`, `ollamaModel` and `guide` stay for the Model menu and guide.
+- `ReaderModel` sends the Sorter only a changed `SorterSettings` (each update starts a pass). The menu adds "Reads with <name>" under the state.
+- Type-checking: the macOS builds of Dom and Dom Test with `-IDEBuildingContinueBuildingAfterErrors=YES` compile every Swift file of both app targets; only the MLX Metal steps fail (no Metal Toolchain here).
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

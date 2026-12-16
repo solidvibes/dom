@@ -140,9 +140,8 @@ struct GemmaBuiltInTests {
         #expect(BuiltInModel.isValidAnswer(FakeModel.answer))
     }
 
-    @Test func theReaderIsSetToGemmaOnceItReads() throws {
-        let reading = try #require(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true))
-        #expect(ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: nil, builtIn: reading) == BuiltInModel.gemma4.id)
+    @Test func gemmaReadsOnceItIsComplete() {
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true) == .gemma4)
     }
 
     @Test func theRouterSendsEachBuiltInModelToItsOwnReader() async throws {
@@ -168,7 +167,6 @@ struct ReadingEngineTests {
         #expect(ollama == "mistral:latest")
         let available = ReadingEngine.available(ollamaModel: ollama, builtInReady: true)
         #expect(available == [.ollama, .builtIn])
-        #expect(ReadingEngine.choose(preferred: nil, available: available) == .ollama)
         #expect(!ReadingEngine.offersDownload(available: available))
     }
 
@@ -189,26 +187,10 @@ struct ReadingEngineTests {
         #expect(ReadingEngine.ollamaModel(installed: ["llama3.2:3b", "mistral:latest"], chosen: nil) == "llama3.2:3b")
     }
 
-    @Test func elseTheBuiltInModel() {
-        #expect(ReadingEngine.choose(preferred: nil, available: ReadingEngine.available(ollamaModel: nil, builtInReady: true)) == .builtIn)
-    }
-
-    @Test func theOwnersPickWinsWhileItCanRead() {
-        #expect(ReadingEngine.choose(preferred: .builtIn, available: [.ollama, .builtIn]) == .builtIn)
-        #expect(ReadingEngine.choose(preferred: .builtIn, available: [.ollama]) == .ollama)
-    }
-
     @Test func getModelOnlyWhenNothingCanRead() {
         #expect(ReadingEngine.offersDownload(available: []))
         #expect(!ReadingEngine.offersDownload(available: [.ollama]))
         #expect(!ReadingEngine.offersDownload(available: [.builtIn]))
-        #expect(ReadingEngine.choose(preferred: .ollama, available: []) == nil)
-    }
-
-    @Test func theReaderIsSetToTheModelInUse() {
-        #expect(ReadingEngine.model(for: .ollama, ollamaModel: "mistral:latest", chosen: "mistral") == "mistral:latest")
-        #expect(ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: "mistral") == BuiltInModel.qwen3.id)
-        #expect(ReadingEngine.model(for: nil, ollamaModel: nil, chosen: "mistral") == "mistral")
     }
 }
 
@@ -244,7 +226,7 @@ struct ModelRouterTests {
         let h = try Harness()
         try h.inboxFile("Scan.pdf", "Made-up electricity bill")
         ollama.reachable = false
-        h.settings.model = ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: "mistral")
+        h.settings.model = BuiltInModel.qwen3.id
         h.settings.localModel = h.settings.model
         let sorter = Sorter(
             settings: h.settings, documentReader: router(builtIn: true), localReader: router(builtIn: true), toDoWriter: h.toDo, textReader: FakeTextReader(),

@@ -159,6 +159,37 @@ struct ReadingChoiceTests {
         try store.removeRenamed(from: "Car", to: "Vehicle")
         #expect(store.read()?.excludedFolders == ["Health"])
     }
+
+    @Test func createWritesOnlyWhenNoFileIsThere() throws {
+        let (store, temp) = try store()
+        _ = temp
+        #expect(try store.create(ReadingChoice(reader: .ollama, ollamaModel: "made-up-model")))
+        #expect(store.read()?.reader == .ollama)
+        #expect(try !store.create(ReadingChoice(reader: .builtIn)))
+        #expect(store.read()?.reader == .ollama, "Another device's file is never replaced")
+    }
+
+    @Test func createLeavesABrokenFileOrAPlaceholderAlone() throws {
+        let (store, temp) = try store()
+        _ = temp
+        try Data("{".utf8).write(to: store.folder.readingChoiceURL)
+        #expect(try !store.create(ReadingChoice(reader: .builtIn)))
+        #expect(try Data(contentsOf: store.folder.readingChoiceURL) == Data("{".utf8))
+
+        let (other, otherTemp) = try self.store()
+        _ = otherTemp
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: other.folder.readingChoiceURL))
+        #expect(try !other.create(ReadingChoice(reader: .builtIn)))
+        #expect(!FileManager.default.fileExists(atPath: other.folder.readingChoiceURL.path(percentEncoded: false)))
+    }
+
+    @Test func removingTheChosenKeyFallsBackToApplesAIElseDomsOwn() {
+        let choice = ReadingChoice(reader: .mistral, excludedFolders: ["Health", "Bank & Tax"], mePapersExcluded: false)
+        #expect(choice.removingKey(of: .mistral, appleReady: true).reader == .apple)
+        #expect(choice.removingKey(of: .mistral, appleReady: false).reader == .builtIn)
+        #expect(choice.removingKey(of: .mistral, appleReady: true).excludedFolders == ["Health", "Bank & Tax"])
+        #expect(choice.removingKey(of: .claude, appleReady: true) == choice, "Another AI's key: the choice stays")
+    }
 }
 
 struct ReadWithPlaceTests {

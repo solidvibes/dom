@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Planned (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`).
+**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed). Planned: the iPhone reading, Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`) and changed by editing `reading.json`; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
@@ -25,7 +25,7 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 
 ### One choice for the household
 - The choice is a file in the Dom folder, `.dom/reading.json` (`dom-folder.md`): the reader, the Mac's own reader (Dom's own AI or Ollama, for when the choice is "your Mac"), the Ollama model, and the top folders online AIs may not read, and whether Me papers may go online. It syncs with the folder, so every device and every person on it sees the same choice. Keys are never in it.
-- No file yet: the Mac's reader stays as it was (Ollama when it reads, else Dom's own AI) until the person chooses.
+- No file yet: the named Mac writes it with the reader it used before (Ollama when it read, else Dom's own AI), never over a file that is there.
 
 ### Who reads a letter
 | The choice | A letter scanned or added on the iPhone | A letter added on the Mac or elsewhere |

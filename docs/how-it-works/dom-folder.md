@@ -21,8 +21,8 @@ Documents/Dom/
     topics.json             the topics per area
     tidy.json               Dom Sorter's topic guesses for the tidy-up
     rule-ideas.json         rule ideas you said No thanks to
-    reading.json            the household's choice of AI and the folders online AIs may not read (Planned)
-    claims/<id>.json        which device reads a new letter (Planned)
+    reading.json            the household's choice of AI and the folders online AIs may not read
+    claims/<id>.json        which device reads a new letter
     thumbs/<id>.jpg         a small picture of its first page, made by Dom Sorter
 ```
 - File names: `YYYY-MM-DD · Sender · Type · Subject.pdf`, in English; sender as written.
@@ -133,7 +133,7 @@ Documents/Dom/
 
 ### The AI choice and read claims
 **Status:** Planned (decision `2026-12-16-choose-your-ai`, plan `2026-12-16-choose-your-ai`). The format and the code that reads and writes it are built; nothing writes these files until the Mac reads with the choice (Phase 5b) and the iPhone reads after a scan (Phase 6b). What the choice does: `choosing-the-ai.md`.
-- `.dom/reading.json` (schema 1): `{"schema":1,"reader":"mistral","macReader":"builtIn","ollamaModel":"…","excludedFolders":["Health"],"mePapersExcluded":true}`. `reader` and `macReader` are `builtIn`, `apple`, `ollama`, `mistral` or `claude`; one this build doesn't know reads as not chosen and stays in the file. A missing `excludedFolders` or `mePapersExcluded` reads as the default (Health, Me papers on), so a short file never lets more go online. Keys are never in it. Written whole and atomically, keeping keys Dom doesn't know. Missing means no choice yet; a broken or newer file means no choice and is never rewritten; while only iCloud's placeholder is here or a newer version is still coming, Dom writes nothing. iCloud conflict versions: the one changed last wins, but a folder excluded or Me papers kept offline in any version stays so.
+- `.dom/reading.json` (schema 1): `{"schema":1,"reader":"mistral","macReader":"builtIn","ollamaModel":"…","excludedFolders":["Health"],"mePapersExcluded":true}`. `reader` and `macReader` are `builtIn`, `apple`, `ollama`, `mistral` or `claude`; one this build doesn't know reads as not chosen and stays in the file. A missing `excludedFolders` or `mePapersExcluded` reads as the default (Health, Me papers on), so a short file never lets more go online. Keys are never in it. Written whole and atomically, keeping keys Dom doesn't know. Missing means no choice yet: the named Mac writes the first one from the reader it used before, only while no file or placeholder is there. A broken or newer file means no choice and is never rewritten; while only iCloud's placeholder is here or a newer version is still coming, Dom writes nothing. iCloud conflict versions: the one changed last wins, but a folder excluded or Me papers kept offline in any version stays so.
 - Renaming a top folder in Dom first adds the new name to `excludedFolders` (the rename stops while the file is still coming from iCloud), then drops the old one. Health stays when it is renamed, so the health words keep applying until you take it off the list.
 - `.dom/claims/<id>.json`: `{"installID":"…","device":"iPhone"|"mac","claimedAt":"<ISO, to the second>","released":true}`. Created only when neither the file nor its iCloud placeholder is there; changed only by the device that made it, only to mark it `released`; never deleted, and its iCloud conflicts are never resolved. Readers look at the conflict versions too: the earliest unreleased claim wins, ties by install ID; a released claim counts as none. A claim younger than 30 minutes is fresh. A conflict version not yet on this device means wait; a claim this Dom can't read (from a newer Dom, or broken) counts as taken.
 - Claim files pile up, one small file per letter read. Clearing old ones is a later idea.
