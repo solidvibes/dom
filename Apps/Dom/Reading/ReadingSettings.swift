@@ -324,6 +324,7 @@ private struct MacAIRows: View {
     // MARK: Dom's own AI
 
     private var builtInDetail: String {
+        if let fallback = reader.fallbackWords { return fallback }
         if reader.ownModelReady { return "On this Mac. \(size) on disk. Nothing leaves your Mac." }
         if reader.qwen3Ready { return "On this Mac. Qwen3 4B reads until \(builtIn.displayName) is downloaded." }
         return "On this Mac. Nothing leaves your Mac. One download, \(size)."

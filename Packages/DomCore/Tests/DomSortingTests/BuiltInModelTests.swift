@@ -122,12 +122,87 @@ struct GemmaBuiltInTests {
     }
 
     @Test func qwen3ReadsUntilGemmaIsComplete() {
-        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: false, qwen3Complete: true) == .qwen3)
-        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true) == .gemma4)
-        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: false) == .gemma4)
-        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: false, qwen3Complete: false) == nil)
-        #expect(BuiltInModel.reading(own: .qwen3, ownComplete: true, qwen3Complete: true) == .qwen3)
-        #expect(BuiltInModel.reading(own: .qwen3, ownComplete: false, qwen3Complete: false) == nil)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: false, ownFailed: false, qwen3Complete: true) == .qwen3)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, ownFailed: false, qwen3Complete: true) == .gemma4)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, ownFailed: false, qwen3Complete: false) == .gemma4)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: false, ownFailed: false, qwen3Complete: false) == nil)
+        #expect(BuiltInModel.reading(own: .qwen3, ownComplete: true, ownFailed: false, qwen3Complete: true) == .qwen3)
+        #expect(BuiltInModel.reading(own: .qwen3, ownComplete: false, ownFailed: false, qwen3Complete: false) == nil)
+    }
+
+    @Test func qwen3ReadsAfterGemmaFailedWhileItIsHere() {
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, ownFailed: true, qwen3Complete: true) == .qwen3)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, ownFailed: true, qwen3Complete: false) == .gemma4, "Nothing to fall back to")
+        #expect(BuiltInModel.reading(own: .qwen3, ownComplete: true, ownFailed: true, qwen3Complete: true) == .qwen3)
+    }
+
+    private func fallback(gemma: FakeModel, qwen3: FakeModel, qwen3Complete: Bool = true) -> BuiltInFallback {
+        BuiltInFallback(own: gemma, qwen3: qwen3, qwen3Complete: { qwen3Complete })
+    }
+
+    private func ask(_ reader: BuiltInFallback) async throws -> String {
+        try await reader.answer(model: BuiltInModel.gemma4.id, messages: [.system("s"), .user("u")], format: .null, timeout: 5)
+    }
+
+    @Test func aGemmaFailureReadsTheLetterWithQwen3AndSaysSo() async throws {
+        let gemma = FakeModel()
+        gemma.whileAnswering = { throw CocoaError(.fileReadCorruptFile) }
+        let qwen3 = FakeModel()
+        let reader = fallback(gemma: gemma, qwen3: qwen3)
+
+        #expect(try await ask(reader) == FakeModel.answer)
+        #expect(reader.failed)
+        #expect(qwen3.calls.count == 1)
+        var failures = reader.failures.makeAsyncIterator()
+        #expect(await failures.next() != nil)
+    }
+
+    @Test func anInvalidGemmaAnswerCountsAsAFailure() async throws {
+        let gemma = FakeModel()
+        let qwen3 = FakeModel()
+        let reader = fallback(gemma: gemma, qwen3: qwen3)
+
+        _ = try await reader.answer(
+            model: BuiltInModel.gemma4.id, messages: [.system("Pick the card the letter is about"), .user("nonsense")], format: .null,
+            timeout: 5
+        )
+        #expect(reader.failed)
+        #expect(qwen3.calls.count == 1)
+    }
+
+    @Test func afterGemmasFirstValidAnswerItReadsAlone() async throws {
+        let gemma = FakeModel()
+        let qwen3 = FakeModel()
+        let reader = fallback(gemma: gemma, qwen3: qwen3)
+
+        _ = try await ask(reader)
+        gemma.whileAnswering = { throw CocoaError(.fileReadCorruptFile) }
+        await #expect(throws: CocoaError.self) { try await ask(reader) }
+        #expect(!reader.failed)
+        #expect(qwen3.calls.isEmpty)
+    }
+
+    @Test func withoutQwen3AGemmaFailureStaysGemmas() async throws {
+        let gemma = FakeModel()
+        gemma.whileAnswering = { throw CocoaError(.fileReadCorruptFile) }
+        let qwen3 = FakeModel()
+        let reader = fallback(gemma: gemma, qwen3: qwen3, qwen3Complete: false)
+
+        await #expect(throws: CocoaError.self) { try await ask(reader) }
+        #expect(!reader.failed)
+        #expect(qwen3.calls.isEmpty)
+    }
+
+    @Test func retryGivesGemmaAnotherChance() async throws {
+        let gemma = FakeModel()
+        gemma.whileAnswering = { throw CocoaError(.fileReadCorruptFile) }
+        let reader = fallback(gemma: gemma, qwen3: FakeModel())
+        _ = try await ask(reader)
+        #expect(gemma.calls.count == 1)
+        _ = try await ask(reader)
+        #expect(gemma.calls.count == 1, "Once failed, Qwen3 reads without asking Gemma first")
+        reader.retry()
+        #expect(!reader.failed)
     }
 
     @Test func aValidAnswerIsAJSONObject() {
@@ -141,7 +216,7 @@ struct GemmaBuiltInTests {
     }
 
     @Test func gemmaReadsOnceItIsComplete() {
-        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, qwen3Complete: true) == .gemma4)
+        #expect(BuiltInModel.reading(own: .gemma4, ownComplete: true, ownFailed: false, qwen3Complete: true) == .gemma4)
     }
 
     @Test func theRouterSendsEachBuiltInModelToItsOwnReader() async throws {

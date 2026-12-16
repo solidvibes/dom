@@ -86,6 +86,9 @@ struct BuiltInModelRow: View {
                     Button("Remove…") { confirmingRemove = true }
                         .accessibilityLabel("Remove \(name)")
                 }
+                if let fallback = reader.fallbackWords {
+                    line(fallback)
+                }
             } else {
                 switch reader.builtInDownload {
                 case .idle:
