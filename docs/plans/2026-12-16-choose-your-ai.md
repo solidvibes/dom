@@ -229,7 +229,7 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [x] 4. `AppleReader` with availability, token count, output reserve, `refused` / `notReady`.
 - [ ] 5. Checks: changed; full before merge.
 
-### P4 — Gemma 4 · risk: none (download only)
+### P4 — Gemma 4 · risk: none (download only) · built on `feat/ai-gemma-builtin` (owner checks open)
 1. Spike both loaders on the pinned files with a made-up letter; record the result in the PR. **Both fail → stop: no further P4 steps, Dom's own AI stays Qwen3, the owner is told.**
 2. `BuiltInModel.gemma4` + `forThisMac`; tests.
 3. `ReaderModel`: Gemma when complete; Qwen3 removed only after Gemma's first valid answer.
@@ -305,6 +305,12 @@ Agent's defaults, **owner to confirm at the morning gate**:
 19. Qwen3 removed automatically after Gemma 4 answered once.
 20. Claude reads with Sonnet 5.5, the same model as Explain (about 1–2 cents a letter; Haiku 5.5 is about 20× cheaper and weaker).
 21. The key page says one person's key reads the household's letters.
+
+## Deviations
+- P4, spike: no Metal Toolchain on the build Mac, so the spike was read and partly run instead of a full load: `mlx-swift-lm` 3.33.0 maps `model_type: gemma4_unified` (the pinned repo's) to `Gemma4Model` in `LLMModelFactory`, whose `sanitize` skips the vision and audio weights and names this repo; every weight key in the pinned `model.safetensors.index.json` maps onto that module tree; `config.json` decodes into `Gemma4TextConfiguration`; swift-transformers 1.4.0 loads the pinned `tokenizer.json` (byte fallback, 262,144 tokens, matching the model) and renders `chat_template.jinja` with system and user turns. Loader picked: `LLMModelFactory`, as for Qwen3, so `BuiltInReader` keeps its loader. Not proven: a load on Metal, one answer, memory — owner checks.
+- P4: the plan's 6,773,372,848 B total counted `.gitattributes` and `README.md` (1,654 B), which Dom doesn't fetch; the nine model files are 6,773,371,194 B, still 6.8 GB.
+- P4: "one valid answer" = Gemma's answer is a JSON object (`BuiltInModel.isValidAnswer`); the guided generation holds it to the reader's schema. No state is kept: if Dom quits first, the next valid answer removes Qwen3.
+- P4: on a Mac that still has Qwen3 4B, Settings › Reading offers "Get Gemma 4…" beside the Qwen3 that reads (`BuiltInModelRow` follows the own model's files). Without it, Get model shows only while nothing can read, and a Qwen3 Mac would never move to Gemma 4.
 
 ## Assumptions
 - A1. With no Mac in the household, card reading of filed letters, Read again, Read folder again, Tidy up and number questions wait for a Mac (no local reader on the iPhone for those steps unless Apple's AI is on). A later round.

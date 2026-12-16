@@ -56,8 +56,16 @@ final class ReaderModel {
     /// The Ollama app, looked for only when nothing answers on 127.0.0.1.
     private(set) var ollamaApp: URL?
     private(set) var download: ModelDownload = .idle
-    /// The model built into Dom: downloaded into the app's own container, run with MLX.
-    private(set) var builtInReady: Bool
+    /// This Mac's own built-in model (Gemma 4, or Qwen3 4B with 8 GB of memory or less) has every file.
+    private(set) var ownModelReady: Bool
+    /// Qwen3 4B from before, on a Mac whose own model is Gemma 4: it reads until Gemma is complete and goes once Gemma
+    /// has answered.
+    private(set) var qwen3Ready: Bool
+    /// The model built into Dom that reads now: downloaded into the app's own container, run with MLX.
+    var readingBuiltIn: BuiltInModel? {
+        BuiltInModel.reading(own: builtIn, ownComplete: ownModelReady, qwen3Complete: qwen3Ready)
+    }
+    var builtInReady: Bool { readingBuiltIn != nil }
     private(set) var builtInDownload: ModelDownload = .idle
     private(set) var remindersAccess = ToDoAccessState(.reminders)
     private(set) var calendarAccess = ToDoAccessState(.calendar)
@@ -88,9 +96,12 @@ final class ReaderModel {
     @ObservationIgnored private let preferences: ReaderPreferences
     @ObservationIgnored let identity: ReaderIdentity
     @ObservationIgnored private let ollama = OllamaClient()
-    @ObservationIgnored let builtIn = BuiltInModel.qwen3
+    @ObservationIgnored let builtIn: BuiltInModel
     @ObservationIgnored private let builtInFiles: ModelFiles
     @ObservationIgnored private let builtInReader: BuiltInReader
+    /// Qwen3 4B's files and reader on a Mac whose own model is Gemma 4; `nil` where Qwen3 is the own model.
+    @ObservationIgnored private let qwen3: (files: ModelFiles, reader: BuiltInReader)?
+    @ObservationIgnored private var qwen3Retired = false
     @ObservationIgnored private var appliedModel: String??
     @ObservationIgnored private var builtInTask: Task<Void, Never>?
     @ObservationIgnored private let toDoWriter = ToDoWriter(name: Flavor.current.toDoName)
@@ -109,9 +120,20 @@ final class ReaderModel {
         preferredSource = preferences.source
         answerTimeout = preferences.answerTimeout
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        builtInFiles = ModelFiles(model: .qwen3, root: support.appending(path: "Models", directoryHint: .isDirectory))
+        let models = support.appending(path: "Models", directoryHint: .isDirectory)
+        let builtIn = BuiltInModel.forThisMac(memory: ProcessInfo.processInfo.physicalMemory)
+        self.builtIn = builtIn
+        builtInFiles = ModelFiles(model: builtIn, root: models)
         builtInReader = BuiltInReader(files: builtInFiles)
-        builtInReady = builtInFiles.isComplete
+        ownModelReady = builtInFiles.isComplete
+        if builtIn == .qwen3 {
+            qwen3 = nil
+            qwen3Ready = false
+        } else {
+            let files = ModelFiles(model: .qwen3, root: models)
+            qwen3 = (files, BuiltInReader(files: files))
+            qwen3Ready = files.isComplete
+        }
     }
 
     /// The Dom folder picked in Dom; called at launch and after each pick.
@@ -208,8 +230,8 @@ final class ReaderModel {
         )
     }
 
-    /// Downloads the built-in model into the app's container, after the person confirmed its name and size.
-    /// Offered only while nothing else on this Mac can read, so reading uses it as soon as it is there.
+    /// Downloads this Mac's own built-in model into the app's container, after the person confirmed its name and size.
+    /// Offered while nothing else on this Mac can read, or beside a Qwen3 4B from before; reading uses it once it is there.
     func getBuiltInModel() {
         guard !builtInDownload.isDownloading else { return }
         builtInDownload = .downloading(nil)
@@ -222,7 +244,8 @@ final class ReaderModel {
                     }
                 }
                 builtInDownload = .idle
-                builtInReady = files.isComplete
+                ownModelReady = files.isComplete
+                if ownModelReady, let qwen3 { await qwen3.reader.unload() }
                 applySettings()
                 rescan()
             } catch is CancellationError {
@@ -242,7 +265,7 @@ final class ReaderModel {
 
     /// Removes the built-in model and frees its space.
     func removeBuiltInModel() {
-        builtInReady = false
+        ownModelReady = false
         applySettings()
         let files = builtInFiles
         let reader = builtInReader
@@ -304,12 +327,12 @@ final class ReaderModel {
 
     private func start(_ folder: URL) {
         let files = builtInFiles
-        let router = ModelRouter(
-            locals: [
-                .init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader),
-            ],
-            ollama: ollama
-        )
+        var locals: [ModelRouter.Local] = [.init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader)]
+        if let qwen3 {
+            let qwen3Files = qwen3.files
+            locals.append(.init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader))
+        }
+        let router = ModelRouter(locals: locals, ollama: ollama)
         let first = settings(folder)
         appliedModel = first.model
         let sorter = Sorter(
@@ -327,12 +350,32 @@ final class ReaderModel {
                 self?.show(status)
             }
         }
+        if qwen3 != nil {
+            let validAnswers = builtInReader.validAnswers
+            Task { [weak self] in
+                for await _ in validAnswers {
+                    self?.retireQwen3()
+                }
+            }
+        }
         // Ollama is asked first, so the first letter goes to the model Dom's order picks.
         Task {
             await refreshModels()
             guard isReadingOn else { return }
             _ = await toDoWriter.requestAccess()
             await sorter.rescan()
+        }
+    }
+
+    /// Removes Qwen3 4B after this Mac's own model gave a valid answer, so it works here. Not when that model was
+    /// removed while it read.
+    private func retireQwen3() {
+        guard let qwen3, !qwen3Retired, ownModelReady else { return }
+        qwen3Retired = true
+        qwen3Ready = false
+        Task {
+            await qwen3.reader.unload()
+            try? qwen3.files.remove()
         }
     }
 
@@ -398,7 +441,7 @@ final class ReaderModel {
     }
 
     private var sorterModel: String? {
-        ReadingEngine.model(for: source, ollamaModel: ollamaInUse, chosen: model, builtIn: builtIn)
+        ReadingEngine.model(for: source, ollamaModel: ollamaInUse, chosen: model, builtIn: readingBuiltIn ?? builtIn)
     }
 
     private func applySettings() {

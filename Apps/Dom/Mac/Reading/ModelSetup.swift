@@ -23,8 +23,8 @@ struct ModelSetup: View {
                         Text("\(name) (Ollama)").tag(ModelChoice?.some(.ollama(name)))
                     }
                 }
-                if reader.builtInReady {
-                    Text("\(reader.builtIn.displayName) (built into \(appName))").tag(ModelChoice?.some(.builtIn))
+                if let builtIn = reader.readingBuiltIn {
+                    Text("\(builtIn.displayName) (built into \(appName))").tag(ModelChoice?.some(.builtIn))
                 }
             }
             .task {
@@ -81,7 +81,7 @@ struct BuiltInModelRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if reader.builtInReady {
+            if reader.ownModelReady {
                 LabeledContent("\(name) is on this Mac (\(size))") {
                     Button("Remove…") { confirmingRemove = true }
                         .accessibilityLabel("Remove \(name)")
