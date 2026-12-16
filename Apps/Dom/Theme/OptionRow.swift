@@ -5,6 +5,8 @@ import SwiftUI
 struct OptionRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 22
+    /// Lines the mark's centre up with the middle of the title's first line.
+    @ScaledMetric(relativeTo: .body) private var markDrop: CGFloat = 6
     let title: String
     var detail: String?
     var tag: Chip?
@@ -23,7 +25,7 @@ struct OptionRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 selectionMark
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + markDrop }
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
@@ -33,7 +35,7 @@ struct OptionRow: View {
                             .foregroundStyle(DomTheme.ink)
                         if let detail {
                             Text(detail)
-                                .font(.subheadline)
+                                .font(.subheadline.weight(.medium))
                                 .foregroundStyle(DomTheme.muted)
                         }
                     }
@@ -48,6 +50,7 @@ struct OptionRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(tag?.style == .busy ? .updatesFrequently : [])
         .sensoryFeedback(.selection, trigger: isSelected) { _, selected in selected }
     }
 

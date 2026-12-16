@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One grouped block of rows, Apple-style: a quiet header, rows on Surface, a small muted footer.
-/// `DomSection("Explain letters") { rows } footer: { … }`, or `DomSection("Topics", footer: "One line") { rows }`.
+/// `DomSection("Explain letters") { rows } footer: { … }`, or `DomSection("Topics", footer: "One line") { rows }`;
+/// a footer may hold a Markdown link.
 struct DomSection<Content: View, Footer: View>: View {
     let title: String?
     @ViewBuilder let content: Content
@@ -41,7 +42,7 @@ extension DomSection where Footer == EmptyView {
 
 extension DomSection where Footer == Text {
     init(_ title: String? = nil, footer: String, @ViewBuilder content: () -> Content) {
-        self.init(title, content: content) { Text(footer) }
+        self.init(title, content: content) { Text(LocalizedStringKey(footer)) }
     }
 }
 

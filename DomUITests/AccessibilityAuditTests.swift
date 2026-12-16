@@ -164,12 +164,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["List"].tap()
     }
 
-    /// Settings in light, then in dark: Settings, a rule being changed, and a folder's topics.
+    /// Settings, a rule being changed, and a folder's topics; then Settings again in dark.
     func testSettings() throws {
-        app.buttons["Settings"].tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        try audit()
-        relaunchInDark()
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
@@ -181,6 +177,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
+        try audit()
+        relaunchInDark()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
     }
 

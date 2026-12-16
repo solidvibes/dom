@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// Pins the screen's one clear button to the bottom on a solid Paper bar: full width with 20 pt sides on the
-    /// iPhone, bottom-trailing at its own width on the Mac. Return presses it.
+    /// iPhone, bottom-trailing at its own width with 24 pt sides on the Mac. Return presses it.
     func domActionBar(@ViewBuilder _ button: () -> some View) -> some View {
         safeAreaBar(edge: .bottom) {
             button()

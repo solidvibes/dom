@@ -35,7 +35,7 @@ struct DomRow: View {
                         .foregroundStyle(DomTheme.ink)
                     if let detail {
                         Text(detail)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(DomTheme.muted)
                     }
                 }
