@@ -13,6 +13,12 @@ extension TextReader: TextReading {}
 public protocol DocumentReading: Sendable {
     func installedModels() async throws -> [String]
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String
+    /// How much of a request `model` takes.
+    func budget(for model: String) -> ReadingBudget
+}
+
+extension DocumentReading {
+    public func budget(for model: String) -> ReadingBudget { .full }
 }
 
 extension OllamaClient: DocumentReading {
