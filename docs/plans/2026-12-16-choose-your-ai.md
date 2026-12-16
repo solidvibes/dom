@@ -252,11 +252,11 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 5. Checks: changed (macOS builds, run with Apple's AI and with a fake online key in Dom Test, screenshots).
 
 ### P6a — Sorter on iOS · risk: sends data, moving people's data (the iPhone renames in Inbox and carries out filing requests)
-1. `project.yml`; iOS build of `DomSorting`.
-2. `SorterScope.claimed` with release and waits.
-3. Scope tests + privacy test in scope.
-4. `AGENTS.md` layers.
-5. Checks: changed (Dom/DomTest iOS Simulator builds); full before merge.
+- [x] 1. `project.yml`; iOS build of `DomSorting`.
+- [x] 2. `SorterScope.claimed` with release and waits.
+- [x] 3. Scope tests + privacy test in scope.
+- [x] 4. `AGENTS.md` layers.
+- [ ] 5. Checks: changed (Dom/DomTest iOS Simulator builds); full before merge.
 
 ### P6b — iPhone reading in the app · risk: sends data, secrets, moving people's data
 1. `PhoneReader`; claim through `beforeMove` at scan, import, share drain; resume fresh own claims.
@@ -371,6 +371,15 @@ P5b (coder's calls):
 - `ReadingEngine.choose` and `.model` deleted; `available`, `offersDownload`, `ollamaModel` and `guide` stay for the Model menu and guide.
 - `ReaderModel` sends the Sorter only a changed `SorterSettings` (each update starts a pass). The menu adds "Reads with <name>" under the state.
 - Type-checking: the macOS builds of Dom and Dom Test with `-IDEBuildingContinueBuildingAfterErrors=YES` compile every Swift file of both app targets; only the MLX Metal steps fail (no Metal Toolchain here).
+
+P6a (coder's calls):
+- `SorterScope` replaces the Sorter's `reader:` parameter: `.everyLetter` (Dom Sorter), `.namedReader(identity)` (Dom on the Mac), `.claimed(installID:)` (the iPhone).
+- iOS build: `ThumbnailMaker` uses UIKit's picture on iOS; Finder tags (`SuggestionTag`, `LabelTags`) are macOS-only in `DomCore`, so their calls in `Sorter`, `PathUpkeep`, `RuleUpkeep` and `RequestFiling` sit behind `#if os(macOS)`. The claimed scope also skips tags at run time (testable on the Mac) and leaves `done.tagged` open, so the Mac tags the letter on its next pass. A filing request the iPhone carries out still marks the filed letter `tagged` (as on the Mac); the Mac's path upkeep mirrors its labels.
+- "A Mac reader is fresh" = `sorter.json` names a reader, was written in the last 30 minutes (`ReaderStatus.isOn`) and isn't paused or off. A fresh Dom Sorter heartbeat stops the iPhone's pass (`oldSorterReading`).
+- The iPhone never reads a letter with a released claim (its own or another's) nor another install's claim, fresh or stale; its own stale claim is left for the Mac. The Mac keeps reading over a stale claim (plan: "lets the named Mac read it").
+- The iPhone also releases its claim when `ReadingPlan` says `.leave` before the text is read (no key and no Apple's AI any more), not only after the gate.
+- **Carried-forward fix (owner-visible):** with the choice online and nothing local on a Mac, a letter the gate keeps local no longer blocks the queue: it is held for the pass (`heldForLocal`) and the others are read. The pass ends as `SorterActivity.waitingForLocalReader(letters:)` (menu: "1 letter stays off the online AI and waits for an AI on this Mac. Set one up in Settings › Reading."), written as `modelNotInstalled` in `sorter.json` (no file-format change). An allowed letter that can't be read at all still blocks the queue (`noLocalReader`). On the iPhone such a letter is released for the Mac.
+- `SorterGateTests`' privacy test runs the Mac's whole pass in both places (`wholePass:`); `SorterClaimedScopeTests` repeats it in the claimed scope, where the online reader sees only allowed first reads and the card, tidy and Read again steps ask nobody.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

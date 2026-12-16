@@ -31,8 +31,7 @@ public actor Sorter {
     private let readiness: FileReadiness
     private let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async -> Void
-    /// Set in Dom on the Mac: only the named reader reads. `nil` in Dom Sorter, which always reads.
-    private let reader: ReaderIdentity?
+    private let scope: SorterScope
     private let oldSorterRunning: @Sendable () async -> Bool
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "DomSorting", category: "sorter")
 
@@ -80,6 +79,8 @@ public actor Sorter {
     private var appliedRules: String?
     /// When this run first saw an unclaimed new letter, for the claim grace period.
     private var firstSeen: [DocumentID: Date] = [:]
+    /// Letters the gate keeps local this pass while nothing local reads here; they wait, the others are read.
+    private var heldForLocal: Set<DocumentID> = []
 
     public init(
         settings: SorterSettings,
@@ -90,7 +91,7 @@ public actor Sorter {
         readiness: FileReadiness = FileReadiness(),
         now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
-        reader: ReaderIdentity? = nil,
+        scope: SorterScope = .everyLetter,
         oldSorterRunning: @escaping @Sendable () async -> Bool = { false },
         paused: PauseReason? = nil
     ) {
@@ -102,16 +103,27 @@ public actor Sorter {
         self.readiness = readiness
         self.now = now
         self.sleep = sleep
-        self.reader = reader
+        self.scope = scope
         self.oldSorterRunning = oldSorterRunning
         self.paused = paused != nil
         self.pauseReason = paused ?? .paused
-        heartbeat = SorterHeartbeat(hostName: reader?.name ?? SorterHeartbeat.currentHostName, reader: reader)
+        let named: ReaderIdentity? = if case .namedReader(let reader) = scope { reader } else { nil }
+        heartbeat = SorterHeartbeat(hostName: named?.name ?? SorterHeartbeat.currentHostName, reader: named)
         folder = DomFolder(root: settings.folder)
         store = DetailsStore(folder: folder)
         cardStore = CardStore(folder: folder)
         status = SorterStatus(activity: .allSorted, needsLook: [], access: toDoWriter.access)
         (statusUpdates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    /// Dom on the Mac: only the named reader reads.
+    private var reader: ReaderIdentity? {
+        if case .namedReader(let reader) = scope { reader } else { nil }
+    }
+
+    /// Dom on the iPhone: its install ID, for its claims.
+    private var phoneID: String? {
+        if case .claimed(let installID) = scope { installID } else { nil }
     }
 
     // MARK: Controls
@@ -169,7 +181,7 @@ public actor Sorter {
         let files: [URL]
         do {
             try folder.setUp()
-            upkeepIfDue()
+            if phoneID == nil { upkeepIfDue() }
             files = try inboxFiles()
             known = Dictionary(try store.all().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         } catch {
@@ -178,10 +190,17 @@ public actor Sorter {
         }
 
         let states = await readiness.check(files)
-        let ready = zip(files, states).filter { $0.1 == .ready }.map(\.0)
+        var ready = zip(files, states).filter { $0.1 == .ready }.map(\.0)
         filesWaiting = ready.count < files.count
-        queue = ready.filter(needsReading).compactMap(waitingID) + askedToReadAgain().map(\.id)
+        if let phoneID {
+            ready = phoneLetters(ready, me: phoneID)
+            filesWaiting = false
+            queue = ready.compactMap(waitingID)
+        } else {
+            queue = ready.filter(needsReading).compactMap(waitingID) + askedToReadAgain().map(\.id)
+        }
         passTotal = queue.count
+        heldForLocal = []
         beat()
 
         for url in ready {
@@ -196,7 +215,10 @@ public actor Sorter {
                 log.error("A file was skipped this time: \(Self.kind(error), privacy: .public)")
             }
         }
-        if !paused {
+        if !paused, phoneID != nil {
+            unreadable = passUnreadable
+            syncing = passSyncing
+        } else if !paused {
             linkWaitingNumbers()
             await ruleUpkeep()
             await readAgainAsked()
@@ -207,12 +229,17 @@ public actor Sorter {
             unreadable = passUnreadable
             syncing = passSyncing
             if passPosition == 0, passBlock == nil { await checkModelWhenIdle() }
-            beat(state: (passBlock ?? .allSorted).readerState(pauseReason: pauseReason))
+            beat(state: passEnd.readerState(pauseReason: pauseReason))
         }
 
         status.needsLook = needsLookItems()
-        publish(paused ? .paused : passBlock ?? .allSorted)
+        publish(paused ? .paused : passEnd)
         await tidyIfIdle()
+    }
+
+    /// What the pass ended with: a block, else letters kept for a local reader, else all sorted.
+    private var passEnd: SorterActivity {
+        passBlock ?? (heldForLocal.isEmpty ? .allSorted : .waitingForLocalReader(letters: heldForLocal.count))
     }
 
     // MARK: Tidy guesses
@@ -222,7 +249,7 @@ public actor Sorter {
     /// letters per 10 minutes. Moves nothing. Stops between letters as soon as a new scan is asked for or the sorter is
     /// paused.
     private func tidyIfIdle() async {
-        guard !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
+        guard phoneID == nil, !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
               !known.values.contains(where: waitsForCards),
               let localModel = settings.localModel, !localModel.isEmpty
         else { return }
@@ -364,6 +391,12 @@ public actor Sorter {
     /// Checked at the start of every pass: another Mac named, or Dom Sorter still reading, means this pass reads nothing.
     /// Nobody named: the first heartbeat names this Mac.
     private func readerRefusal() async -> SorterActivity? {
+        if let phoneID {
+            // Dom Sorter names nobody and claims nothing, so while it reads the iPhone reads nothing.
+            let me = ReaderIdentity(id: phoneID, name: "")
+            return ReaderRole.verdict(ReaderHeartbeat.read(in: folder), me: me, oldSorterRunning: false, now: now()) == .oldSorter
+                ? .oldSorterReading : nil
+        }
         guard let reader else { return nil }
         let verdict = ReaderRole.verdict(
             ReaderHeartbeat.read(in: folder), me: reader, oldSorterRunning: await oldSorterRunning(), now: now()
@@ -400,6 +433,7 @@ public actor Sorter {
     /// meanwhile; this one stops at its next pass. `state` is the pass's final state at its end; in between, the
     /// letter being read, else what was written last.
     private func beat(read: Bool = false, state: ReaderState? = nil) {
+        guard phoneID == nil else { return }
         if let reader, let named = ReaderHeartbeat.read(in: folder)?.readerID, named != reader.id { return }
         let current: ReaderState?
         if reading != nil {
@@ -507,7 +541,8 @@ public actor Sorter {
     }
 
     private func read(_ url: URL, details: DocumentDetails) async throws {
-        guard try await requireModel() != nil, try mayRead(details.id) else { return }
+        guard try await requireModel() != nil else { return leaveForMac(details.id) }
+        guard try mayRead(details.id) else { return }
         let saved = store.savedText(for: details.id)
         let savedSecond = saved == .none ? .none : store.savedSecondText(for: details.id)
         if saved == .downloading || savedSecond == .downloading {
@@ -547,12 +582,18 @@ public actor Sorter {
                 addedAt: details.addedAt
             )
         } else {
-            guard let model = try await plannedModel(details.id, text: text.text, knownFolder: nil, certainFolder: first.path.folder),
-                  let answered = try await ask(
-                      model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
-                      doors: doors, within: first.path.folder, giveUp: { try recordFailure(details, $0, at: url) }
-                  )
-            else { return }
+            guard let model = try await plannedModel(details.id, text: text.text, knownFolder: nil, certainFolder: first.path.folder)
+            else { return leaveForMac(details.id) }
+            let asked: (result: ReadResult, path: DoorWalk.Path)?
+            do {
+                asked = try await ask(
+                    model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
+                    doors: doors, within: first.path.folder, giveUp: { try recordFailure(details, $0, at: url) }
+                )
+            } catch is RefusedOnPhone {
+                return leaveForMac(details.id)
+            }
+            guard let answered = asked else { return }
             let linked = await numbered(
                 answered.result, text: text.text, id: details.id, inInbox: true, model: try await localModel(),
                 firstStep: first.path.cardDoor == nil ? nil : first.number
@@ -662,6 +703,8 @@ public actor Sorter {
                 throw SorterBlocked(activity: .waitingForAI(.unreachable))
             } catch AppleReaderError.notReady {
                 throw SorterBlocked(activity: .waitingForAI(.appleNotReady))
+            } catch AppleReaderError.refused where phoneID != nil {
+                throw RefusedOnPhone()
             } catch {
                 log.error("\(id.short, privacy: .public) model call failed: \(Self.kind(error), privacy: .public)")
                 _ = try giveUp(.modelAnswer)
@@ -901,6 +944,7 @@ public actor Sorter {
             beat(read: true)
             return try await finish(current, at: url, fileRequest: false)
         }
+        #if os(macOS)
         if current.state == .ready, current.folder == DomFolder.inboxName {
             if let oldSuggestion, oldSuggestion != current.suggestedFolder {
                 try? SuggestionTag.remove(oldSuggestion, from: url)
@@ -912,6 +956,7 @@ public actor Sorter {
         if let written = try? LabelTags.mirror(current, at: url) {
             current.labelTags = written.isEmpty ? nil : written
         }
+        #endif
         current.done.tagged = true
         try save(current)
         log.info("\(details.id.short, privacy: .public) read again")
@@ -1134,7 +1179,9 @@ public actor Sorter {
             current = carried.url
         }
 
-        if !details.done.tagged, exists(current) {
+        // Tags are Finder metadata, only the Mac's: a letter the iPhone read keeps `tagged` open for the Mac's next pass.
+        #if os(macOS)
+        if phoneID == nil, !details.done.tagged, exists(current) {
             if let suggested = details.suggestedFolder {
                 try SuggestionTag.add(suggested, to: current)
             }
@@ -1143,6 +1190,7 @@ public actor Sorter {
             details.done.tagged = true
             try save(details)
         }
+        #endif
 
         if exists(current) {
             makeThumbnail(details.id, from: current)
@@ -1254,7 +1302,14 @@ public actor Sorter {
         if case .local(let reason) = verdict, choice.reader?.isOnline == true {
             log.info("\(id.short, privacy: .public) local: \(reason.rawValue, privacy: .public)")
         }
-        return try await requireModel(verdict)
+        do {
+            return try await requireModel(verdict)
+        } catch let blocked as SorterBlocked where verdict != .allowed && blocked.activity == .noLocalReader && passBlock == nil {
+            // Only this letter needs a local reader; the others are still read.
+            heldForLocal.insert(id)
+            log.notice("\(id.short, privacy: .public) waits for a local reader")
+            return nil
+        }
     }
 
     /// The settings' exclusions joined with those in `reading.json` now, so a folder kept offline on another device
@@ -1272,18 +1327,36 @@ public actor Sorter {
     /// Before a first read, when the household has a choice: whether this device may read the letter. A fresh claim of
     /// another device, one this build can't read, or one still downloading leaves it alone. While an iPhone reads (an
     /// online AI or Apple's AI), the Mac first waits `claimGrace` from when this run first saw an unclaimed letter. Then
-    /// it writes its own claim; another device that got there first wins. A stale claim lets the named reader read.
-    /// With no reader identity (Dom Sorter) there are no claims. Only the outcome is logged.
+    /// it writes its own claim; another device that got there first wins. A stale claim lets the named Mac read; the
+    /// iPhone reads only its own fresh claims, and never a letter given up. With no reader identity (Dom Sorter) there
+    /// are no claims. Only the outcome is logged.
     private func mayRead(_ id: DocumentID) throws -> Bool {
-        guard let choice = settings.choice, let reader else { return true }
+        guard let choice = settings.choice else { return true }
+        let me: String
+        switch scope {
+        case .everyLetter: return true
+        case .namedReader(let reader): me = reader.id
+        case .claimed(let installID): me = installID
+        }
+        let onPhone = phoneID != nil
         let claims = ReadClaimStore(folder: folder)
         func allows(_ found: ReadClaimStore.Found) -> Bool {
             switch found {
-            case .claim(let claim) where claim.installID != reader.id && claim.isFresh(now: now()):
+            case .claim(let claim) where claim.installID == me:
+                if onPhone, !claim.isFresh(now: now()) {
+                    log.notice("\(id.short, privacy: .public) claim: stale; left for the Mac")
+                    return false
+                }
+                return true
+            case .claim(let claim) where claim.isFresh(now: now()) || onPhone:
                 log.notice("\(id.short, privacy: .public) claim: another device reads it")
                 return false
-            case .claim, .none:
+            case .claim:
                 return true
+            case .none:
+                // Only a released claim's file blocks `create` and still finds none. The Mac reads it; the iPhone that
+                // gave it up, or saw another give it up, leaves it.
+                return !onPhone
             case .downloading:
                 filesWaiting = true
                 log.notice("\(id.short, privacy: .public) claim: downloading")
@@ -1305,9 +1378,44 @@ public actor Sorter {
             }
         }
         firstSeen[id] = nil
-        if try claims.create(ReadClaim(installID: reader.id, device: settings.place, claimedAt: now()), for: id) { return true }
-        // Only a released claim's file blocks `create` and still finds none: no claim, read.
+        if try claims.create(ReadClaim(installID: me, device: settings.place, claimedAt: now()), for: id) { return true }
         return allows(claims.find(id))
+    }
+
+    /// On the iPhone: gives a letter up to the Mac by marking its own claim released (Apple's AI refused it, or the gate
+    /// needs a reader this iPhone lacks). Nothing to do elsewhere, or when the winning claim isn't its own.
+    private func leaveForMac(_ id: DocumentID) {
+        guard let phoneID else { return }
+        let claims = ReadClaimStore(folder: folder)
+        guard case .claim(let claim) = claims.find(id), claim.installID == phoneID else { return }
+        do {
+            try claims.release(claim, for: id)
+            log.notice("\(id.short, privacy: .public) claim: released for the Mac")
+        } catch {
+            log.error("\(id.short, privacy: .public) claim not released: \(Self.kind(error), privacy: .public)")
+        }
+    }
+
+    /// On the iPhone, the new letters in Inbox it may read, in order: its own fresh claims, then unclaimed ones while no
+    /// Mac reader is on. A letter with details, a photo or another file type is the Mac's.
+    private func phoneLetters(_ files: [URL], me: String) -> [URL] {
+        let claims = ReadClaimStore(folder: folder)
+        let named = ReaderHeartbeat.read(in: folder).flatMap { $0.readerID == nil ? nil : $0 }
+        let macReads = named.map { ReaderStatus($0, now: now()).isOn && $0.state != .paused && $0.state != .off } ?? false
+        var own: [URL] = []
+        var unclaimed: [URL] = []
+        for url in files where url.pathExtension.lowercased() == Self.pdfExtension {
+            guard let id = try? idCache.id(for: url), known[id] == nil, !exists(folder.detailsURL(for: id)) else { continue }
+            switch claims.find(id) {
+            case .claim(let claim) where claim.installID == me && claim.isFresh(now: now()):
+                own.append(url)
+            case .none where !macReads && !exists(folder.claimURL(for: id)):
+                unclaimed.append(url)
+            default:
+                continue
+            }
+        }
+        return own + unclaimed
     }
 
     /// Counts a failed attempt. On the second, the file goes to "Needs a look" and keeps its name. Returns whether it gave up.
@@ -1460,6 +1568,9 @@ public actor Sorter {
         return path.isEmpty ? "bad JSON" : "bad \(path)"
     }
 }
+
+/// Apple's AI refused a letter on the iPhone: it is left for the Mac, with no attempt counted.
+struct RefusedOnPhone: Error {}
 
 /// What the doors decided before the model, for the log: a folder, file as-is, or nothing.
 enum FirstStep: String {

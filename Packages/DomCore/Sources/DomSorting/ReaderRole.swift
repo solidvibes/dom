@@ -14,6 +14,17 @@ public struct ReaderIdentity: Equatable, Sendable {
     public static var macName: String { SorterHeartbeat.currentHostName }
 }
 
+/// What a Sorter reads.
+public enum SorterScope: Equatable, Sendable {
+    /// Dom Sorter: every letter, no reader named, no claims.
+    case everyLetter
+    /// Dom on the Mac: the whole pass, only while this install is the named reader.
+    case namedReader(ReaderIdentity)
+    /// Dom on the iPhone: only the first read of new Inbox letters it claimed (fresh, unreleased), then unclaimed ones
+    /// while no Mac reader is on. No `sorter.json`, no upkeep, tidy guesses, cards, Read again or tags: the Mac's.
+    case claimed(installID: String)
+}
+
 /// Who may read this Dom folder, from `sorter.json`.
 public enum ReaderVerdict: Equatable, Sendable {
     /// This install is the named reader.

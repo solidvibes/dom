@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import DomCore
 import Foundation
 import ImageIO
@@ -24,7 +28,7 @@ public enum ThumbnailMaker {
         guard size.width > 0, size.height > 0 else { return nil }
         let height = max(1, Int((CGFloat(width) * size.height / size.width).rounded()))
         let picture = page.thumbnail(of: CGSize(width: width, height: height), for: .mediaBox)
-        guard let image = picture.cgImage(forProposedRect: nil, context: nil, hints: nil),
+        guard let image = cgImage(picture),
               let context = CGContext(
                   data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -43,6 +47,16 @@ public enum ThumbnailMaker {
         guard CGImageDestinationFinalize(destination) else { return nil }
         return data as Data
     }
+
+    #if os(macOS)
+    private static func cgImage(_ picture: NSImage) -> CGImage? {
+        picture.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+    #else
+    private static func cgImage(_ picture: UIImage) -> CGImage? {
+        picture.cgImage
+    }
+    #endif
 
     /// Writes the letter's thumbnail when it has none yet. Returns whether it wrote one.
     @discardableResult

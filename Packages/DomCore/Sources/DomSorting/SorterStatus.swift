@@ -52,6 +52,8 @@ public enum SorterActivity: Equatable, Sendable {
     case needsKey
     /// The choice needs a reader this device doesn't have now (no local model, Apple's AI off, still downloading).
     case noLocalReader
+    /// Letters the gate keeps off the online AI wait for a reader on this device; every other letter was read.
+    case waitingForLocalReader(letters: Int)
     /// Another Mac is the named reader; this one reads nothing.
     case otherReader(name: String)
     /// Dom Sorter still reads this folder; this Mac reads nothing until it is quit.
@@ -85,7 +87,7 @@ extension SorterActivity {
         case .modelNotInstalled: .modelNotInstalled
         case .cloudModel: .onlineModel
         case .needsKey: .needsKey
-        case .noLocalReader: .modelNotInstalled
+        case .noLocalReader, .waitingForLocalReader: .modelNotInstalled
         case .paused: pauseReason == .off ? .off : .paused
         case .cannotOpenFolder: .cannotOpenFolder
         case .otherReader, .oldSorterReading: nil

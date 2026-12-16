@@ -375,7 +375,7 @@ final class ReaderModel {
             documentReader: router,
             localReader: localRouter,
             toDoWriter: toDoWriter,
-            reader: identity,
+            scope: .namedReader(identity),
             oldSorterRunning: { await MainActor.run { Self.oldSorterRunning } },
             paused: !isReadingOn ? .off : isPaused ? .paused : nil
         )
