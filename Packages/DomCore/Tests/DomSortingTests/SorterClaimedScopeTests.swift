@@ -112,6 +112,39 @@ struct SorterClaimedScopeTests {
         #expect(s.online.calls.isEmpty)
     }
 
+    @Test func detailsStillInICloudAreTheMacs() async throws {
+        let s = try phone()
+        try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        let details = s.h.folder.detailsURL(for: try id(s))
+        try FileManager.default.createDirectory(at: details.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: details))
+        await s.passes(s.sorter(), at: [0])
+
+        #expect(s.online.calls.isEmpty)
+        #expect(try s.h.inboxNames() == ["Scan.pdf"])
+        #expect(ReadClaimStore(folder: s.h.folder).find(try id(s)) == .none)
+    }
+
+    @Test func withoutAHouseholdChoiceItReadsNothing() async throws {
+        let s = try phone()
+        s.h.settings.choice = nil
+        s.h.settings.model = "mistral"
+        s.h.model.reachable = true
+        try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        await s.passes(s.sorter(), at: [0])
+        #expect(try s.h.details().isEmpty)
+        #expect(ReadClaimStore(folder: s.h.folder).find(try id(s)) == .none)
+    }
+
+    @Test func itsOwnClaimAboutToGoStaleIsLeftForTheMac() async throws {
+        let s = try phone()
+        try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
+        try claim(s)
+        await s.passes(s.sorter(), at: [29.9])
+        #expect(try s.h.details().isEmpty, "Two answers could outlast the claim")
+        #expect(s.online.calls.isEmpty)
+    }
+
     @Test func photosAndOtherFilesAreTheMacs() async throws {
         let s = try phone()
         try s.h.inboxFile("Photo.jpg", "not really a photo")

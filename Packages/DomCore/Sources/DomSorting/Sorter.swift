@@ -194,6 +194,7 @@ public actor Sorter {
         filesWaiting = ready.count < files.count
         if let phoneID {
             ready = phoneLetters(ready, me: phoneID)
+            // Files still downloading are the Mac's letters; the iPhone doesn't poll for them.
             filesWaiting = false
             queue = ready.compactMap(waitingID)
         } else {
@@ -1331,7 +1332,7 @@ public actor Sorter {
     /// iPhone reads only its own fresh claims, and never a letter given up. With no reader identity (Dom Sorter) there
     /// are no claims. Only the outcome is logged.
     private func mayRead(_ id: DocumentID) throws -> Bool {
-        guard let choice = settings.choice else { return true }
+        guard let choice = settings.choice else { return phoneID == nil }
         let me: String
         switch scope {
         case .everyLetter: return true
@@ -1343,7 +1344,7 @@ public actor Sorter {
         func allows(_ found: ReadClaimStore.Found) -> Bool {
             switch found {
             case .claim(let claim) where claim.installID == me:
-                if onPhone, !claim.isFresh(now: now()) {
+                if onPhone, !phoneMayResume(claim) {
                     log.notice("\(id.short, privacy: .public) claim: stale; left for the Mac")
                     return false
                 }
@@ -1396,8 +1397,14 @@ public actor Sorter {
         }
     }
 
+    /// The iPhone starts a read on its own claim only while the claim stays fresh until the read ends (two answers at
+    /// most), so the Mac never takes it over a stale claim mid-read.
+    private func phoneMayResume(_ claim: ReadClaim) -> Bool {
+        claim.isFresh(now: now().addingTimeInterval(settings.answerTimeout * Double(Self.maxAttempts)))
+    }
+
     /// On the iPhone, the new letters in Inbox it may read, in order: its own fresh claims, then unclaimed ones while no
-    /// Mac reader is on. A letter with details, a photo or another file type is the Mac's.
+    /// Mac reader is on. A letter with details (or their iCloud placeholder), a photo or another file type is the Mac's.
     private func phoneLetters(_ files: [URL], me: String) -> [URL] {
         let claims = ReadClaimStore(folder: folder)
         let named = ReaderHeartbeat.read(in: folder).flatMap { $0.readerID == nil ? nil : $0 }
@@ -1405,9 +1412,11 @@ public actor Sorter {
         var own: [URL] = []
         var unclaimed: [URL] = []
         for url in files where url.pathExtension.lowercased() == Self.pdfExtension {
-            guard let id = try? idCache.id(for: url), known[id] == nil, !exists(folder.detailsURL(for: id)) else { continue }
+            guard let id = try? idCache.id(for: url), known[id] == nil, !exists(folder.detailsURL(for: id)),
+                  !exists(CloudPlaceholder.placeholderURL(for: folder.detailsURL(for: id)))
+            else { continue }
             switch claims.find(id) {
-            case .claim(let claim) where claim.installID == me && claim.isFresh(now: now()):
+            case .claim(let claim) where claim.installID == me && phoneMayResume(claim):
                 own.append(url)
             case .none where !macReads && !exists(folder.claimURL(for: id)):
                 unclaimed.append(url)
