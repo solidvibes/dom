@@ -27,10 +27,6 @@ final class ReadingChoiceModel {
         keys = currentKeys
     }
 
-    /// Top folders online AIs may not read.
-    var excludedFolders: [String] { choice?.excludedFolders ?? ReadingChoice.defaultExcludedFolders }
-    var mePapersExcluded: Bool { choice?.mePapersExcluded ?? true }
-
     func keyState(_ provider: ReaderKind) -> ProviderKey.State { keys[provider] ?? .none }
 
     func key(for provider: ReaderKind) -> ProviderKey? {
@@ -59,16 +55,14 @@ final class ReadingChoiceModel {
 
     /// The household's choice, for every device that uses this Dom folder.
     func choose(_ reader: ReaderKind) {
-        var next = choice ?? ReadingChoice()
-        next.reader = reader
-        write(next)
+        update { $0.reader = reader }
     }
 
     func chooseOllama(_ model: String?) {
-        var next = choice ?? ReadingChoice()
-        next.reader = .ollama
-        next.ollamaModel = model
-        write(next)
+        update {
+            $0.reader = .ollama
+            $0.ollamaModel = model
+        }
     }
 
     /// Writes the first `reading.json`, only when none is there, so another device's file is never replaced.
@@ -94,9 +88,8 @@ final class ReadingChoiceModel {
     /// While that AI is the choice, Apple's AI reads when it can on this device, else Dom's own AI.
     func removeKey(for provider: ReaderKind) {
         key(for: provider)?.remove()
-        if let choice, choice.reader == provider {
-            write(choice.removingKey(of: provider, appleReady: apple == .ready))
-        }
+        let appleReady = apple == .ready
+        update { $0 = $0.removingKey(of: provider, appleReady: appleReady) }
         show(choice)
     }
 
@@ -104,13 +97,21 @@ final class ReadingChoiceModel {
         [.claude: claudeKey.state, .mistral: mistralKey.state]
     }
 
-    /// Writes off the main actor; a file still coming from iCloud, broken or newer is left as it is.
-    private func write(_ next: ReadingChoice) {
+    /// Changes the file as it is now, off the main actor, so another device's newer fields (its exclusions) are never
+    /// replaced by what this device read earlier. A file still coming from iCloud, broken or newer is left as it is.
+    private func update(_ change: @escaping @Sendable (inout ReadingChoice) -> Void) {
         guard let folder else { return }
         Task {
-            let written = await Task.detached { (try? ReadingChoiceStore(folder: folder).write(next)) != nil }.value
-            guard written, folder == self.folder else { return }
-            show(next)
+            let written = await Task.detached { () -> ReadingChoice? in
+                let store = ReadingChoiceStore(folder: folder)
+                let current = store.read() ?? ReadingChoice()
+                var next = current
+                change(&next)
+                guard next != current, (try? store.write(next)) != nil else { return nil }
+                return next
+            }.value
+            guard let written, folder == self.folder else { return }
+            show(written)
         }
     }
 

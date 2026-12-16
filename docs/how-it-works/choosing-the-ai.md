@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed). Planned: the iPhone reading, Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`) and changed by editing `reading.json`; Explain's key is Claude's key.
+**Status:** Partly built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`). Built: the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed). Planned: the iPhone reading, Settings › Reading listing every AI with the key page and folder list, and the first-open question. Until then the choice is written once from what reads on the Mac today (`mac-app.md`), set to Ollama or Dom's own AI by a pick in the Mac's Model menu, and otherwise changed by editing `reading.json`; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
