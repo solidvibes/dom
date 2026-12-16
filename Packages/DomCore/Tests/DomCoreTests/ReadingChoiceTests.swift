@@ -106,6 +106,21 @@ struct ReadingChoiceTests {
         #expect(fake.resolved == [other])
     }
 
+    @Test func aConflictNeverDropsAnExclusion() throws {
+        let temp = try TempFolder()
+        let folder = DomFolder(root: temp.url)
+        try folder.setUp()
+        try ReadingChoiceStore(folder: folder).write(ReadingChoice(reader: .mistral, excludedFolders: ["Health", "Bank & Tax"]))
+        let other = temp.url.appending(path: "other.json")
+        try Data(#"{"schema": 1, "reader": "claude", "excludedFolders": ["Work"], "mePapersExcluded": false}"#.utf8).write(to: other)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fake = ConflictVersionsTests.FakeVersions()
+        fake.versions = [.init(url: other, modified: now + 60, isLocal: true)]
+        let store = ReadingChoiceStore(folder: folder, conflicts: fake.seam(currentModified: now))
+
+        #expect(store.read() == ReadingChoice(reader: .claude, excludedFolders: ["Work", "Health", "Bank & Tax"], mePapersExcluded: true))
+    }
+
     @Test func aNewerConflictVersionNotHereYetBlocksWrites() throws {
         let temp = try TempFolder()
         let folder = DomFolder(root: temp.url)

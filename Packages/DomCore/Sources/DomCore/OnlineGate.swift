@@ -38,18 +38,20 @@ public enum OnlineGate {
         for folder in [knownFolder, certainFolder] {
             if let top = folder?.components.first, isExcluded(top) { return .local(.folder) }
         }
-        let text = folded(text)
-        if isExcluded(healthFolder), foldedHealthStems.contains(where: text.contains) { return .local(.health) }
-        if mePapers, foldedMePapersStems.contains(where: text.contains) { return .local(.mePapers) }
+        let texts = [folded(text), folded(text, dotsDropped: true)]
+        func mentions(_ stems: Set<String>) -> Bool { stems.contains { stem in texts.contains { $0.contains(stem) } } }
+        if isExcluded(healthFolder), mentions(foldedHealthStems) { return .local(.health) }
+        if mePapers, mentions(foldedMePapersStems) { return .local(.mePapers) }
         return .allowed
     }
 
-    private static let foldedHealthStems = healthStems.map(folded)
-    private static let foldedMePapersStems = mePapersStems.map(folded)
+    private static let foldedHealthStems = Set(healthStems.flatMap { [folded($0), folded($0, dotsDropped: true)] })
+    private static let foldedMePapersStems = Set(mePapersStems.flatMap { [folded($0), folded($0, dotsDropped: true)] })
 
-    /// Lower case, umlauts and ß spelled out (`ä` → `ae`, so "Aerztin" and "Ärztin" match alike), words split across a
-    /// line by a hyphen joined, every run of white space one space.
-    static func folded(_ text: String) -> String {
+    /// Lower case, umlauts spelled out (`ä` → `ae`, so "Aerztin" and "Ärztin" match alike) or, with `dotsDropped`,
+    /// without their dots (`ä` → `a`, as scans and keyboards often give them), ß as `ss`, words split across a line by
+    /// a hyphen joined, every run of white space one space. The gate checks both forms.
+    static func folded(_ text: String, dotsDropped: Bool = false) -> String {
         var result = ""
         result.reserveCapacity(text.utf8.count)
         for character in text.precomposedStringWithCanonicalMapping.lowercased()
@@ -57,9 +59,9 @@ public enum OnlineGate {
             .replacingOccurrences(of: #"-[ \t]*\r?\n\s*"#, with: "", options: .regularExpression)
         {
             switch character {
-            case "ä": result += "ae"
-            case "ö": result += "oe"
-            case "ü": result += "ue"
+            case "ä": result += dotsDropped ? "a" : "ae"
+            case "ö": result += dotsDropped ? "o" : "oe"
+            case "ü": result += dotsDropped ? "u" : "ue"
             case "ß": result += "ss"
             case _ where character.isWhitespace: if !result.hasSuffix(" ") { result += " " }
             default: result.append(character)

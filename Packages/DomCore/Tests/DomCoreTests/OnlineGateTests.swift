@@ -60,6 +60,10 @@ struct OnlineGateTests {
         "Nachweis der Staatsangehörigkeit",
         "Your residence\npermit is ready",
         "Please bring your ID card",
+        "Auslanderbehorde Beispielstadt",
+        "Kopie Ihres Fuhrerscheins",
+        "Antrag auf Einburgerung",
+        "Nachweis der Staatsangehorigkeit",
     ])
     func mePapersWordsKeepItLocal(text: String) {
         #expect(check(text) == .local(.mePapers))
@@ -91,5 +95,6 @@ struct OnlineGateTests {
     @Test func foldingSpellsOutUmlautsAndJoinsWhiteSpace() {
         #expect(OnlineGate.folded("Straße  ÄRZTE\n\tÖl-\n Übung") == "strasse aerzte oeluebung")
         #expect(OnlineGate.folded("A\u{0308}rztin") == "aerztin")
+        #expect(OnlineGate.folded("Straße ÄRZTE Übung", dotsDropped: true) == "strasse arzte ubung")
     }
 }

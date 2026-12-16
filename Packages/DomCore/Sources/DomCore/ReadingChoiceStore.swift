@@ -11,7 +11,7 @@ public enum ReadingChoiceStoreError: Error, Equatable {
 
 /// Reads and writes `.dom/reading.json`. Written whole and atomically, keeping keys Dom doesn't know and the value of
 /// a known key this build reads as not set (a reader it doesn't know). iCloud conflict versions: the one changed last
-/// wins. A broken or newer file is never rewritten.
+/// wins, keeping every exclusion. A broken or newer file is never rewritten.
 public struct ReadingChoiceStore: Sendable {
     public let folder: DomFolder
     let conflicts: ConflictVersions
@@ -103,8 +103,21 @@ public struct ReadingChoiceStore: Sendable {
         return .success(fields)
     }
 
+    /// The version changed last wins, but a folder excluded or Me papers kept offline in any version stays so, so a
+    /// conflict never lets more go online.
     private static func newest(_ versions: [(fields: DetailsStore.Fields, modified: Date)]) -> DetailsStore.Fields {
-        versions.max { $0.modified < $1.modified }?.fields ?? [:]
+        let byNewest = versions.sorted { $0.modified > $1.modified }
+        guard var fields = byNewest.first?.fields else { return [:] }
+        if case .integer(let schema)? = fields["schema"], schema > ReadingChoice.currentSchema { return fields }
+        let choices = byNewest.compactMap { try? choice($0.fields) }
+        guard !choices.isEmpty else { return fields }
+        var excluded: [String] = []
+        for name in choices.flatMap(\.excludedFolders) where !excluded.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+            excluded.append(name)
+        }
+        fields["excludedFolders"] = .array(excluded.map(JSONValue.string))
+        fields["mePapersExcluded"] = .bool(choices.contains(where: \.mePapersExcluded))
+        return fields
     }
 
     private func save(_ fields: DetailsStore.Fields) throws {
