@@ -12,10 +12,10 @@ struct SettingsView: View {
     @State private var editing: RuleDraft?
     @State private var problem: String?
     #else
-    @State private var sortingPart = SortingPart.scheme
+    @State private var sortingPart = SortingPart.rules
 
     private enum SortingPart: String, CaseIterable {
-        case scheme = "Scheme", topics = "Topics"
+        case rules = "Rules", topics = "Topics"
     }
     #endif
 
@@ -81,7 +81,7 @@ struct SettingsView: View {
 
     #if os(macOS)
     /// Apple's Settings pattern on the Mac (owner, 2026-12-02): Sorting, Reading and General. Sorting is wide: the
-    /// scheme of your rules, or the topics per folder.
+    /// map of your rules, or the topics per folder.
     private var tabs: some View {
         TabView {
             Tab("Sorting", systemImage: "line.3.horizontal.decrease") {
@@ -116,8 +116,8 @@ struct SettingsView: View {
             .fixedSize()
             .padding(.top, 16)
             switch sortingPart {
-            case .scheme:
-                SchemeView()
+            case .rules:
+                RulesMapView()
             case .topics:
                 List { topics }
                     .domList()
