@@ -272,25 +272,49 @@ public struct SortingRule: Equatable, Hashable, Sendable, Identifiable {
 
     // MARK: Summary
 
-    /// "From Kestrel + type Invoice", "To Example Ventures", "Has 40112993", "Says “Steuerbescheid”".
-    public var summary: String {
-        var parts: [String] = []
-        if let sender = when.sender { parts.append("From \(sender)") }
-        if let addressee = when.addressee { parts.append("To \(addressee)") }
-        if let number = when.number { parts.append("Has \(number)") }
-        if let words = when.words { parts.append("Says “\(words)”") }
-        if let type = when.type { parts.append("Type \(type)") }
-        if let bound = when.amount { parts.append("\(bound.side == .over ? "Over" : "Under") \(bound.amount.text)") }
-        if let payment = when.payment {
+    /// The rule as a sentence: "Letters from Finanzamt", "Letters that mention 40112993".
+    public var summary: String { when.sentence }
+
+    /// Sentences in one line, joined with " · ": each after the first starts lower case, unless it starts with a type.
+    public static func joined(_ rules: [SortingRule]) -> String {
+        rules.enumerated().map { $0.offset == 0 || $0.element.when.type != nil ? $0.element.summary : "l" + $0.element.summary.dropFirst() }
+            .joined(separator: " · ")
+    }
+
+    // A Regex isn't Sendable; these are immutable.
+    nonisolated(unsafe) private static let iban = #/[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}/#
+    nonisolated(unsafe) private static let registerNumber = #/(HR[AB])([0-9]+)/#
+
+    /// An IBAN in groups of 4, a register number with a space after its letters, any other number uppercased.
+    static func shown(number: String) -> String {
+        let upper = number.uppercased()
+        if upper.wholeMatch(of: iban) != nil {
+            return stride(from: 0, to: upper.count, by: 4).map { String(upper.dropFirst($0).prefix(4)) }.joined(separator: " ")
+        }
+        if let match = upper.wholeMatch(of: registerNumber) { return "\(match.1) \(match.2)" }
+        return upper
+    }
+}
+
+extension SortingRule.Conditions {
+    /// `[<type> ]letters[ from <sender>][ for <addressee>][ over|under <amount>][ to pay|marked paid|with nothing to
+    /// pay][ that mention <words>[ and <number>]]`; a type keeps its spelling. Words of more than one word are quoted.
+    public var sentence: String {
+        var parts = [type.map { "\($0) letters" } ?? "Letters"]
+        if let sender { parts.append("from \(sender)") }
+        if let addressee { parts.append("for \(addressee)") }
+        if let amount { parts.append("\(amount.side == .over ? "over" : "under") \(amount.amount.text)") }
+        if let payment {
             let part = switch payment {
-            case .toPay: "To pay"
-            case .paid: "Paid"
-            case .none: "No payment"
+            case .toPay: "to pay"
+            case .paid: "marked paid"
+            case .none: "with nothing to pay"
             }
             parts.append(part)
         }
-        return parts.enumerated().map { $0.offset == 0 ? $0.element : $0.element.prefix(1).lowercased() + $0.element.dropFirst() }
-            .joined(separator: " + ")
+        let mentions = [words.map { $0.contains(" ") ? "“\($0)”" : $0 }, number.map(SortingRule.shown(number:))].compactMap(\.self)
+        if !mentions.isEmpty { parts.append("that mention " + mentions.joined(separator: " and ")) }
+        return parts.joined(separator: " ")
     }
 }
 

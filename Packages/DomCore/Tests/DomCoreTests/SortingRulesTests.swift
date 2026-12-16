@@ -109,4 +109,55 @@ struct SortingRulesTests {
         let before = SHA256.hash(data: Data()).prefix(8).map { String(format: "%02x", $0) }.joined()
         #expect(SortingRules().fingerprint != before, "Fits changed, so Dom Sorter looks at ready letters once more")
     }
+
+    // MARK: Sentence
+
+    func door(_ when: SortingRule.Conditions, source: SortingRule.Source = .owner) -> SortingRule {
+        SortingRule(folder: FolderPath(path: "Car")!, when: when, source: source)
+    }
+
+    @Test func eachConditionAloneReadsAsASentence() {
+        #expect(door(.init(sender: "Finanzamt")).summary == "Letters from Finanzamt")
+        #expect(door(.init(addressee: "Stojanov Ventures")).summary == "Letters for Stojanov Ventures")
+        #expect(door(.init(words: "Grundsteuer")).summary == "Letters that mention Grundsteuer")
+        #expect(door(.init(number: "40-112-993")).summary == "Letters that mention 40112993")
+    }
+
+    @Test func pairsReadInOneSentence() {
+        #expect(door(.init(words: "Schaden", sender: "Kestrel")).summary == "Letters from Kestrel that mention Schaden")
+        #expect(door(.init(sender: "HKV", addressee: "Example Ventures")).summary == "Letters from HKV for Example Ventures")
+        #expect(door(.init(words: "Mahnung", number: "40112993")).summary == "Letters that mention Mahnung and 40112993")
+    }
+
+    @Test func olderConditionsStillReadAsASentence() {
+        #expect(door(.init(sender: "Kestrel", type: "Invoice")).summary == "Invoice letters from Kestrel")
+        let euros = Amount(minor: 10_000, currency: "EUR")
+        #expect(door(.init(sender: "HKV", amount: .init(.over, euros), payment: .toPay)).summary == "Letters from HKV over €100.00 to pay")
+        #expect(door(.init(amount: .init(.under, euros))).summary == "Letters under €100.00")
+        #expect(door(.init(sender: "HKV", payment: .paid)).summary == "Letters from HKV marked paid")
+        #expect(door(.init(sender: "HKV", payment: SortingRule.Payment.none)).summary == "Letters from HKV with nothing to pay")
+    }
+
+    @Test func aCardDoorReadsAsItsNumber() {
+        let card = door(.init(number: "40112993"), source: .card(.random(), slot: "insurance"))
+        #expect(card.summary == "Letters that mention 40112993")
+    }
+
+    @Test func numbersShowUppercasedAndIBANsInGroups() {
+        #expect(door(.init(number: "HRB 12345")).summary == "Letters that mention HRB 12345")
+        #expect(door(.init(number: "ab-123-cd")).summary == "Letters that mention AB123CD")
+        #expect(door(.init(number: "DE89 3704 0044 0532 0130 00")).summary == "Letters that mention DE89 3704 0044 0532 0130 00")
+    }
+
+    @Test func wordsOfMoreThanOneWordAreQuoted() {
+        #expect(door(.init(words: "Steuer ID")).summary == "Letters that mention “Steuer ID”")
+    }
+
+    @Test func joinedSentencesStartLowerCaseAfterTheFirst() {
+        let line = SortingRule.joined([door(.init(sender: "Kestrel")), door(.init(number: "40112993"))])
+        #expect(line == "Letters from Kestrel · letters that mention 40112993")
+        #expect(SortingRule.joined([]) == "")
+        let typed = SortingRule.joined([door(.init(sender: "Kestrel")), door(.init(sender: "IHK", type: "eRechnung"))])
+        #expect(typed == "Letters from Kestrel · eRechnung letters from IHK", "A type keeps its spelling")
+    }
 }

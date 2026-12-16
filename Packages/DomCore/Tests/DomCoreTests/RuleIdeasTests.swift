@@ -83,32 +83,9 @@ struct RuleIdeasTests {
         #expect(ideas.map(\.name) == ["Kestrel", "Dentist"])
     }
 
-    static func typed(_ folder: String, from sender: String, _ type: String) -> FiledLetter {
-        FiledLetter(folder: folder, sender: sender, addressee: owner, type: type)
-    }
-
-    @Test func aSenderSplitAcrossTopFoldersGivesASenderAndTypeIdeaPerType() {
-        let letters = [
-            Self.typed("Car/Insurance", from: "Kestrel", "Invoice"), Self.typed("Car/Insurance", from: "Kestrel", "invoice"),
-            Self.typed("Apartment/Insurance", from: "Kestrel", "Policy"), Self.typed("Apartment/Insurance", from: "Kestrel", "Policy"),
-            Self.typed("Bank & Tax", from: "Kestrel", "Notice"),
-        ]
-        let ideas = Self.find(letters)
-        #expect(ideas.map(\.folder.path).sorted() == ["Apartment/Insurance", "Car/Insurance"])
-        let invoice = ideas.first { $0.folder.path == "Car/Insurance" }
-        #expect(invoice?.type == "Invoice" && invoice?.kind == .from && invoice?.name == "Kestrel")
-        #expect(invoice?.rule.when == SortingRule.Conditions(sender: "Kestrel", type: "Invoice"))
-        #expect(invoice?.rule.source == .idea)
-        #expect(invoice?.id == "from\tkestrel\tcar insurance\tinvoice")
-    }
-
-    @Test func aSenderAndTypeIdeaIsLeftOutWhenADoorFitsAlready() {
-        let letters = [Self.typed("Car", from: "Kestrel", "Invoice"), Self.typed("Car", from: "Kestrel", "Invoice"),
-                       Self.typed("Apartment", from: "Kestrel", "Policy"), Self.typed("Apartment", from: "Kestrel", "Policy")]
-        let door = SortingRule(folder: FolderPath(path: "Car")!, when: .init(sender: "Kestrel", type: "Invoice"))
-        #expect(Self.find(letters, rules: [door]).map(\.folder.path) == ["Apartment"])
-        let from = SortingRule(kind: .from, name: "Kestrel", folder: FolderPath(path: "Car")!)
-        #expect(Self.find(letters, rules: [from]).isEmpty)
+    @Test func anOldSenderAndTypeDeclineMatchesNothing() {
+        let letters = [Self.letter("Car", from: "Kestrel"), Self.letter("Car", from: "Kestrel")]
+        #expect(Self.find(letters, declined: ["from\tkestrel\tcar\tinvoice"]).map(\.id) == ["from\tkestrel\tcar"])
     }
 
     @Test func aNoThanksFromBeforeStillMatchesItsIdea() {

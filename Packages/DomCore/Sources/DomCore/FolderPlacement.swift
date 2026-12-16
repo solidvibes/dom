@@ -94,14 +94,14 @@ public struct FolderPlacement: Sendable {
 
     private func tick(_ details: DocumentDetails, letter: DoorCheck.Letter, doors: [SortingRule], items: [LibraryItem], cards: [Card]) -> RuleDraft.Condition? {
         if details.accountNumber?.card != nil, doors.contains(where: { $0.isCardDoor && letter.fits($0) }) { return .number }
-        if let addressee = details.addressee, isSomeoneElse(addressee, items: items, cards: cards) { return .addressee }
+        if let addressee = details.addressee, Self.isSomeoneElse(addressee, items: items, cards: cards) { return .addressee }
         if details.sender != nil { return .sender }
         return details.addressee != nil ? .addressee : nil
     }
 
     /// Not the owner: the addressee carries a legal form, or it isn't one of the most common addressees of the filed
     /// letters and doesn't fit the Me card's name.
-    private func isSomeoneElse(_ addressee: String, items: [LibraryItem], cards: [Card]) -> Bool {
+    static func isSomeoneElse(_ addressee: String, items: [LibraryItem], cards: [Card]) -> Bool {
         if LegalForm.has(addressee) { return true }
         let owners = RuleIdeas.mostCommon(items.filter { $0.status == .filed }.compactMap { $0.details?.addressee })
         let meNames = cards.filter { $0.kind == .person && $0.title == CardKind.meTitle }

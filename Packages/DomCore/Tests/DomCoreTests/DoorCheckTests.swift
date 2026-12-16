@@ -52,7 +52,7 @@ struct DoorCheckTests {
         let both = [FactsSample.id(1), FactsSample.id(2)]
         #expect(results["k"]?.flags == [.overlap(with: number, letters: both, wins: false)])
         #expect(results["n"]?.flags == [.overlap(with: sender, letters: both, wins: true)], "The older door wins a tie")
-        #expect(results["k"]?.flags.first?.message(for: sender) == "Both ‘From Kestrel’ and ‘Has 40112993’ fit 2 letters. ‘Has 40112993’ wins.")
+        #expect(results["k"]?.flags.first?.message(for: sender) == "Both ‘Letters from Kestrel’ and ‘Letters that mention 40112993’ fit 2 letters. ‘Letters that mention 40112993’ wins.")
     }
 
     @Test func twoOverlappingDoorsThatReadTheSameNameTheirFolders() {
@@ -60,8 +60,8 @@ struct DoorCheckTests {
         let insurance = Self.door("i", "Apartment/Insurance", .init(sender: "Kestrel"))
         let results = Self.check([claims, insurance], [Self.letter(1, from: "Kestrel")]).checkAll()
         let messages = (results["c"]?.flags ?? []).map { $0.message(for: claims) } + (results["i"]?.flags ?? []).map { $0.message(for: insurance) }
-        #expect(messages.contains { $0.hasPrefix("Both") && $0.contains("From Kestrel → Car") && $0.contains("From Kestrel → Apartment") })
-        #expect(messages.contains { $0.hasPrefix("Never used") && $0.contains("From Kestrel → Apartment") })
+        #expect(messages.contains { $0.hasPrefix("Both") && $0.contains("Letters from Kestrel → Car") && $0.contains("Letters from Kestrel → Apartment") })
+        #expect(messages.contains { $0.hasPrefix("Never used") && $0.contains("Letters from Kestrel → Apartment") })
     }
 
     @Test func doorsOnOneFolderOrAtAnotherLevelDontOverlap() {

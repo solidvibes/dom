@@ -45,13 +45,20 @@ public struct RuleStore: Sendable {
 
     /// Adds the door, made now; `rules` when it is simple and no folder above it has a door, else `doors`.
     public func add(_ rule: SortingRule) throws {
+        try add([rule])
+    }
+
+    /// Adds the doors in one write, made now, each placed as `add(_:)` places it, in order.
+    public func add(_ rules: [SortingRule]) throws {
         var loaded = load()
         let date = now()
-        var door = rule
-        door.created = date
-        door.source = .owner
-        let list: List = door.isSimple && !Self.doors(loaded).hasParentDoor(door) ? .rules : .doors
-        loaded.entries.append(Entry(id: door.id, list: list, door: door, updated: date))
+        for rule in rules {
+            var door = rule
+            door.created = date
+            door.source = .owner
+            let list: List = door.isSimple && !Self.doors(loaded).hasParentDoor(door) ? .rules : .doors
+            loaded.entries.append(Entry(id: door.id, list: list, door: door, updated: date))
+        }
         try save(loaded)
     }
 

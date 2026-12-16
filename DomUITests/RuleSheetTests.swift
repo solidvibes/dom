@@ -55,7 +55,7 @@ final class RuleSheetTests: XCTestCase {
         screenshot("Rule sheet with two conditions")
         app.buttons["Save"].tap()
 
-        XCTAssertTrue(app.buttons["From Finanzamt + type Notice, Bank & Tax"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Notice letters from Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
         let file = try rulesFile()
         XCTAssertEqual((file["rules"] as? [[String: Any]])?.count, 2, "Older versions read only simple rules")
         let door = try XCTUnwrap((file["doors"] as? [[String: Any]])?.first)
@@ -67,7 +67,7 @@ final class RuleSheetTests: XCTestCase {
 
     func testDeleteFromTheSheet() throws {
         openSettings()
-        let row = app.buttons["From Lichtwerke Europe, Apartment"]
+        let row = app.buttons["Letters from Lichtwerke Europe, Apartment"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         let delete = app.buttons["Delete Rule"]
@@ -119,7 +119,7 @@ final class RuleSheetTests: XCTestCase {
     func testTheRuleMark() {
         XCTAssertTrue(element("Suggested folder: Bank & Tax. From your rule.").waitForExistence(timeout: 10))
         open("Finanzamt")
-        let mark = element("Suggested by your rule: From Finanzamt")
+        let mark = element("Suggested by your rule: Letters from Finanzamt")
         scrollTo(mark)
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         screenshot("Filing names the rule")

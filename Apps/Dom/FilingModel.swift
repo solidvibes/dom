@@ -208,20 +208,20 @@ final class FilingModel {
         return ideas
     }
 
-    /// "letters from Kestrel", "letters to Example Ventures", "Invoice letters from Kestrel"; one: "letter from Kestrel".
+    /// "letters from Kestrel", "letters to Example Ventures"; one: "letter from Kestrel".
     static func ideaLetters(_ idea: RuleIdea, one: Bool = false) -> String {
         let letters = one ? "letter" : "letters"
-        return "\(idea.type.map { "\($0) \(letters)" } ?? letters) \(idea.kind == .from ? "from" : "to") \(idea.name)"
+        return "\(letters) \(idea.kind == .from ? "from" : "to") \(idea.name)"
     }
 
-    /// "Always put letters from Kestrel in Car?", "Always put Invoice letters from Kestrel in Car?"
+    /// "Always put letters from Kestrel in Car?"
     static func ideaQuestion(_ idea: RuleIdea) -> String {
         "Always put \(ideaLetters(idea)) in \(idea.folder.display)?"
     }
 
-    /// "4 letters from them are there already.", "4 Invoice letters from them are there already."
+    /// "4 letters from them are there already."
     static func ideaReason(_ idea: RuleIdea) -> String {
-        "\(idea.count) \(idea.type.map { "\($0) letters" } ?? "letters") \(idea.kind == .from ? "from" : "to") them are there already."
+        "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already."
     }
 
     /// Adds the idea as a rule at the bottom; on the Inbox card, says what it does for a few seconds.
