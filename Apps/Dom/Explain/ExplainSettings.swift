@@ -52,7 +52,8 @@ struct ExplainSettings: View {
     private var keyField: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                SecureField("Paste your key", text: $typed)
+                SecureField("Paste your key", text: $typed, prompt: Text("Paste your key"))
+                    .labelsHidden()
                     .textContentType(.password)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
