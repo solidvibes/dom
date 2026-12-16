@@ -97,7 +97,7 @@ public struct ModelRouter: DocumentReading {
     let mistral: DocumentReading?
     let claude: DocumentReading?
     let ollama: DocumentReading
-    public let localOnly: Bool
+    let localOnly: Bool
 
     /// The full router: only the Sorter's first read and Read again get it, after the gate.
     public init(

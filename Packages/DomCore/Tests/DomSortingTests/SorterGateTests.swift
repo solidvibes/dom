@@ -47,23 +47,28 @@ final class RecordingOnlineReader: DocumentReading {
 }
 
 /// A Sorter with a household choice, an online reader in its full router and a local-only router for every other step.
-/// On the Mac the local model is Ollama's (`h.model`); on the iPhone it is Apple's AI (`local`).
+/// Each router has its own local reader, so a step handed the full router shows up in `firstReads`: on the Mac
+/// Ollama's (`h.model`, and `local` for the steps), on the iPhone Apple's AI.
 struct ChoiceSetup {
     static let reader = ReaderIdentity(id: "A-device", name: "Made-up device")
 
     let h: Harness
     let online = RecordingOnlineReader()
     let clock = TestClock()
-    let local: FakeModel
+    /// The full router's local reader: only first reads and Read again the gate keeps local.
+    let firstReads: FakeModel
+    /// The local-only router's reader: numbers, cards, tidy guesses and topic questions.
+    let local = FakeModel()
     let place: ReadPlace
 
     init(place: ReadPlace = .mac, choice: ReadingChoice = ReadingChoice(reader: .mistral, ollamaModel: "mistral")) throws {
         h = try Harness()
         self.place = place
         if place == .mac {
-            local = h.model
+            firstReads = h.model
         } else {
-            local = FakeModel()
+            firstReads = FakeModel()
+            firstReads.installed = [ReaderKind.appleModel]
             local.installed = [ReaderKind.appleModel]
             h.model.reachable = false
         }
@@ -73,12 +78,10 @@ struct ChoiceSetup {
         )
     }
 
-    var localModelID: String { place == .mac ? "mistral:latest" : ReaderKind.appleModel }
-
     func sorter(apple: DocumentReading? = nil) -> Sorter {
-        let apple = apple ?? (place == .iPhone ? local : nil)
+        let apple = apple ?? (place == .iPhone ? firstReads : nil)
         let full = ModelRouter(locals: [], apple: apple, mistral: online, claude: online, ollama: h.model)
-        let localOnly = ModelRouter.localOnly(locals: [], apple: place == .iPhone ? local : nil, ollama: h.model)
+        let localOnly = ModelRouter.localOnly(locals: [], apple: place == .iPhone ? local : nil, ollama: place == .mac ? local : h.model)
         let clock = clock
         return Sorter(
             settings: h.settings, documentReader: full, localReader: localOnly, toDoWriter: h.toDo, textReader: FakeTextReader(),
@@ -302,7 +305,8 @@ struct SorterGateTests {
         let sorter = s.sorter()
         await s.passes(sorter, at: [0])
         #expect(s.online.calls.isEmpty)
-        #expect(s.h.model.calls.isEmpty, "The card step skipped: no local model")
+        #expect(s.local.calls.isEmpty, "The card step skipped: no local model")
+        #expect(s.h.model.calls.isEmpty)
     }
 
     @Test func kindNamesEachOnlineError() {
@@ -350,17 +354,22 @@ struct SorterGateTests {
                 #expect(!text.contains(word), "An excluded letter reached the online reader")
             }
         }
-        for call in s.online.calls {
-            #expect(call.first?.content.hasPrefix("You read one letter or document for Dom") == true, "Only first reads go online")
+        func isFirstRead(_ call: [ChatMessage]) -> Bool {
+            // The card questions open the same way; only the reading request goes on to the date.
+            call.first?.content.hasPrefix("You read one letter or document for Dom, the owner's personal home organiser. Today is") == true
         }
+        #expect(s.online.calls.allSatisfy(isFirstRead), "Only first reads go online")
+        #expect(s.firstReads.calls.allSatisfy(isFirstRead), "No other step gets the full router")
+        #expect(!s.local.calls.contains(where: isFirstRead), "First reads go through the full router")
         let onlineLetters = Set(s.online.calls.compactMap { $0.dropFirst().first?.content })
         #expect(onlineLetters.contains { $0.contains("Kundennummer") }, "The allowed letters do go online")
         #expect(onlineLetters.contains { $0.contains("company tax letter") })
 
-        let localTexts = s.local.calls.flatMap { $0.map(\.content) }
+        let firstReadTexts = s.firstReads.calls.flatMap { $0.map(\.content) }
         for word in Self.excluded {
-            #expect(localTexts.contains { $0.contains(word) }, "Read locally instead")
+            #expect(firstReadTexts.contains { $0.contains(word) }, "Read locally instead")
         }
+        let localTexts = s.local.calls.flatMap { $0.map(\.content) }
         #expect(!s.local.pickCalls.isEmpty, "The number step and the card step asked locally")
         #expect(s.local.pickCalls.contains { $0[1].content.contains("car insurance policy") }, "The card step asked locally")
         #expect(s.local.pickCalls.contains { $0[1].content.contains("Kundennummer") }, "The number step asked locally")
