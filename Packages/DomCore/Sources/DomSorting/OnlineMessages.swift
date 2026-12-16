@@ -16,10 +16,8 @@ public enum OnlineSchema {
         if let items = fields["items"] {
             fields["items"] = strict(items, maxEnum: maxEnum)
         }
-        for keyword in ["anyOf", "oneOf", "allOf"] {
-            if case .array(let options) = fields[keyword] {
-                fields[keyword] = .array(options.map { strict($0, maxEnum: maxEnum) })
-            }
+        if case .array(let options) = fields["anyOf"] {
+            fields["anyOf"] = .array(options.map { strict($0, maxEnum: maxEnum) })
         }
         if isObject(fields["type"]) || fields["properties"] != nil {
             fields["additionalProperties"] = .bool(false)

@@ -85,6 +85,10 @@ let onlineTimeoutCap: TimeInterval = 120
 
 private func onlineSession() -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpCookieStorage = nil
+    configuration.httpShouldSetCookies = false
+    configuration.urlCache = nil
+    configuration.urlCredentialStorage = nil
     configuration.timeoutIntervalForRequest = onlineTimeoutCap
     configuration.timeoutIntervalForResource = onlineTimeoutCap
     return URLSession(configuration: configuration)
