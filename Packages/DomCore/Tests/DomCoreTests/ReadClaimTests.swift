@@ -63,7 +63,7 @@ struct ReadClaimTests {
 
     @Test func theEarliestClaimAcrossConflictVersionsWins() throws {
         let (folder, temp) = try folder()
-        try ReadClaimStore(folder: folder).create(Self.mac, for: id)
+        #expect(try ReadClaimStore(folder: folder).create(Self.mac, for: id))
         let fake = ConflictVersionsTests.FakeVersions()
         fake.versions = [try version(Self.phone, in: temp)]
         let store = ReadClaimStore(folder: folder, conflicts: fake.seam(currentModified: Self.now))
@@ -75,7 +75,7 @@ struct ReadClaimTests {
     @Test func aTieGoesToTheLowerInstallID() throws {
         let (folder, temp) = try folder()
         let first = ReadClaim(installID: "A-mac", device: .mac, claimedAt: Self.now)
-        try ReadClaimStore(folder: folder).create(Self.phone, for: id)
+        #expect(try ReadClaimStore(folder: folder).create(Self.phone, for: id))
         let fake = ConflictVersionsTests.FakeVersions()
         fake.versions = [try version(first, in: temp)]
         let store = ReadClaimStore(folder: folder, conflicts: fake.seam(currentModified: Self.now))
@@ -84,7 +84,7 @@ struct ReadClaimTests {
 
     @Test func aConflictVersionNotHereYetWaits() throws {
         let (folder, temp) = try folder()
-        try ReadClaimStore(folder: folder).create(Self.mac, for: id)
+        #expect(try ReadClaimStore(folder: folder).create(Self.mac, for: id))
         let fake = ConflictVersionsTests.FakeVersions()
         fake.versions = [try version(Self.phone, in: temp, local: false)]
         let store = ReadClaimStore(folder: folder, conflicts: fake.seam(currentModified: Self.now))
@@ -95,7 +95,7 @@ struct ReadClaimTests {
         let (folder, temp) = try folder()
         _ = temp
         let store = ReadClaimStore(folder: folder)
-        try store.create(Self.phone, for: id)
+        #expect(try store.create(Self.phone, for: id))
         try store.release(Self.phone, for: id)
         #expect(store.find(id) == .none)
         #expect(FileManager.default.fileExists(atPath: folder.claimURL(for: id).path(percentEncoded: false)))
@@ -104,7 +104,7 @@ struct ReadClaimTests {
     @Test func aReleasedClaimLetsTheLaterConflictClaimWin() throws {
         let (folder, temp) = try folder()
         let store = ReadClaimStore(folder: folder)
-        try store.create(Self.phone, for: id)
+        #expect(try store.create(Self.phone, for: id))
         try store.release(Self.phone, for: id)
         let fake = ConflictVersionsTests.FakeVersions()
         fake.versions = [try version(Self.mac, in: temp)]
@@ -115,7 +115,7 @@ struct ReadClaimTests {
         let (folder, temp) = try folder()
         _ = temp
         let store = ReadClaimStore(folder: folder)
-        try store.create(Self.phone, for: id)
+        #expect(try store.create(Self.phone, for: id))
         let before = try Data(contentsOf: folder.claimURL(for: id))
         #expect(throws: ReadClaimError.notOwnClaim) { try store.release(Self.mac, for: id) }
         #expect(throws: ReadClaimError.notOwnClaim) { try store.release(Self.phone, for: DocumentID(hex: String(repeating: "3f", count: 32))!) }
@@ -134,7 +134,7 @@ struct ReadClaimTests {
         _ = temp
         let claim = ReadClaim(installID: "B-phone", device: .iPhone, claimedAt: Self.now + 0.7)
         let store = ReadClaimStore(folder: folder)
-        try store.create(claim, for: id)
+        #expect(try store.create(claim, for: id))
         #expect(store.find(id) == .claim(Self.phone))
         try store.release(claim, for: id)
         #expect(store.find(id) == .none)
