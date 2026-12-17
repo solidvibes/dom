@@ -94,6 +94,8 @@ a { color: var(--ink); }
 .eyebrow { font: 600 0.875rem/1 var(--sans); color: var(--muted); margin: 0 0 0.875rem; }
 h1 { font: 600 clamp(2.5rem, 6vw, 3.5rem)/1.05 var(--sans); letter-spacing: -0.02em; margin: 0 0 1.125rem; text-wrap: balance; }
 .lede { font-size: 1.25rem; line-height: 1.45; margin: 0 0 1.75rem; max-width: 30ch; }
+.badge { display: inline-block; padding: 10px; margin: -10px; line-height: 0; }
+.badge img { display: block; height: 40px; width: auto; }
 .cta { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: center; }
 .fine { font-size: 0.875rem; color: var(--muted); margin: 0.875rem 0 0; }
 .shotwrap { position: relative; justify-self: center; }

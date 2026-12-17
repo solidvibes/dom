@@ -3,6 +3,6 @@ import GitHubIcon from '@/components/GitHubIcon.astro';
 import { store, site } from '@/data/store';
 ---
 <div class="cta">
-  <a class="btn ink" href={store.appStoreUrl}>Get Dom on the App Store</a>
+  <a class="badge" href={store.appStoreUrl} aria-label="Download Dom on the App Store"><img src="/badges/app-store.svg" alt="" width="120" height="40" /></a>
   {store.repoPublic && <a class="btn icon" href={site.github} aria-label="Dom on GitHub" title="Dom on GitHub"><GitHubIcon /></a>}
 </div>
