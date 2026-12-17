@@ -1,6 +1,6 @@
 export const store = {
-  appStoreUrl: 'https://apps.apple.com/app/id6841662757' as string | null,
-  appId: '6841662757' as string | null,
+  appStoreUrl: 'https://apps.apple.com/us/app/dom-document-organizer/id6841662757',
+  appId: '6841662757',
   repoPublic: true,
 };
 

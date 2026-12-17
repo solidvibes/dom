@@ -24,9 +24,10 @@ const jsonLd = {
       operatingSystem: 'iOS, macOS',
       applicationCategory: 'ProductivityApplication',
       isAccessibleForFree: true,
-      ...(store.appStoreUrl
-        ? { url: store.appStoreUrl, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } }
-        : {}),
+      url: site.url,
+      installUrl: store.appStoreUrl,
+      downloadUrl: store.appStoreUrl,
+      offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
     },
   ],
 };

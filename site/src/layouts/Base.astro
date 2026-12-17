@@ -26,7 +26,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {noindex && <meta name="robots" content="noindex" />}
-    {store.appId && <meta name="apple-itunes-app" content={`app-id=${store.appId}`} />}
+    <meta name="apple-itunes-app" content={`app-id=${store.appId}`} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dom" />
     <meta property="og:title" content={title} />
@@ -47,9 +47,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
           <a href="/privacy/">Privacy</a>
           {store.repoPublic && <a class="ghlink" href={site.github} aria-label="Dom on GitHub" title="Dom on GitHub"><GitHubIcon /></a>}
         </nav>
-        {store.appStoreUrl
-          ? <a class="pill sm" href={store.appStoreUrl}>Get Dom</a>
-          : <span class="pill sm">Coming soon</span>}
+        <a class="pill sm" href={store.appStoreUrl}>Get Dom</a>
       </div>
     </header>
     <main id="main"><slot /></main>
