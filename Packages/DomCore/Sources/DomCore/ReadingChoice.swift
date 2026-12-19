@@ -31,6 +31,15 @@ public struct ReadingChoice: Codable, Equatable, Sendable {
         self.mePapersExcluded = mePapersExcluded
     }
 
+    /// After the key of `provider` is removed: while that AI is the choice, Apple's AI reads when it can on this device,
+    /// else Dom's own AI.
+    public func removingKey(of provider: ReaderKind, appleReady: Bool) -> ReadingChoice {
+        guard reader == provider else { return self }
+        var next = self
+        next.reader = appleReady ? .apple : .builtIn
+        return next
+    }
+
     private enum CodingKeys: String, CodingKey {
         case schema, reader, macReader, ollamaModel, excludedFolders, mePapersExcluded
     }

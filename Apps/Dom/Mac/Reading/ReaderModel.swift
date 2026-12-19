@@ -61,9 +61,11 @@ final class ReaderModel {
     /// Qwen3 4B from before, on a Mac whose own model is Gemma 4: it reads until Gemma is complete and goes once Gemma
     /// has answered.
     private(set) var qwen3Ready: Bool
+    /// Gemma 4 failed to load or answer here since Dom opened, so Qwen3 4B reads.
+    private(set) var gemmaFailed = false
     /// The model built into Dom that reads now: downloaded into the app's own container, run with MLX.
     var readingBuiltIn: BuiltInModel? {
-        BuiltInModel.reading(own: builtIn, ownComplete: ownModelReady, qwen3Complete: qwen3Ready)
+        BuiltInModel.reading(own: builtIn, ownComplete: ownModelReady, ownFailed: gemmaFailed, qwen3Complete: qwen3Ready)
     }
     var builtInReady: Bool { readingBuiltIn != nil }
     private(set) var builtInDownload: ModelDownload = .idle
@@ -71,19 +73,10 @@ final class ReaderModel {
     private(set) var calendarAccess = ToDoAccessState(.calendar)
     let loginItem = LoginItem()
 
+    /// The Ollama model the household chose; before `reading.json`, the one picked on this Mac.
     var model: String? {
-        didSet {
-            preferences.save(model: model)
-            applySettings()
-        }
-    }
-
-    /// The owner's pick of what reads; `nil` for Dom's order (Ollama, then the built-in model).
-    var preferredSource: ReadingSource? {
-        didSet {
-            preferences.save(source: preferredSource)
-            applySettings()
-        }
+        get { readingChoice.choice.map(\.ollamaModel) ?? preferences.model }
+        set { readingChoice.chooseOllama(newValue) }
     }
 
     var answerTimeout: TimeInterval {
@@ -94,6 +87,7 @@ final class ReaderModel {
     }
 
     @ObservationIgnored private let preferences: ReaderPreferences
+    @ObservationIgnored let readingChoice: ReadingChoiceModel
     @ObservationIgnored let identity: ReaderIdentity
     @ObservationIgnored private let ollama = OllamaClient()
     @ObservationIgnored let builtIn: BuiltInModel
@@ -101,8 +95,10 @@ final class ReaderModel {
     @ObservationIgnored private let builtInReader: BuiltInReader
     /// Qwen3 4B's files and reader on a Mac whose own model is Gemma 4; `nil` where Qwen3 is the own model.
     @ObservationIgnored private let qwen3: (files: ModelFiles, reader: BuiltInReader)?
+    /// Gemma 4 with Qwen3 4B behind it until Gemma's first valid answer; `nil` where Qwen3 is the own model.
+    @ObservationIgnored private let fallback: BuiltInFallback?
     @ObservationIgnored private var qwen3Retired = false
-    @ObservationIgnored private var appliedModel: String??
+    @ObservationIgnored private var appliedSettings: SorterSettings?
     @ObservationIgnored private var builtInTask: Task<Void, Never>?
     @ObservationIgnored private let toDoWriter = ToDoWriter(name: Flavor.current.toDoName)
     @ObservationIgnored private var sorter: Sorter?
@@ -111,13 +107,12 @@ final class ReaderModel {
     /// Held only while a letter is read, so App Nap doesn't stall it with the window closed.
     @ObservationIgnored private var readingActivity: NSObjectProtocol?
 
-    init() {
+    init(readingChoice: ReadingChoiceModel) {
         let preferences = ReaderPreferences()
         self.preferences = preferences
+        self.readingChoice = readingChoice
         identity = ReaderIdentity(id: preferences.installID, name: ReaderIdentity.macName)
         isReadingOn = preferences.readingOn
-        model = preferences.model
-        preferredSource = preferences.source
         answerTimeout = preferences.answerTimeout
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let models = support.appending(path: "Models", directoryHint: .isDirectory)
@@ -128,12 +123,16 @@ final class ReaderModel {
         ownModelReady = builtInFiles.isComplete
         if builtIn == .qwen3 {
             qwen3 = nil
+            fallback = nil
             qwen3Ready = false
         } else {
             let files = ModelFiles(model: .qwen3, root: models)
-            qwen3 = (files, BuiltInReader(files: files))
+            let reader = BuiltInReader(files: files)
+            qwen3 = (files, reader)
+            fallback = BuiltInFallback(own: builtInReader, qwen3: reader, qwen3Complete: { files.isComplete })
             qwen3Ready = files.isComplete
         }
+        readingChoice.changed = { [weak self] in self?.applySettings() }
     }
 
     /// The Dom folder picked in Dom; called at launch and after each pick.
@@ -170,6 +169,7 @@ final class ReaderModel {
         }
         lostTo = nil
         setReadingOn(true)
+        writeFirstChoiceIfMissing()
         Task {
             _ = await toDoWriter.requestAccess()
             if let sorter { await sorter.rescan() }
@@ -199,7 +199,8 @@ final class ReaderModel {
             ollamaApp = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.ollamaBundleID)
         }
         ollamaChecked = true
-        if appliedModel != sorterModel { applySettings() }
+        applySettings()
+        writeFirstChoiceIfMissing()
     }
 
     /// The Ollama model that can read now: running here, local, the chosen one else the first.
@@ -207,14 +208,48 @@ final class ReaderModel {
         ReadingEngine.ollamaModel(installed: ollamaChecked && ollamaReachable ? installedModels : nil, chosen: model)
     }
 
-    /// What can read now, in Dom's order.
+    /// What Ollama and the built-in model can read with now.
     var available: [ReadingSource] {
         ReadingEngine.available(ollamaModel: ollamaInUse, builtInReady: builtInReady)
     }
 
-    /// What reads: the owner's pick when it can, else the first that can; `nil` shows the setup.
+    /// What is ready on this Mac, as `ReadingPlan` needs it.
+    var ready: ReadingPlan.Ready {
+        ReadingPlan.Ready(
+            builtIn: readingBuiltIn?.id, apple: readingChoice.apple == .ready, ollama: ollamaInUse,
+            keys: Set([ReaderKind.mistral, .claude].filter { readingChoice.keyState($0) != .none })
+        )
+    }
+
+    /// The model that reads new letters here now, by the household's choice: Apple's AI while Gemma downloads, a local
+    /// one while this Mac has no key for the online AI. `nil` while it waits. A letter the gate keeps offline is read by
+    /// `localModel`.
+    var readingModel: String? {
+        guard case .read(let model) = ReadingPlan.reader(choice: readingChoice.choice?.reader, place: .mac, ready: ready, gate: .allowed)
+        else { return nil }
+        return model
+    }
+
+    /// The local model, for letters kept offline and every step that never goes online.
+    var localModel: String? {
+        ReadingPlan.localReader(place: .mac, ready: ready)
+    }
+
+    /// Ollama or the built-in model when one of them reads new letters here; `nil` for Apple's AI, an online AI or a wait.
     var source: ReadingSource? {
-        ReadingEngine.choose(preferred: preferredSource, available: available)
+        switch readingModel.map(ReaderKind.init(model:)) {
+        case .ollama?: .ollama
+        case .builtIn?: .builtIn
+        default: nil
+        }
+    }
+
+    /// Makes Ollama or the built-in model the household's AI.
+    func read(with source: ReadingSource, ollamaModel: String? = nil) {
+        switch source {
+        case .ollama: readingChoice.chooseOllama(ollamaModel ?? model)
+        case .builtIn: readingChoice.choose(.builtIn)
+        }
     }
 
     /// Get model, only when nothing on this Mac can read, so a model the Mac has is never downloaded twice.
@@ -245,6 +280,8 @@ final class ReaderModel {
                 }
                 builtInDownload = .idle
                 ownModelReady = files.isComplete
+                fallback?.retry()
+                gemmaFailed = false
                 if ownModelReady, let qwen3 { await qwen3.reader.unload() }
                 applySettings()
                 rescan()
@@ -266,6 +303,8 @@ final class ReaderModel {
     /// Removes the built-in model and frees its space.
     func removeBuiltInModel() {
         ownModelReady = false
+        fallback?.retry()
+        gemmaFailed = false
         applySettings()
         let files = builtInFiles
         let reader = builtInReader
@@ -328,14 +367,32 @@ final class ReaderModel {
     private func start(_ folder: URL) {
         let files = builtInFiles
         var locals: [ModelRouter.Local] = [.init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader)]
-        if let qwen3 {
+        if let qwen3, let fallback {
             let qwen3Files = qwen3.files
-            locals.append(.init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader))
+            let own = builtIn
+            locals = [
+                .init(
+                    id: own.id,
+                    ready: {
+                        BuiltInModel.reading(
+                            own: own, ownComplete: files.isComplete, ownFailed: fallback.failed, qwen3Complete: qwen3Files.isComplete
+                        ) == own
+                    },
+                    reader: fallback
+                ),
+                .init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader),
+            ]
         }
-        let router = ModelRouter(locals: locals, ollama: ollama)
-        let localRouter = ModelRouter.localOnly(locals: locals, ollama: ollama)
+        let apple = AppleReader()
+        let mistralKey = readingChoice.mistralKey
+        let claudeKey = readingChoice.claudeKey
+        let router = ModelRouter(
+            locals: locals, apple: apple, mistral: MistralReader { mistralKey.read() }, claude: ClaudeReader { claudeKey.read() },
+            ollama: ollama
+        )
+        let localRouter = ModelRouter.localOnly(locals: locals, apple: apple, ollama: ollama)
         let first = settings(folder)
-        appliedModel = first.model
+        appliedSettings = first
         let sorter = Sorter(
             settings: first,
             documentReader: router,
@@ -352,11 +409,20 @@ final class ReaderModel {
                 self?.show(status)
             }
         }
-        if qwen3 != nil {
+        if let fallback {
             let validAnswers = builtInReader.validAnswers
             Task { [weak self] in
                 for await _ in validAnswers {
                     self?.retireQwen3()
+                }
+            }
+            let failures = fallback.failures
+            let gemma = builtInReader
+            Task { [weak self] in
+                for await _ in failures {
+                    self?.gemmaFailed = true
+                    self?.applySettings()
+                    await gemma.unload()
                 }
             }
         }
@@ -403,7 +469,10 @@ final class ReaderModel {
     }
 
     private func tick() {
-        Task { await refreshModels() }
+        Task {
+            await readingChoice.refresh()
+            await refreshModels()
+        }
         if isReadingOn {
             rescan()
         } else {
@@ -439,18 +508,28 @@ final class ReaderModel {
     }
 
     private func settings(_ folder: URL) -> SorterSettings {
-        SorterSettings(folder: folder, model: sorterModel, answerTimeout: answerTimeout, localModel: sorterModel)
+        SorterSettings(
+            folder: folder, model: readingModel, answerTimeout: answerTimeout, choice: readingChoice.choice,
+            localModel: localModel, place: .mac
+        )
     }
 
-    private var sorterModel: String? {
-        ReadingEngine.model(for: source, ollamaModel: ollamaInUse, chosen: model, builtIn: readingBuiltIn ?? builtIn)
-    }
-
+    /// Only a change reaches the Sorter: each update starts a pass.
     private func applySettings() {
         guard let folder, let sorter else { return }
         let next = settings(folder)
-        appliedModel = next.model
+        guard next != appliedSettings else { return }
+        appliedSettings = next
         Task { await sorter.update(next) }
+    }
+
+    /// A Mac from before the choice writes the first `reading.json` with what reads here today, once Ollama answered or
+    /// didn't. Only the reader writes it, and never over a file that is there.
+    private func writeFirstChoiceIfMissing() {
+        guard isReadingOn, ollamaChecked, readingChoice.choice == nil else { return }
+        readingChoice.createFirst(
+            ReadingChoice.first(preferred: preferences.source, available: available, ollamaModel: ollamaInUse ?? preferences.model)
+        )
     }
 }
 #endif

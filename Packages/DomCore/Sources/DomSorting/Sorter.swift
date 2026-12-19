@@ -268,11 +268,11 @@ public actor Sorter {
         scheduleFollowUp()
     }
 
-    /// Waiting for Ollama: try again after 5 s, doubling up to 60 s. Files still arriving: again after 5 s.
+    /// Waiting for Ollama or the chosen AI: try again after 5 s, doubling up to 60 s. Files still arriving: again after 5 s.
     private func scheduleFollowUp() {
         guard !paused else { return }
         let delay: Duration
-        if status.activity == .waitingForOllama {
+        if status.activity.isWaiting {
             ollamaWait = ollamaWait == .zero ? Self.quickRetry : min(ollamaWait * 2, Self.longestOllamaWait)
             delay = ollamaWait
         } else {
@@ -645,7 +645,8 @@ public actor Sorter {
             today: Day(date: now()),
             within: within,
             budget: budget,
-            placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:]
+            placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:],
+            excluded: ReaderKind(model: model).isOnline ? settings.choice.map { exclusions($0).folders } ?? [] : []
         )
         let opening: [ChatMessage] = [.system(request.systemPrompt), .user(await request.fittedUserMessage(text: text))]
         var messages = opening
@@ -663,8 +664,12 @@ public actor Sorter {
                 return nil
             } catch OnlineReaderError.noKey, OnlineReaderError.keyRejected, OnlineReaderError.noCredit {
                 throw SorterBlocked(activity: .needsKey)
-            } catch OnlineReaderError.keyLocked, OnlineReaderError.busy, OnlineReaderError.offline, AppleReaderError.notReady {
-                throw SorterBlocked(activity: .waitingForOllama)
+            } catch OnlineReaderError.keyLocked {
+                throw SorterBlocked(activity: .waitingForAI(.keyLocked))
+            } catch OnlineReaderError.busy, OnlineReaderError.offline {
+                throw SorterBlocked(activity: .waitingForAI(.unreachable))
+            } catch AppleReaderError.notReady {
+                throw SorterBlocked(activity: .waitingForAI(.appleNotReady))
             } catch {
                 log.error("\(id.short, privacy: .public) model call failed: \(Self.kind(error), privacy: .public)")
                 _ = try giveUp(.modelAnswer)

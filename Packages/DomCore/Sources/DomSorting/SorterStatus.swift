@@ -28,10 +28,22 @@ public struct SorterSettings: Equatable, Sendable {
     }
 }
 
+/// Why the chosen AI can't answer now.
+public enum AIWait: Equatable, Sendable {
+    /// The device is locked, so the online AI's key can't be read.
+    case keyLocked
+    /// The online AI is busy or out of reach.
+    case unreachable
+    /// Apple's AI isn't ready on this device.
+    case appleNotReady
+}
+
 public enum SorterActivity: Equatable, Sendable {
     case allSorted
     case reading(current: Int, total: Int)
     case waitingForOllama
+    /// The chosen AI can't answer now; the queue waits and tries again like `waitingForOllama`.
+    case waitingForAI(AIWait)
     case chooseModel
     case modelNotInstalled(String)
     /// The chosen model runs on ollama.com, not on this Mac; nothing is sent to it.
@@ -55,12 +67,20 @@ public enum PauseReason: Equatable, Sendable {
 }
 
 extension SorterActivity {
+    /// Waiting for a model that may answer soon: the follow-up tries again with a growing wait.
+    var isWaiting: Bool {
+        switch self {
+        case .waitingForOllama, .waitingForAI: true
+        default: false
+        }
+    }
+
     /// What the reader writes into `sorter.json`. `nil` when this Mac isn't the reader (it writes nothing).
     public func readerState(pauseReason: PauseReason) -> ReaderState? {
         switch self {
         case .allSorted: .idle
         case .reading(let current, let total): .reading(current: current, total: total)
-        case .waitingForOllama: .cannotReachModel
+        case .waitingForOllama, .waitingForAI: .cannotReachModel
         case .chooseModel: .chooseModel
         case .modelNotInstalled: .modelNotInstalled
         case .cloudModel: .onlineModel

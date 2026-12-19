@@ -19,6 +19,15 @@ extension ReaderKind {
     public var isOnline: Bool { self == .mistral || self == .claude }
 }
 
+extension ReadingChoice {
+    /// The first `reading.json`, on a Mac from before the choice: what reads there today (the owner's pick while it
+    /// can read, else Ollama, then the built-in model), else the owner's pick, else Dom's own AI.
+    public static func first(preferred: ReadingSource?, available: [ReadingSource], ollamaModel: String?) -> ReadingChoice {
+        let today = preferred.flatMap { available.contains($0) ? $0 : nil } ?? available.first ?? preferred
+        return ReadingChoice(reader: today == .ollama ? .ollama : .builtIn, ollamaModel: ollamaModel)
+    }
+}
+
 /// Who reads a letter now: the household's choice, this device, what is ready here and the gate's verdict decide.
 public enum ReadingPlan {
     public struct Ready: Equatable, Sendable {

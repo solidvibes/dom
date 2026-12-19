@@ -9,6 +9,7 @@ import Testing
 final class RecordingOnlineReader: DocumentReading {
     private struct State {
         var calls: [[ChatMessage]] = []
+        var formats: [JSONValue] = []
         var script: [(any Error)?] = []
         var listed = [MistralReader.id, ClaudeReader.id]
     }
@@ -18,8 +19,11 @@ final class RecordingOnlineReader: DocumentReading {
 
     var calls: [[ChatMessage]] { state.withLock { $0.calls } }
 
-    /// Every message's text it was sent.
-    var texts: [String] { calls.flatMap { $0.map(\.content) } }
+    /// Every message's text it was sent, and each answer shape as JSON.
+    var texts: [String] {
+        calls.flatMap { $0.map(\.content) }
+            + state.withLock { $0.formats }.map { String(decoding: (try? JSONEncoder().encode($0)) ?? Data(), as: UTF8.self) }
+    }
 
     /// One entry per call, from the front: an error to throw, or `nil` to answer.
     var script: [(any Error)?] {
@@ -39,6 +43,7 @@ final class RecordingOnlineReader: DocumentReading {
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
         let failure = state.withLock { state -> (any Error)? in
             state.calls.append(messages)
+            state.formats.append(format)
             return state.script.isEmpty ? nil : state.script.removeFirst()
         }
         if let failure { throw failure }
@@ -197,6 +202,32 @@ struct SorterGateTests {
         #expect(s.online.calls.count == 2, "Nothing excluded: both go online")
     }
 
+    @Test func excludedFoldersAndEverythingInThemAreLeftOutOfTheOnlineRequest() async throws {
+        func onlineTexts(excluded: [String]) async throws -> String {
+            let s = try ChoiceSetup(choice: ReadingChoice(reader: .mistral, ollamaModel: "mistral", excludedFolders: excluded))
+            for folder in ["Health/Doctor", "Family Matters/Court Papers", "Apartment/Rent"] {
+                try FileManager.default.createDirectory(
+                    at: s.h.folder.root.appending(path: folder, directoryHint: .isDirectory), withIntermediateDirectories: true
+                )
+            }
+            try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
+            await s.passes(s.sorter())
+            #expect(s.online.calls.count == 1)
+            return s.online.texts.joined(separator: "\n")
+        }
+
+        let all = try await onlineTexts(excluded: [])
+        #expect(all.contains("Family Matters"), "Nothing excluded: every place is listed")
+        #expect(all.contains("Health"))
+        #expect(all.contains("Car/Insurance") && all.contains("Work/"))
+
+        let sent = try await onlineTexts(excluded: ["Health", "family matters", "Car", "Work"])
+        #expect(sent.contains("Apartment"))
+        for name in ["Health", "Doctor", "Family Matters", "Court Papers", "Car", "Work", "Payroll"] {
+            #expect(!sent.contains(name), "\(name) is never sent")
+        }
+    }
+
     @Test func exclusionsInReadingJSONCountBeforeTheSettingsCatchUp() async throws {
         let s = try ChoiceSetup(choice: ReadingChoice(reader: .mistral, ollamaModel: "mistral", excludedFolders: [], mePapersExcluded: false))
         try ReadingChoiceStore(folder: s.h.folder).write(ReadingChoice(reader: .mistral))
@@ -242,15 +273,18 @@ struct SorterGateTests {
         #expect(s.online.calls.count == 3)
     }
 
-    @Test(arguments: [OnlineReaderError.keyLocked, .busy, .offline])
-    func aLockedDeviceOrABusyOrMissingNetworkWaits(error: OnlineReaderError) async throws {
+    @Test(arguments: [
+        (OnlineReaderError.keyLocked, AIWait.keyLocked), (.busy, .unreachable), (.offline, .unreachable),
+    ])
+    func aLockedDeviceOrABusyOrMissingNetworkWaits(error: OnlineReaderError, wait: AIWait) async throws {
         let s = try ChoiceSetup()
         s.online.script = [error, error, error]
         try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
         let sorter = s.sorter()
         await s.passes(sorter, at: [0, 3, 4, 5])
 
-        #expect(await sorter.status.activity == .waitingForOllama)
+        #expect(await sorter.status.activity == .waitingForAI(wait))
+        #expect(await sorter.status.activity.readerState(pauseReason: .paused) == .cannotReachModel)
         #expect(try s.h.details().isEmpty)
         await s.passes(sorter, at: [6])
         #expect(try s.details(named: "Scan.pdf")?.state == .ready, "Read once it answers")
@@ -294,7 +328,7 @@ struct SorterGateTests {
         let sorter = s.sorter(apple: apple)
         await s.passes(sorter, at: [0, 3, 4])
 
-        #expect(await sorter.status.activity == .waitingForOllama)
+        #expect(await sorter.status.activity == .waitingForAI(.appleNotReady))
         #expect(try s.h.details().isEmpty)
     }
 

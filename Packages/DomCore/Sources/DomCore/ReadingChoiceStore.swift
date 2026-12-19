@@ -33,8 +33,22 @@ public struct ReadingChoiceStore: Sendable {
 
     public func write(_ choice: ReadingChoice) throws {
         let existing = try load().get() ?? [:]
-        let fields = try JSONDecoder().decode(DetailsStore.Fields.self, from: JSONEncoder().encode(choice))
-        try save(existing.merging(fields) { _, new in new })
+        try save(existing.merging(try Self.fields(choice)) { _, new in new })
+    }
+
+    /// Writes the choice only when no `reading.json` (nor its iCloud placeholder) is there, so another device's file is
+    /// never replaced. Returns whether it was written.
+    public func create(_ choice: ReadingChoice) throws -> Bool {
+        let url = folder.readingChoiceURL
+        let fileManager = FileManager.default
+        guard !fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false)) else { return false }
+        try fileManager.createDirectory(at: folder.dataFolder, withIntermediateDirectories: true)
+        do {
+            try Coordinated.create(url, with: try DetailsStore.encode(Self.fields(choice)))
+        } catch CocoaError.fileWriteFileExists {
+            return false
+        }
+        return true
     }
 
     /// Before a top folder is renamed: when it is on the list of folders online AIs may not read, the new name joins
@@ -67,6 +81,10 @@ public struct ReadingChoiceStore: Sendable {
         }
         guard let fields, let choice = try? Self.choice(fields), Self.lists(name, choice) else { return nil }
         return choice
+    }
+
+    private static func fields(_ choice: ReadingChoice) throws -> DetailsStore.Fields {
+        try JSONDecoder().decode(DetailsStore.Fields.self, from: JSONEncoder().encode(choice))
     }
 
     private static func lists(_ name: String, _ choice: ReadingChoice) -> Bool {

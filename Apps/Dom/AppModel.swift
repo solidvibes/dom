@@ -118,7 +118,7 @@ final class AppModel {
     @ObservationIgnored private var unreadableLetters: Set<String> = []
     #else
     /// Reading new letters in this process, when this Mac is the named reader.
-    let reading = ReaderModel()
+    let reading: ReaderModel
     /// Files shared to Dom from other Mac apps, waiting in the App Group.
     @ObservationIgnored private var sharedWatcher: InboxWatcher?
     /// Files from Open With or the Dock icon, gathered for a moment so one open of several files is one batch.
@@ -126,6 +126,8 @@ final class AppModel {
     @ObservationIgnored private var outsideBatch: Task<Void, Never>?
     #endif
     private(set) var firstRun: FirstRun?
+    /// The household's choice of AI, this device's keys and Apple's AI.
+    let readingChoice = ReadingChoiceModel()
     /// Where each Being read letter goes judging by its saved text alone, by item ID. Worked out, never stored.
     private(set) var firstSorts: [String: FirstSort] = [:]
     /// What each Being read letter's saved texts say before the Mac reads it (amount, pay-by day, payment details, last
@@ -168,6 +170,9 @@ final class AppModel {
 
     init(start: FolderAccess.Resolved, defaults: UserDefaults) {
         self.defaults = defaults
+        #if os(macOS)
+        reading = ReaderModel(readingChoice: readingChoice)
+        #endif
         switch start {
         case .neverChosen:
             access = .choose(nil)
@@ -178,6 +183,7 @@ final class AppModel {
             access = .ready
             library = Library(folder: DomFolder(root: url))
         }
+        readingChoice.use(library?.folder)
         #if os(macOS)
         reading.use(library?.folder.root)
         watchShared()
@@ -224,6 +230,7 @@ final class AppModel {
             access = .ready
             isSample = false
             SampleLetters.isOn = false
+            readingChoice.use(folder)
             #if os(macOS)
             reading.use(url)
             Task { await takeShared() }
@@ -279,6 +286,7 @@ final class AppModel {
                 refreshes += 1
                 Task { await readNewLetters() }
                 Task { await checkDoors() }
+                Task { await readingChoice.refresh() }
             } else {
                 load = .failed
             }

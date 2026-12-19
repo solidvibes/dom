@@ -3,7 +3,8 @@ import DomSorting
 import Foundation
 
 /// The reader's settings in `UserDefaults`, read once at launch and written as each one changes. The keys are the
-/// owner's stored settings: never rename them.
+/// owner's stored settings: never rename them. `readerModel` and `readerSource` are from before the household's choice:
+/// read only for the first `reading.json`, never written again.
 struct ReaderPreferences {
     private enum Key {
         static let installID = "readerInstallID"
@@ -35,8 +36,6 @@ struct ReaderPreferences {
     }
 
     func save(readingOn: Bool) { defaults.set(readingOn, forKey: Key.readingOn) }
-    func save(model: String?) { defaults.set(model, forKey: Key.model) }
-    func save(source: ReadingSource?) { defaults.set(source?.rawValue, forKey: Key.source) }
     func save(answerTimeout: TimeInterval) { defaults.set(answerTimeout, forKey: Key.answerTimeout) }
 }
 #endif

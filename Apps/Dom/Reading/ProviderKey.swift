@@ -9,6 +9,13 @@ struct ProviderKey: Sendable {
         case claude, mistral
     }
 
+    /// Whether a key is saved here, without reading it.
+    enum State: Equatable, Sendable {
+        case saved, none
+        /// Saved, but the device is locked, so it can't be read now.
+        case locked
+    }
+
     enum Problem: Error {
         /// Not shaped like a key of this provider.
         case notAKey
@@ -53,11 +60,16 @@ struct ProviderKey: Sendable {
         return query
     }
 
-    /// Saved here, even while the device is locked.
-    var hasKey: Bool {
-        let status = SecItemCopyMatching(query as CFDictionary, nil)
-        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    var state: State {
+        switch SecItemCopyMatching(query as CFDictionary, nil) {
+        case errSecSuccess: .saved
+        case errSecInteractionNotAllowed: .locked
+        default: .none
+        }
     }
+
+    /// Saved here, even while the device is locked.
+    var hasKey: Bool { state != .none }
 
     func read() -> KeyLookup {
         var query = query

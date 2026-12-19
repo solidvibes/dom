@@ -245,11 +245,11 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 6. Checks: changed; full before merge.
 
 ### P5b — Mac app wiring · risk: sends data to another service, secrets
-1. `ReadingChoiceModel`.
-2. `ReaderModel`: both routers, Apple during download, first `reading.json`, no key here → local.
-3. Menu words; preferences migration.
-4. Docs to Built; CHANGELOG: "Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key."
-5. Checks: changed (macOS builds, run with Apple's AI and with a fake online key in Dom Test, screenshots).
+- [x] 1. `ReadingChoiceModel`.
+- [x] 2. `ReaderModel`: both routers, Apple during download, first `reading.json`, no key here → local.
+- [x] 3. Menu words; preferences migration.
+- [x] 4. Docs to Built; CHANGELOG: "Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key."
+- [ ] 5. Checks: changed (macOS builds, run with Apple's AI and with a fake online key in Dom Test, screenshots).
 
 ### P6a — Sorter on iOS · risk: sends data, moving people's data (the iPhone renames in Inbox and carries out filing requests)
 1. `project.yml`; iOS build of `DomSorting`.
@@ -297,14 +297,18 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 13. Ollama in Settings always, in first open only when found — **agent's** reading of decision items 1 and 8.
 14. First-open sheet once per device for existing installs — **agent's**.
 
-Agent's defaults, **owner to confirm at the morning gate**:
-15. A new letter with no rule, no known folder and none of the stems goes online when the choice is online — follows decision item 7 (all folders except Health and Me papers); the key page says so.
-16. Word stems wide, privacy first (some false positives read locally).
-17. Keys stay `WhenUnlocked`; a locked device waits.
-18. A Mac without the key, while the choice is online, reads locally.
-19. Qwen3 removed automatically after Gemma 4 answered once.
-20. Claude reads with Sonnet 5.5, the same model as Explain (about 1–2 cents a letter; Haiku 5.5 is about 20× cheaper and weaker).
-21. The key page says one person's key reads the household's letters.
+Owner's answers at the morning gate (17 Dec 2026, "ok to all 8"):
+15. A new letter with no rule, no known folder and none of the stems goes online when the choice is online — follows decision item 7 (all folders except Health and Me papers); the key page says so — **mine (owner, 17 Dec)**.
+16. Word stems wide, privacy first (some false positives read locally) — **mine (owner, 17 Dec)**.
+17. Keys stay `WhenUnlocked`; a locked device waits — **mine (owner, 17 Dec)**.
+18. A Mac without the key, while the choice is online, reads locally — **mine (owner, 17 Dec)**.
+19. Qwen3 removed automatically after Gemma 4 answered once — **mine (owner, 17 Dec)**.
+20. Claude reads with Sonnet 5.5, the same model as Explain (about 1–2 cents a letter; Haiku 5.5 is about 20× cheaper and weaker) — **mine (owner, 17 Dec)**.
+21. The key page says one person's key reads the household's letters — **mine (owner, 17 Dec)**.
+22. Mistral Medium 3.5 (`mistral-medium-3-5`) for now; switch to Mistral Large 4 before Medium 3.5 retires on 30 Apr 2027 — **mine (owner, 17 Dec)**.
+23. Files shared from other iPhone apps stay unclaimed for now — **mine (owner, 17 Dec)**.
+24. The places sent to an online AI leave out every excluded folder and everything inside it (Health, its subfolders, any folder the person excluded); a letter whose best place would be excluded already never goes online — **mine (owner, 17 Dec)**.
+25. Qwen3 4B (when on disk) stays behind Gemma 4 until Gemma's first valid answer: a Gemma load or answer failure reads that letter with Qwen3, Qwen3 reads until Dom opens again, and Settings › Reading and the menu say so; Qwen3 is removed only after Gemma's first valid answer — **mine (owner, 17 Dec)**.
 
 ## Deviations
 - P4, spike: no Metal Toolchain on the build Mac, so the spike was read and partly run instead of a full load: `mlx-swift-lm` 3.33.0 maps `model_type: gemma4_unified` (the pinned repo's) to `Gemma4Model` in `LLMModelFactory`, whose `sanitize` skips the vision and audio weights and names this repo; every weight key in the pinned `model.safetensors.index.json` maps onto that module tree; `config.json` decodes into `Gemma4TextConfiguration`; swift-transformers 1.4.0 loads the pinned `tokenizer.json` (byte fallback, 262,144 tokens, matching the model) and renders `chat_template.jinja` with system and user turns. Loader picked: `LLMModelFactory`, as for Qwen3, so `BuiltInReader` keeps its loader. Not proven: a load on Metal, one answer, memory — owner checks.
@@ -362,6 +366,16 @@ P5a (coder's calls):
 - The grace period sets `filesWaiting`, so the follow-up rescans every 5 s until it ends.
 - `ModelRouter`: the full `init(locals:apple:mistral:claude:ollama:)` and `ModelRouter.localOnly(locals:apple:ollama:)`; an online id with no reader set throws `OnlineNotAllowed`, Apple's id with no reader `AppleReaderError.notReady`.
 
+P5b (coder's calls):
+- **Wait words:** `SorterActivity.waitingForAI(AIWait)` (`keyLocked`, `unreachable`, `appleNotReady`) replaces `waitingForOllama` for those errors; `isWaiting` gives it the same growing retry. `sorter.json` still writes `cannotReachModel` (no file-format change), so the iPhone's Inbox line still says "Open Ollama there" for these waits; P6b or P7 may add a state. Mac menu: "Unlock your Mac to continue.", "Can't reach the AI. Dom tries again in a moment.", "Apple's AI isn't ready yet. Dom tries again in a moment."
+- `ReadingChoiceModel` is a plain `let` on `AppModel` (both platforms), not the lazy `unowned app` pattern: `ReaderModel` (a `let`) needs it at init. It holds no app; `changed` tells `ReaderModel` to update the Sorter. Exclusions are read by the Sorter from `reading.json`; the model's getters and setters come with P7's folder list. Every write reads the file fresh off the main actor and changes only the field picked (review fix), so a newer exclusion from another device is never replaced.
+- Keys go through `ReadingChoiceModel`: `ExplainModel` uses its `claudeKey` and saves and removes through it, so removing Claude's key in Explain already falls back (A4) before P7's alert line. `ProviderKey.state` (saved / none / locked) asks the Keychain without reading the key.
+- The first `reading.json`: `ReadingChoiceStore.create` (only when no file or placeholder is there) with `ReadingChoice.first(preferred:available:ollamaModel:)` (DomSorting, tested): what read before, else the old pick, else Dom's own AI. Written only by the named reader, after Ollama was checked. `macReader` is not written (nothing reads it).
+- Until P7, Settings › Reading keeps the Model menu and Ollama guide; a pick there writes the household's choice (`ReaderModel.read(with:)`, `ReadingChoiceModel.chooseOllama`). With Apple's AI or an online AI chosen, that menu shows no selection.
+- `ReadingEngine.choose` and `.model` deleted; `available`, `offersDownload`, `ollamaModel` and `guide` stay for the Model menu and guide.
+- `ReaderModel` sends the Sorter only a changed `SorterSettings` (each update starts a pass). The menu adds "Reads with <name>" under the state.
+- Type-checking: the macOS builds of Dom and Dom Test with `-IDEBuildingContinueBuildingAfterErrors=YES` compile every Swift file of both app targets; only the MLX Metal steps fail (no Metal Toolchain here).
+
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.
 - Unit: gate order, stems on made-up letters incl. false positives; claims (race, conflict versions, release, stale, grace); reading plan; online bodies, strict schema, enum cap, answers and errors; key only in the auth header; **the privacy test on every model path in both scopes**; the claimed scope writes no `sorter.json`.
@@ -375,3 +389,7 @@ P5a (coder's calls):
 - `.agents/skills/dom-folder/SKILL.md`: `reading.json` and `claims/` are Dom's own files; claims created only when absent, only their maker releases them, never deleted (applied in P1).
 - `.agents/skills/concurrency/SKILL.md`: key as a `@Sendable` closure (applied in P2).
 - `AGENTS.md`: the "only ClaudeClient sends" principle (P2) and the Factory `layers` line (P6a).
+
+Owner calls 5 and 6 (17 Dec, coder's calls):
+- Call 5: `ReadingRequest(excluded:)` drops every place under an excluded top folder after the `within` step, and the prompt's fixed examples that name Apartment's topics, Car/Insurance or the employer area are left out when that top folder is excluded. Only online readers get the exclusions; the local prompt is unchanged.
+- Call 6: `BuiltInFallback` (DomSorting) wraps Gemma with Qwen3 while Qwen3 is complete and Gemma has not answered validly. A thrown error (load, timeout) or an answer that isn't a JSON object marks Gemma failed for this run; the router stops listing Gemma, so the Sorter reads with Qwen3; Remove… or a fresh download gives Gemma another chance. Known gap: the one letter Qwen3 reads in the failing call is recorded as read with Gemma 4.
