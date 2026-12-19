@@ -621,14 +621,18 @@ public actor Sorter {
         _ model: String, text: String, second: SecondReading?, id: DocumentID, fileCreated: Date?, addedAt: Date,
         doors: Doors, within: FolderPath?, giveUp: (NeedsLookReason) throws -> Bool
     ) async throws -> (result: ReadResult, path: DoorWalk.Path)? {
+        let budget = documentReader.budget(for: model)
         let request = ReadingRequest(
             topics: doors.topics,
             folders: doors.folders,
             labels: Library.labelUses(in: Array(known.values)).map(\.name),
             today: Day(date: now()),
-            within: within
+            within: within,
+            budget: budget,
+            placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:]
         )
-        var messages: [ChatMessage] = [.system(request.systemPrompt), .user(request.userMessage(text: text))]
+        let opening: [ChatMessage] = [.system(request.systemPrompt), .user(await request.fittedUserMessage(text: text))]
+        var messages = opening
         var isRetry = false
         while true {
             let answer: String
@@ -657,7 +661,8 @@ public actor Sorter {
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }
-                messages += [.assistant(answer), .user(request.retryMessage(problem: error.problem))]
+                let retry = ChatMessage.user(request.retryMessage(problem: error.problem))
+                messages = budget.retryRebuilds ? opening + [retry] : messages + [.assistant(answer), retry]
                 isRetry = true
                 continue
             }

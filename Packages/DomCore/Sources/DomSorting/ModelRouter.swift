@@ -107,7 +107,14 @@ public struct ModelRouter: DocumentReading {
     }
 
     public func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
-        let reader = locals.first { $0.id == model }?.reader ?? ollama
-        return try await reader.answer(model: model, messages: messages, format: format, timeout: timeout)
+        try await reader(for: model).answer(model: model, messages: messages, format: format, timeout: timeout)
+    }
+
+    public func budget(for model: String) -> ReadingBudget {
+        reader(for: model).budget(for: model)
+    }
+
+    private func reader(for model: String) -> DocumentReading {
+        locals.first { $0.id == model }?.reader ?? ollama
     }
 }

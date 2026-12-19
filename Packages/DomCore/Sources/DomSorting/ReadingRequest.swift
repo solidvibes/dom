@@ -31,10 +31,15 @@ public struct ReadingRequest: Sendable {
     /// Labels already in use, most used first: a label keeps the spelling it has.
     public let labels: [String]
     public let today: Day
+    public let budget: ReadingBudget
 
     /// `folders` come from `DomFolder.folderPaths()`. `within` is the folder the doors reached before the model
-    /// (`DoorWalk`): the places are limited to it and the places in it.
-    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil) {
+    /// (`DoorWalk`): the places are limited to it and the places in it. `placeUses` counts the letters filed in each
+    /// place: with a budget that ranks by use, the places past `budget.maxPlaces` left out are the least used.
+    public init(
+        topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil,
+        budget: ReadingBudget = .full, placeUses: [String: Int] = [:]
+    ) {
         var places = topics.places(in: folders).map(\.path)
         if let within {
             let own = places.first { $0.caseInsensitiveCompare(within.path) == .orderedSame } ?? within.matched(in: folders).path
@@ -43,7 +48,13 @@ public struct ReadingRequest: Sendable {
             }
         }
         let roots = Self.roots(of: places)
-        let kept = Set(roots + places.filter { !roots.contains($0) }.prefix(max(0, Self.maxPlaces - roots.count)))
+        var others = places.filter { !roots.contains($0) }
+        if budget.ranksPlacesByUse {
+            others = others.enumerated()
+                .sorted { (placeUses[$0.element] ?? 0, $1.offset) > (placeUses[$1.element] ?? 0, $0.offset) }
+                .map(\.element)
+        }
+        let kept = Set(roots + others.prefix(max(0, budget.maxPlaces - roots.count)))
         self.places = places.filter(kept.contains)
         self.folders = folders
         notes = Self.budgeted(roots + self.places.filter { !roots.contains($0) }) { place in
@@ -55,6 +66,7 @@ public struct ReadingRequest: Sendable {
         }.map { $0.lowercased() })
         self.labels = Array(labels.prefix(Self.maxLabels))
         self.today = today
+        self.budget = budget
     }
 
     /// The notes of `places`, in that order, until `limit` would be passed; the rest are left out.
@@ -149,12 +161,37 @@ public struct ReadingRequest: Sendable {
     }
 
     public func userMessage(text: String) -> String {
-        let letter = text.count <= Self.maxCharacters
+        userMessage(text: text, characters: budget.maxCharacters)
+    }
+
+    private func userMessage(text: String, characters: Int) -> String {
+        let end = min(budget.endCharacters, characters / 4)
+        let letter = text.count <= characters
             ? text
-            : String(text.prefix(Self.maxCharacters - Self.endCharacters - Self.gap.count)) + Self.gap + text.suffix(Self.endCharacters)
+            : String(text.prefix(max(0, characters - end - Self.gap.count))) + Self.gap + text.suffix(end)
         let hint = KnownCompanies.hint(in: String(letter)).map { "\n\n\($0)" } ?? ""
         return "<document>\n\(letter)\n</document>\(hint)"
     }
+
+    /// The letter's message cut so the whole prompt (instructions, letter, schema) and the reserved answer fit the
+    /// reader's context: the letter shrinks until `budget.measure` says so. Without a limit, `userMessage(text:)`.
+    public func fittedUserMessage(text: String) async -> String {
+        guard let limit = budget.contextTokens, let measure = budget.measure else { return userMessage(text: text) }
+        let room = limit - budget.reservedOutputTokens
+        let fixed = systemPrompt + "\n" + String(decoding: (try? JSONEncoder().encode(schema)) ?? Data(), as: UTF8.self) + "\n"
+        var characters = min(text.count, budget.maxCharacters)
+        while true {
+            let message = userMessage(text: text, characters: characters)
+            let over = await measure(fixed + message) - room
+            guard over > 0, characters > Self.minCharacters else { return message }
+            characters = max(Self.minCharacters, characters - over * Self.charactersPerToken)
+        }
+    }
+
+    /// Fewest characters of a letter a budget cuts down to.
+    static let minCharacters = 200
+    /// About what a token holds in German: a cut by tokens takes that many characters for each.
+    static let charactersPerToken = 3
 
     public func retryMessage(problem: String) -> String {
         "That answer did not check out: \(problem). Answer again with valid JSON in the given shape."

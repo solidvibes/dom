@@ -223,11 +223,11 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 6. Checks: changed (`-only-testing:DomUITests/ExplainTests`); full before merge.
 
 ### P3 — Apple's AI · risk: none (on device)
-1. `ReadingBudget`, budgeted `ReadingRequest` with whole-prompt measuring; tests.
-2. `budget(for:)` default; `Sorter.ask` passes it and rebuilds on retry; router forwards.
-3. `AppleSchema` + tests (skipped where FoundationModels is missing).
-4. `AppleReader` with availability, token count, output reserve, `refused` / `notReady`.
-5. Checks: changed; full before merge.
+- [x] 1. `ReadingBudget`, budgeted `ReadingRequest` with whole-prompt measuring; tests.
+- [x] 2. `budget(for:)` default; `Sorter.ask` passes it and rebuilds on retry; router forwards.
+- [x] 3. `AppleSchema` + tests (skipped where FoundationModels is missing).
+- [x] 4. `AppleReader` with availability, token count, output reserve, `refused` / `notReady`.
+- [ ] 5. Checks: changed; full before merge.
 
 ### P4 — Gemma 4 · risk: none (download only) · built on `feat/ai-gemma-builtin` (owner checks open)
 1. Spike both loaders on the pinned files with a made-up letter; record the result in the PR. **Both fail → stop: no further P4 steps, Dom's own AI stays Qwen3, the owner is told.**
@@ -337,6 +337,16 @@ P2 (coder's calls):
 - Mistral key check also refuses a Claude key (`sk-ant-…`), so an Anthropic key is never sent to Mistral. `hasKey` counts a key on a locked device as saved.
 - Explain: a locked device is a new `ExplainError.keyLocked` ("Unlock your iPhone to use this.", on the Mac "Unlock your Mac to use this.", Try Again).
 - Both readers refuse redirects (`NoRedirects`, now shared with `OllamaClient`), so a key never follows one. `installedModels()` returns the reader's Dom id only while a key can be read.
+
+P3 (coder's calls):
+- `measure` is a field of `ReadingBudget` (`@Sendable (String) async -> Int`), not a parameter of the request: FoundationModels' `tokenCount(for:)` is async, so `ReadingRequest.fittedUserMessage(text:)` is async too; `userMessage(text:)` stays sync and cuts only by characters. The measured prompt is the instructions, the schema as JSON and the letter message; Apple's own schema encoding differs a little, so the count is close, not exact. A prompt that still overflows ends as `AppleReaderError.refused`. `ReadingBudget` is not `Equatable` (it holds a closure).
+- Token counting is the model's own on 26.4 and later (`SystemLanguageModel.tokenCount(for:)`), an estimate (characters / 3) on 26.0–26.3. The context size is `SystemLanguageModel.contextSize` (4,096 on 26.x, the model's own on 27); 800 output tokens reserved and set as `maximumResponseTokens`; sampling greedy.
+- "Most used places": `ReadingRequest(placeUses:)` counts the letters filed in each place (`DocumentDetails.folder`, exact path). Ranking is `budget.ranksPlacesByUse` (off in `.full`, so a Mac with more than 100 places keeps today's list order); the small budget keeps 40 places and 1,000 end characters.
+- Apple's schemas have no null type: a nullable or not-required field becomes an optional property, and `AppleSchema.withNulls` (pure, not behind `canImport`) writes each missing field as null, since `ModelAnswer.validate` wants every field. Properties follow the schema's `required` order (the order the model writes them; not observable in a test).
+- `AppleReader.swift` compiles on both platforms, but `DomSorting` is not linked on iOS until P6a: `AppleAvailability` (ready / turn on Apple Intelligence / not on this device / getting ready) is always there; the reader and its errors sit behind `#if canImport(DomSorting)` and appear on iOS once P6a links it. No `#available(26)` guards: both app targets deploy to 26; `#available(27)` guards only the new error types.
+- Errors: `AppleReaderError.refused` (guardrail, refusal, context too long, unsupported language or schema, unreadable answer) and `.notReady` (unavailable, assets missing, rate limited, another request running). A timeout is a race with `Task.sleep` that throws `OllamaError.timeout`, the one `Sorter.ask` already counts as `modelTimeout`. P5a maps the two Apple errors (refused: a failed answer, counts as an attempt; notReady: wait, no attempt).
+- A rebuilding retry sends the same system and letter messages plus the problem, never the earlier answer; Apple's reader joins all user messages into one prompt and ignores assistant messages.
+- Swift Testing can't mark a test `@available(macOS 26)` in a package that builds for macOS 15: the FoundationModels tests guard on `#available` in their bodies.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.
