@@ -32,6 +32,7 @@ struct PathUpkeep {
             if try fix(details, foundAt: unclaimed.remove(at: index)) { changed += 1 }
         }
 
+        #if os(macOS)
         try library.refresh()
         for item in library.items where item.status == .filed && item.folder != DomFolder.inboxName && !item.isPlaceholder {
             if let suggested = item.details?.suggestedFolder, SuggestionTag.has(suggested, item.url) {
@@ -41,6 +42,7 @@ struct PathUpkeep {
         for item in library.items where !item.isPlaceholder {
             if try mirrorLabels(of: item) { changed += 1 }
         }
+        #endif
         return changed
     }
 
@@ -54,6 +56,7 @@ struct PathUpkeep {
         return (try? idCache.id(for: url)) == details.id
     }
 
+    #if os(macOS)
     /// Letters still being tagged by the sorter are left to it. Details are written only when `labelTags` changes.
     private func mirrorLabels(of item: LibraryItem) throws -> Bool {
         guard let details = item.details, details.state == .filed || details.done.tagged,
@@ -66,6 +69,7 @@ struct PathUpkeep {
         try store.write(current)
         return true
     }
+    #endif
 
     /// Re-reads the details just before writing, so fields other writers changed meanwhile are kept.
     private func fix(_ details: DocumentDetails, foundAt item: LibraryItem) throws -> Bool {

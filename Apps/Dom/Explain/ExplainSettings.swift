@@ -6,7 +6,7 @@ import SwiftUI
 struct ExplainSettings: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
-    @State private var problem: ClaudeKey.Problem?
+    @State private var problem: ProviderKey.Problem?
     @State private var isRemoving = false
 
     private static let keysPage = URL(string: "https://console.anthropic.com/settings/keys")!
@@ -14,7 +14,7 @@ struct ExplainSettings: View {
 
     var body: some View {
         @Bindable var explain = model.explain
-        Section {
+        DomSection("Explain letters") {
             Toggle("Explain with Claude", isOn: $explain.isOn)
                 .foregroundStyle(DomTheme.ink)
                 .frame(minHeight: 44)
@@ -31,7 +31,7 @@ struct ExplainSettings: View {
                         .confirmationDialog("Remove your Claude key?", isPresented: $isRemoving, titleVisibility: .visible) {
                             Button("Remove Key", role: .destructive) { explain.removeKey() }
                         } message: {
-                            Text("It's removed from all your devices. You can paste it again any time.")
+                            Text(removeMessage)
                         }
                 } else {
                     keyField
@@ -43,19 +43,17 @@ struct ExplainSettings: View {
                 .foregroundStyle(DomTheme.ink)
                 .frame(minHeight: 44)
             }
-        } header: {
-            SectionHeader(title: "Explain letters")
         } footer: {
             footer(isOn: explain.isOn)
         }
-        .domRows()
     }
 
     @ViewBuilder
     private var keyField: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                SecureField("Paste your key", text: $typed)
+                SecureField("Paste your key", text: $typed, prompt: Text("Paste your key"))
+                    .labelsHidden()
                     .textContentType(.password)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -87,6 +85,9 @@ struct ExplainSettings: View {
             if isOn {
                 if !model.explain.hasKey {
                     Text("You pay Anthropic for what you use, with prepaid credit. A few cents a letter.")
+                    if model.readingChoice.choice?.reader == .claude {
+                        Text("Claude reads your household's letters too, so this key also sends their text to Claude for reading. See Settings › Reading.")
+                    }
                 }
                 Text("Your scans never leave. Names, addresses, IBANs, tax, ID and customer numbers, phone numbers, emails and birth dates are replaced before anything is sent. By default Anthropic deletes it after a short time and doesn't train on it.")
                 Link("Anthropic's privacy policy", destination: Self.retentionPage)
@@ -95,7 +96,12 @@ struct ExplainSettings: View {
                 Text("Sends one letter's text to Claude (Anthropic) when you tap Send. Your details are taken out first.")
             }
         }
-        .foregroundStyle(DomTheme.muted)
+    }
+
+    /// The same key reads letters while Claude is the household's AI.
+    private var removeMessage: String {
+        let removed = "It's removed from all your devices. You can paste it again any time."
+        return model.readingChoice.choice?.reader == .claude ? "\(removed) Online reading with Claude stops." : removed
     }
 
     private func save() {
@@ -103,7 +109,7 @@ struct ExplainSettings: View {
         if problem == nil { typed = "" }
     }
 
-    private static func text(for problem: ClaudeKey.Problem) -> String {
+    private static func text(for problem: ProviderKey.Problem) -> String {
         switch problem {
         case .notAKey: "That doesn't look like a Claude key. It starts with sk-ant-."
         case .adminKey: "That's an admin key. Create a normal API key instead."

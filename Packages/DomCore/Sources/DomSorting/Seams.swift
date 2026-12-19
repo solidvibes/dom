@@ -13,6 +13,20 @@ extension TextReader: TextReading {}
 public protocol DocumentReading: Sendable {
     func installedModels() async throws -> [String]
     func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String
+    /// How much of a request `model` takes.
+    func budget(for model: String) -> ReadingBudget
+}
+
+extension DocumentReading {
+    public func budget(for model: String) -> ReadingBudget { .full }
+}
+
+/// What Apple's AI (a reader in the app) throws, so the Sorter can tell a refused letter from a wait.
+public enum AppleReaderError: Error, Equatable, Sendable {
+    /// It won't answer this letter: its guardrails, a context too long even cut down, a schema or answer it can't keep.
+    case refused
+    /// It can't answer now: not ready, busy, or limited for a while. Not the letter's fault.
+    case notReady
 }
 
 extension OllamaClient: DocumentReading {

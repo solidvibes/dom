@@ -193,8 +193,8 @@ public struct OllamaClient: Sendable {
     }
 }
 
-/// A redirect could point away from this Mac; never follow one.
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+/// A redirect could point somewhere else (away from this Mac, or to another server with the key); never follow one.
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest

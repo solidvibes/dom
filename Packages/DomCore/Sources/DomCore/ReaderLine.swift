@@ -9,6 +9,7 @@ public struct ReaderLine: Equatable, Sendable {
         case chooseModel
         case modelNotInstalled
         case onlineModel
+        case needsKey
         /// This Mac's own state only.
         case cannotOpenFolder
         case paused
@@ -16,6 +17,12 @@ public struct ReaderLine: Equatable, Sendable {
         /// The file is over 30 minutes old.
         case quiet
         case neverSeen
+        /// This iPhone reads a letter now (an online AI or Apple's AI).
+        case readingOnThisIPhone
+        /// This iPhone's chosen online AI has no working key here.
+        case phoneNeedsKey
+        /// This iPhone can't reach the chosen AI now (offline, busy, Apple's AI not ready); it tries again.
+        case phoneCannotReachAI
     }
 
     public let kind: Kind
@@ -28,6 +35,11 @@ public struct ReaderLine: Equatable, Sendable {
     public let readerName: String?
     /// The reader is this Mac, so the words say "this Mac".
     public let isThisMac: Bool
+
+    /// The iPhone's own reading, which wins over the Mac's file while it reads or is stuck.
+    public static func phone(_ kind: Kind) -> ReaderLine {
+        ReaderLine(kind: kind, current: nil, total: nil, since: nil, readerName: nil, isThisMac: false)
+    }
 
     /// `live` is this Mac's own state when it is the named reader, else `nil`; it wins over the file. `waiting` is the
     /// letters being read in Inbox plus read-again requests. A stuck line shows only while letters wait.
@@ -57,6 +69,7 @@ public struct ReaderLine: Equatable, Sendable {
         case .chooseModel: return waiting > 0 ? line(.chooseModel) : nil
         case .modelNotInstalled: return waiting > 0 ? line(.modelNotInstalled) : nil
         case .onlineModel: return waiting > 0 ? line(.onlineModel) : nil
+        case .needsKey: return waiting > 0 ? line(.needsKey) : nil
         case .paused: return waiting > 0 ? line(.paused) : nil
         case .off: return waiting > 0 ? line(.off) : nil
         }
@@ -66,7 +79,7 @@ public struct ReaderLine: Equatable, Sendable {
 /// Settings › Reading on your Mac, "AI model answers": whether the reader's model answered when it last looked.
 public enum ModelAnswers: Equatable, Sendable {
     case yes
-    /// Why not: `cannotReachModel`, `chooseModel`, `modelNotInstalled` or `onlineModel`.
+    /// Why not: `cannotReachModel`, `chooseModel`, `modelNotInstalled`, `onlineModel` or `needsKey`.
     case no(ReaderState)
     case notKnown
 
@@ -79,6 +92,7 @@ public enum ModelAnswers: Equatable, Sendable {
         case .chooseModel?: return .no(.chooseModel)
         case .modelNotInstalled?: return .no(.modelNotInstalled)
         case .onlineModel?: return .no(.onlineModel)
+        case .needsKey?: return .no(.needsKey)
         case .paused, .off, .cannotOpenFolder, nil: return .notKnown
         }
     }

@@ -1,3 +1,4 @@
+import DomCore
 import Foundation
 
 /// The model Dom runs itself on the Mac, so nobody has to install Ollama. Its files come from one fixed revision of one
@@ -48,6 +49,56 @@ public struct BuiltInModel: Equatable, Sendable {
             ),
         ]
     )
+
+    /// Gemma 4 12B, 4-bit. Loads text-only through `LLMModelFactory` (`gemma4_unified`); the vision weights are skipped.
+    public static let gemma4 = BuiltInModel(
+        id: "Gemma 4 12B (built in)",
+        displayName: "Gemma 4",
+        repo: "mlx-community/gemma-4-12B-it-4bit",
+        revision: "73bcf09092aa277861d5a191b989b666f7f32e8f",
+        files: [
+            File(name: "chat_template.jinja", bytes: 17466, sha256: nil),
+            File(name: "config.json", bytes: 5415, sha256: nil),
+            File(name: "generation_config.json", bytes: 260, sha256: nil),
+            File(name: "processor_config.json", bytes: 868, sha256: nil),
+            File(name: "tokenizer_config.json", bytes: 2719, sha256: nil),
+            File(
+                name: "tokenizer.json", bytes: 32_169_626,
+                sha256: "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+            ),
+            File(name: "model.safetensors.index.json", bytes: 135_329, sha256: nil),
+            File(
+                name: "model-00001-of-00002.safetensors", bytes: 5_351_756_584,
+                sha256: "0d58feed0c98a69c07317b4481aeae5ab2785f12a496ea96ab24c4842808de78"
+            ),
+            File(
+                name: "model-00002-of-00002.safetensors", bytes: 1_389_282_927,
+                sha256: "5b00a1bcb596ce6e827b4cdea6ecf2a0f35bb01306eb87c1ea4b3bcde36c7755"
+            ),
+        ]
+    )
+
+    /// Macs with this much memory or less keep Qwen3 4B; Gemma 4 needs room beside the system and the apps.
+    public static let smallMemory: UInt64 = 8 << 30
+
+    /// Dom's own AI on a Mac with this much memory.
+    public static func forThisMac(memory: UInt64) -> BuiltInModel {
+        memory <= smallMemory ? .qwen3 : .gemma4
+    }
+
+    /// The built-in model that reads now: this Mac's own once its files are complete, else Qwen3 4B while it is
+    /// still here from before; `nil` when neither is. After the own model failed to load or answer (`ownFailed`),
+    /// Qwen3 reads while it is here.
+    public static func reading(own: BuiltInModel, ownComplete: Bool, ownFailed: Bool, qwen3Complete: Bool) -> BuiltInModel? {
+        if ownComplete, !(ownFailed && qwen3Complete && own != .qwen3) { return own }
+        return qwen3Complete ? .qwen3 : nil
+    }
+
+    /// An answer counts as valid when it is a JSON object, as the reader's schema asks.
+    public static func isValidAnswer(_ answer: String) -> Bool {
+        guard case .object = try? JSONDecoder().decode(JSONValue.self, from: Data(answer.utf8)) else { return false }
+        return true
+    }
 
     public func url(of file: File) -> URL {
         URL(string: "https://\(Self.downloadHost)/\(repo)/resolve/\(revision)/\(file.name)")!

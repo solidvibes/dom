@@ -26,14 +26,12 @@ struct TopicsView: View {
 
     var body: some View {
         List {
-            Section {
+            DomSection {
                 noteField
             } footer: {
                 Text("\(Flavor.current.appName) reads this when it sorts letters into \(area).")
-                    .foregroundStyle(DomTheme.muted)
             }
-            .domRows()
-            Section {
+            DomSection {
                 if topics.isEmpty {
                     Text("No topics yet.")
                         .foregroundStyle(DomTheme.muted)
@@ -60,9 +58,7 @@ struct TopicsView: View {
                 Text(isEmployerArea
                     ? "Every employer folder in \(area) has these topics. A topic's folder is made when you file a letter into it."
                     : "Dom suggests these for letters that belong in \(area). A topic's folder is made when you file a letter into it.")
-                    .foregroundStyle(DomTheme.muted)
             }
-            .domRows()
         }
         .domList()
         .disabled(isWorking)

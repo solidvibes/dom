@@ -26,7 +26,10 @@ final class AccessibilityAuditTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// In light, then in dark.
     func testInbox() throws {
+        try audit()
+        relaunchInDark()
         try audit()
     }
 
@@ -161,20 +164,42 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["List"].tap()
     }
 
-    /// Settings, a rule being changed, and a folder's topics.
+    /// Settings, a rule being changed, and a folder's topics; then Settings again in dark.
     func testSettings() throws {
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
-        app.buttons["From Finanzamt, Bank & Tax"].tap()
-        XCTAssertTrue(app.navigationBars["Edit Rule"].waitForExistence(timeout: 5))
-        try audit()
+        app.buttons["Letters from Finanzamt, Bank & Tax"].tap()
+        let save = app.buttons["save-rule"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        try audit(pinnedAbove: save.frame.minY - 12)
         app.buttons["Cancel"].tap()
         let car = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch)
         XCTAssertTrue(car.waitForExistence(timeout: 5))
         car.tap()
         XCTAssertTrue(app.navigationBars["Car"].waitForExistence(timeout: 5))
         try audit()
+        relaunchInDark()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        try audit()
+    }
+
+    /// Settings › Reading and the Mistral key page, in light, then in dark.
+    func testReadingSettings() throws {
+        for dark in [false, true] {
+            if dark { relaunchInDark() }
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            let mistral = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mistral,")).firstMatch)
+            XCTAssertTrue(mistral.waitForExistence(timeout: 5))
+            try audit()
+            mistral.tap()
+            XCTAssertTrue(element("Add your Mistral key").waitForExistence(timeout: 5))
+            try audit()
+            app.buttons["Cancel"].tap()
+            app.buttons["Done"].tap()
+        }
     }
 
     func testFoldersAndFolder() throws {
@@ -335,7 +360,7 @@ final class AccessibilityAuditTests: XCTestCase {
             try FileManager.default.removeItem(at: file)
         }
         app.launch()
-        XCTAssertTrue(app.staticTexts["All sorted."].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("All sorted.").waitForExistence(timeout: 10))
         try audit()
     }
 
@@ -392,6 +417,15 @@ final class AccessibilityAuditTests: XCTestCase {
             .press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
         let expanded = expectation(for: NSPredicate(format: "value == %@", "Expanded"), evaluatedWith: grabber)
         wait(for: [expanded], timeout: 5)
+    }
+
+    /// The same folder copy again, in dark mode (Dom Test's `-DomDark`).
+    private func relaunchInDark() {
+        app.terminate()
+        app.launchArguments += ["-DomDark", "YES"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Ready to file")).firstMatch
+            .waitForExistence(timeout: 10))
     }
 
     /// Dom's own bar, not the hidden system one.

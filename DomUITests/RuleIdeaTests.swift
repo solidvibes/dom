@@ -1,7 +1,7 @@
 import XCTest
 
 /// Rule ideas on a copy of `Fixture/Dom`: its 4 made-up Kestrel letters sit in Car › Insurance and Car › Kestrel and
-/// no rule fits them, so Dom offers "From Kestrel → Car". The fixture declines that idea for the other tests; here its
+/// no rule fits them, so Dom offers "Letters from Kestrel" into Car. The fixture declines that idea for the other tests; here its
 /// `rule-ideas.json` is removed. Later starts empty on each launch.
 final class RuleIdeaTests: XCTestCase {
     private var folder: URL!
@@ -59,8 +59,8 @@ final class RuleIdeaTests: XCTestCase {
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         XCTAssertTrue(element("Car · 4 letters").exists)
         screenshot("Suggested in Settings")
-        app.buttons["Add From Kestrel"].tap()
-        XCTAssertTrue(app.buttons["From Kestrel, Car"].waitForExistence(timeout: 5))
+        app.buttons["Add Letters from Kestrel"].tap()
+        XCTAssertTrue(app.buttons["Letters from Kestrel, Car"].waitForExistence(timeout: 5))
         XCTAssertFalse(header.exists)
         XCTAssertEqual(try rules().last?["name"] as? String, "Kestrel")
     }
@@ -70,8 +70,8 @@ final class RuleIdeaTests: XCTestCase {
         let gear = app.buttons["Settings"]
         gear.tap()
         XCTAssertTrue(header.waitForExistence(timeout: 5))
-        app.buttons["Add From Kestrel"].tap()
-        let row = app.buttons["From Kestrel, Car"]
+        app.buttons["Add Letters from Kestrel"].tap()
+        let row = app.buttons["Letters from Kestrel, Car"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
 
         row.swipeLeft()
@@ -83,7 +83,7 @@ final class RuleIdeaTests: XCTestCase {
         XCTAssertEqual(try rules().count, 2)
         // The refresh after the delete would bring it back as an idea.
         XCTAssertFalse(header.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Add From Kestrel"].exists)
+        XCTAssertFalse(app.buttons["Add Letters from Kestrel"].exists)
     }
 
     // MARK: Helpers

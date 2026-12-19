@@ -38,11 +38,12 @@ final class ExplainModel {
     var language: ExplainLanguage {
         didSet { app.defaults.set(language.rawValue, forKey: Self.languageKey) }
     }
-    private(set) var hasKey: Bool
+    /// The same Claude key as reading's, so removing it in Settings › Reading shows here too.
+    var hasKey: Bool { app.readingChoice.keyState(.claude) != .none }
     private(set) var answers: [DocumentID: Answer] = [:]
     private(set) var isSending = false
     @ObservationIgnored private let explainer: any LetterExplaining
-    @ObservationIgnored private let key: ClaudeKey
+    @ObservationIgnored private let key: ProviderKey
     /// The cleaned letter the owner confirmed, kept for Try Again.
     @ObservationIgnored private var attempt: (id: DocumentID, attempt: ExplainAttempt)?
     @ObservationIgnored private var sending: Task<Result<String, ExplainError>, Never>?
@@ -51,35 +52,26 @@ final class ExplainModel {
         self.app = app
         isOn = app.defaults.bool(forKey: Self.isOnKey)
         language = app.defaults.string(forKey: Self.languageKey).flatMap(ExplainLanguage.init(rawValue:)) ?? .english
+        key = app.readingChoice.claudeKey
         #if DOM_TEST
         if FakeExplainer.isOn {
             explainer = FakeExplainer()
-            key = .fake
-            if UserDefaults.standard.bool(forKey: "DomExplainNoKey") { key.remove() } else { try? key.save(FakeExplainer.key) }
         } else {
             explainer = ClaudeClient()
-            key = ClaudeKey()
         }
         #else
         explainer = ClaudeClient()
-        key = ClaudeKey()
         #endif
-        hasKey = key.hasKey
     }
 
-    func saveKey(_ typed: String) -> ClaudeKey.Problem? {
-        do {
-            try key.save(typed)
-        } catch {
-            return error
-        }
-        hasKey = true
-        return nil
+    /// The same key reads letters when Claude is the household's AI.
+    func saveKey(_ typed: String) -> ProviderKey.Problem? {
+        app.readingChoice.addKey(typed, for: .claude)
     }
 
+    /// When Claude reads the household's letters, another AI takes over (`ReadingChoiceModel.removeKey`).
     func removeKey() {
-        key.remove()
-        hasKey = key.hasKey
+        app.readingChoice.removeKey(for: .claude)
     }
 
     func textState(of id: DocumentID) async -> TextState {
@@ -136,7 +128,12 @@ final class ExplainModel {
 
     private func send() async -> Outcome {
         guard !isSending, let current = attempt else { return .cancelled }
-        guard let key = key.read() else { return .failed(.keyRefused) }
+        let key: String
+        switch self.key.read() {
+        case .key(let saved): key = saved
+        case .none: return .failed(.keyRefused)
+        case .locked: return .failed(.keyLocked)
+        }
         isSending = true
         defer { isSending = false }
         let explainer = explainer

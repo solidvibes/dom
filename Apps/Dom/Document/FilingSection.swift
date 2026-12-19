@@ -18,6 +18,7 @@ struct FilingSection: View {
     @State private var isPicking = false
     @State private var isMoving = false
     @State private var ruleDraft: RuleDraft?
+    @State private var suggestingIn: FolderPath?
 
     private var isInInbox: Bool { item.folder == DomFolder.inboxName }
 
@@ -69,9 +70,11 @@ struct FilingSection: View {
                     muted("Named by your rule, not read by the AI.")
                 }
                 hint(in: folder?.path)
+                suggestRules(in: folder?.path)
             } else {
                 LabeledContent("Folder") { Text(FolderPath.display(of: item.folder)).foregroundStyle(DomTheme.muted) }
                 hint(in: FolderPath(path: item.folder))
+                suggestRules(in: FolderPath(path: item.folder))
                 if let suggestion = model.placement.moveSuggestion(for: item) {
                     Button { move(suggestion.path) } label: {
                         Label(
@@ -118,6 +121,9 @@ struct FilingSection: View {
             }
             // Here, not on the hint, which goes once the rule is saved.
             .sheet(item: $ruleDraft) { RuleSheet(draft: $0, letter: details.id) }
+            .sheet(isPresented: Binding(get: { suggestingIn != nil }, set: { if !$0 { suggestingIn = nil } })) {
+                if let suggestingIn { SuggestRulesSheet(item: item, folder: suggestingIn) }
+            }
         } header: {
             SectionHeader(title: "Filing")
         }
@@ -157,6 +163,41 @@ struct FilingSection: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens a rule for letters like this one, going to \(hint.folder.display).")
             .accessibilityIdentifier("rule-hint")
+        }
+    }
+
+    /// Opens the sentence rules Dom takes from the letter for its folder: off until it has one, and while that folder
+    /// isn't made yet.
+    @ViewBuilder
+    private func suggestRules(in path: FolderPath?) -> some View {
+        if !details.isHeld {
+            let isMade = path.map { model.library?.folderPaths.contains($0.path) == true } ?? false
+            let why: String? = path == nil ? "Choose a folder first." : isMade ? nil : "File the letter first."
+            Button {
+                suggestingIn = path
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "text.badge.plus")
+                        .foregroundStyle(why == nil ? DomTheme.ink : DomTheme.muted)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Suggest rules")
+                            .foregroundStyle(why == nil ? DomTheme.ink : DomTheme.muted)
+                        if let why {
+                            Text(why)
+                                .font(.subheadline)
+                                .foregroundStyle(DomTheme.muted)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(why != nil || isFiling)
+            .accessibilityLabel("Suggest rules")
+            .accessibilityHint(why ?? "Shows rules Dom can make from this letter for \(path?.display ?? "its folder").")
+            .accessibilityIdentifier("suggest-rules")
         }
     }
 

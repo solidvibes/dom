@@ -29,10 +29,10 @@ final class SettingsTests: XCTestCase {
     }
 
     func testShowsRulesTopicsAndDomSorter() {
-        XCTAssertTrue(app.buttons["From Lichtwerke Europe, Apartment"].exists)
-        XCTAssertTrue(app.buttons["From Finanzamt, Bank & Tax"].exists)
+        XCTAssertTrue(app.buttons["Letters from Lichtwerke Europe, Apartment"].exists)
+        XCTAssertTrue(app.buttons["Letters from Finanzamt, Bank & Tax"].exists)
         XCTAssertTrue(element("Rules follow your folders.").exists)
-        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Has 40112993")).firstMatch
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Letters that mention 40112993")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "The Lindenstr. 12 card's policy number is a rule")
         XCTAssertTrue((card.value as? String)?.contains("From your Lindenstr. 12 card") == true)
         screenshot("Settings")
@@ -44,13 +44,17 @@ final class SettingsTests: XCTestCase {
     func testAddARule() throws {
         let add = app.buttons["Add a rule…"]
         add.tap()
-        let name = app.textFields["Sender"]
+        let condition = app.buttons["add-condition"]
         // A tap while the Settings sheet is still rising is dropped.
-        if !name.waitForExistence(timeout: 2) { add.tap() }
+        if !condition.waitForExistence(timeout: 2) { add.tap() }
+        XCTAssertTrue(condition.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["save-rule"].isEnabled)
+        condition.tap()
+        app.buttons["From (sender)"].tap()
+        let name = app.textFields["Sender"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Save"].isEnabled)
         name.tap()
-        name.typeText("HKV")
+        name.typeText("HKV\n")
         app.buttons["Folder"].tap()
         let search = app.searchFields["Search folders"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -64,9 +68,9 @@ final class SettingsTests: XCTestCase {
         found.tap()
         app.buttons["Choose"].tap()
         screenshot("New rule")
-        app.buttons["Save"].tap()
+        app.buttons["save-rule"].tap()
 
-        XCTAssertTrue(app.buttons["From HKV, Car, Insurance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Letters from HKV, Car, Insurance"].waitForExistence(timeout: 5))
         let rules = try rules()
         XCTAssertEqual(rules.count, 3)
         XCTAssertEqual(rules.last?["name"] as? String, "HKV")
@@ -74,16 +78,15 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(rules.last?["folder"] as? String, "Car/Insurance")
     }
 
-    func testChangeARuleToTo() throws {
-        app.buttons["From Finanzamt, Bank & Tax"].tap()
-        let from = app.switches["From"]
-        XCTAssertTrue(from.waitForExistence(timeout: 5))
-        from.tap()
-        let to = app.textFields["Name on the address"]
-        to.tap()
-        to.typeText("Finanzamt")
-        app.buttons["Save"].tap()
-        XCTAssertTrue(app.buttons["To Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
+    func testChangeFromToFor() throws {
+        app.buttons["Letters from Finanzamt, Bank & Tax"].tap()
+        let verb = app.buttons["part-from"]
+        XCTAssertTrue(verb.waitForExistence(timeout: 5))
+        verb.tap()
+        app.buttons["for"].tap()
+        XCTAssertEqual(app.textFields["Name on the address"].value as? String, "Finanzamt", "The name moves with the verb")
+        app.buttons["save-rule"].tap()
+        XCTAssertTrue(app.buttons["Letters for Finanzamt, Bank & Tax"].waitForExistence(timeout: 5))
         let rules = try rules()
         XCTAssertEqual(rules.count, 2)
         XCTAssertEqual(rules.first?["id"] as? String, "made-up-rule-finanzamt", "Still a simple rule with its id; a To rule ranks first")
@@ -91,7 +94,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testDeleteARule() throws {
-        let row = app.buttons["From Lichtwerke Europe, Apartment"]
+        let row = app.buttons["Letters from Lichtwerke Europe, Apartment"]
         row.swipeLeft()
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))

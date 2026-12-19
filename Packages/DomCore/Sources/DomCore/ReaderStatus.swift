@@ -101,6 +101,8 @@ public enum ReaderState: Codable, Equatable, Sendable {
     case modelNotInstalled
     /// The chosen model runs online, so nothing is sent to it.
     case onlineModel
+    /// The chosen online AI has no working key here (none, refused, or out of credit), so nothing is read.
+    case needsKey
     case paused
     case off
     /// This Mac's own state only: a reader that can't open the folder can't write the file.
@@ -109,7 +111,7 @@ public enum ReaderState: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey { case kind, current, total }
 
     private enum Kind: String, Codable {
-        case idle, reading, cannotReachModel, chooseModel, modelNotInstalled, onlineModel, paused, off, cannotOpenFolder
+        case idle, reading, cannotReachModel, chooseModel, modelNotInstalled, onlineModel, needsKey, paused, off, cannotOpenFolder
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,6 +123,7 @@ public enum ReaderState: Codable, Equatable, Sendable {
         case .chooseModel: self = .chooseModel
         case .modelNotInstalled: self = .modelNotInstalled
         case .onlineModel: self = .onlineModel
+        case .needsKey: self = .needsKey
         case .paused: self = .paused
         case .off: self = .off
         case .cannotOpenFolder: self = .cannotOpenFolder
@@ -139,6 +142,7 @@ public enum ReaderState: Codable, Equatable, Sendable {
         case .chooseModel: try values.encode(Kind.chooseModel, forKey: .kind)
         case .modelNotInstalled: try values.encode(Kind.modelNotInstalled, forKey: .kind)
         case .onlineModel: try values.encode(Kind.onlineModel, forKey: .kind)
+        case .needsKey: try values.encode(Kind.needsKey, forKey: .kind)
         case .paused: try values.encode(Kind.paused, forKey: .kind)
         case .off: try values.encode(Kind.off, forKey: .kind)
         case .cannotOpenFolder: try values.encode(Kind.cannotOpenFolder, forKey: .kind)

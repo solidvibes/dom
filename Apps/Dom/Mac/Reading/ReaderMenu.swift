@@ -16,6 +16,12 @@ struct ReaderMenu: View {
         Text(reader.stateWords)
 
         if reader.isReadingOn {
+            if let name = reader.readerName {
+                Text("Reads with \(name)")
+            }
+            if let fallback = reader.fallbackWords {
+                Text(fallback)
+            }
             if !reader.needsLook.isEmpty {
                 Menu("Needs a look (\(reader.needsLook.count))") {
                     ForEach(reader.needsLook) { item in
@@ -82,6 +88,17 @@ extension ReaderModel {
         return activity.words
     }
 
+    /// The AI that reads new letters here now, by its plain name.
+    var readerName: String? {
+        readingModel.map(ReaderKind.name(of:))
+    }
+
+    /// Why Qwen3 4B reads although Gemma 4 is on this Mac.
+    var fallbackWords: String? {
+        guard gemmaFailed, readingBuiltIn == .qwen3 else { return nil }
+        return "Gemma 4 couldn't read on this Mac, so Qwen3 4B reads. \(Flavor.current.appName) tries Gemma 4 again next time it opens."
+    }
+
     nonisolated static var oldSorterWords: String {
         let oldName = Flavor.current.isTest ? "Dom Sorter Test" : "Dom Sorter"
         return "\(oldName) is still reading. Quit it and remove it; \(Flavor.current.appName) reads now."
@@ -92,7 +109,8 @@ extension ReaderModel {
         return switch activity {
         case .allSorted, .paused: "tray.and.arrow.down"
         case .reading: "tray.and.arrow.down.fill"
-        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .otherReader, .oldSorterReading, .cannotOpenFolder:
+        case .waitingForOllama, .waitingForAI, .chooseModel, .modelNotInstalled, .cloudModel, .needsKey, .noLocalReader, .waitingForLocalReader,
+             .otherReader, .oldSorterReading, .cannotOpenFolder:
             "exclamationmark.triangle"
         }
     }
@@ -104,9 +122,17 @@ extension SorterActivity {
         case .allSorted: "All sorted"
         case let .reading(current, total): "Reading \(current) of \(total)…"
         case .waitingForOllama: "Waiting for Ollama. Open Ollama to continue."
+        case .waitingForAI(.keyLocked): "Unlock your Mac to continue."
+        case .waitingForAI(.unreachable): "Can't reach the AI. \(Flavor.current.appName) tries again in a moment."
+        case .waitingForAI(.appleNotReady): "Apple's AI isn't ready yet. \(Flavor.current.appName) tries again in a moment."
         case .chooseModel: "Get a model in Settings › Reading."
         case let .modelNotInstalled(name): "The model \(name) isn't installed on this Mac."
         case .cloudModel: "This model runs on ollama.com, not on this Mac. Choose a model that runs here."
+        case .needsKey: "The chosen AI needs your key. Add it in Settings › Reading."
+        case .noLocalReader: "Nothing on this Mac can read now. Set it up in Settings › Reading."
+        case let .waitingForLocalReader(letters): letters == 1
+            ? "1 letter stays off the online AI and waits for an AI on this Mac. Set one up in Settings › Reading."
+            : "\(letters) letters stay off the online AI and wait for an AI on this Mac. Set one up in Settings › Reading."
         case let .otherReader(name): "\(name) reads your letters now."
         case .oldSorterReading: ReaderModel.oldSorterWords
         case .paused: "Paused"

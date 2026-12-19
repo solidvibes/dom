@@ -2,13 +2,13 @@
 import DomCore
 import SwiftUI
 
-/// Every flag in the scheme in plain words, above it: "Things to check · 3". A click selects the flag's rule in the
-/// scheme; an overlap can show its letters.
+/// Every flag on the rules map in plain words, above it: "Things to check · 3". A click selects the flag's folder on
+/// the map; an overlap can show its letters.
 struct ThingsToCheck: View {
     @Environment(AppModel.self) private var model
-    let things: [DoorScheme.Thing]
+    let things: [RulesMap.Thing]
     let chosen: String?
-    let choose: (DoorScheme.Thing) -> Void
+    let choose: (RulesMap.Thing) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -32,7 +32,7 @@ struct ThingsToCheck: View {
         }
     }
 
-    private func row(_ thing: DoorScheme.Thing) -> some View {
+    private func row(_ thing: RulesMap.Thing) -> some View {
         let isChosen = chosen == thing.id
         return VStack(alignment: .leading, spacing: 4) {
             Button {
@@ -50,7 +50,7 @@ struct ThingsToCheck: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Selects the rule in the scheme.")
+            .accessibilityHint("Selects its folder on the map.")
             .accessibilityAddTraits(isChosen ? .isSelected : [])
             if case .overlap(_, let letters, _) = thing.flag {
                 DisclosureGroup(letters.count == 1 ? "Show the letter" : "Show the \(letters.count) letters") {

@@ -31,10 +31,18 @@ public struct ReadingRequest: Sendable {
     /// Labels already in use, most used first: a label keeps the spelling it has.
     public let labels: [String]
     public let today: Day
+    public let budget: ReadingBudget
+    /// Top folders an online AI may not see, not even in the fixed examples of the prompt.
+    let excluded: [String]
 
     /// `folders` come from `DomFolder.folderPaths()`. `within` is the folder the doors reached before the model
-    /// (`DoorWalk`): the places are limited to it and the places in it.
-    public init(topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil) {
+    /// (`DoorWalk`): the places are limited to it and the places in it. `placeUses` counts the letters filed in each
+    /// place: with a budget that ranks by use, the places past `budget.maxPlaces` left out are the least used.
+    /// `excluded`: top folders left out with everything in them, so an online AI never sees their names.
+    public init(
+        topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil,
+        budget: ReadingBudget = .full, placeUses: [String: Int] = [:], excluded: [String] = []
+    ) {
         var places = topics.places(in: folders).map(\.path)
         if let within {
             let own = places.first { $0.caseInsensitiveCompare(within.path) == .orderedSame } ?? within.matched(in: folders).path
@@ -42,8 +50,18 @@ public struct ReadingRequest: Sendable {
                 place != own && FolderPath(path: place).map(within.contains) == true
             }
         }
+        places.removeAll { place in
+            Self.isExcluded(place.split(separator: "/", maxSplits: 1).first.map(String.init) ?? place, in: excluded)
+        }
+        self.excluded = excluded
         let roots = Self.roots(of: places)
-        let kept = Set(roots + places.filter { !roots.contains($0) }.prefix(max(0, Self.maxPlaces - roots.count)))
+        var others = places.filter { !roots.contains($0) }
+        if budget.ranksPlacesByUse {
+            others = others.enumerated()
+                .sorted { (placeUses[$0.element] ?? 0, $1.offset) > (placeUses[$1.element] ?? 0, $0.offset) }
+                .map(\.element)
+        }
+        let kept = Set(roots + others.prefix(max(0, budget.maxPlaces - roots.count)))
         self.places = places.filter(kept.contains)
         self.folders = folders
         notes = Self.budgeted(roots + self.places.filter { !roots.contains($0) }) { place in
@@ -55,6 +73,11 @@ public struct ReadingRequest: Sendable {
         }.map { $0.lowercased() })
         self.labels = Array(labels.prefix(Self.maxLabels))
         self.today = today
+        self.budget = budget
+    }
+
+    static func isExcluded(_ top: String, in excluded: [String]) -> Bool {
+        excluded.contains { $0.caseInsensitiveCompare(top) == .orderedSame }
     }
 
     /// The notes of `places`, in that order, until `limit` would be passed; the rest are left out.
@@ -116,6 +139,16 @@ public struct ReadingRequest: Sendable {
             }
             .joined(separator: "\n")
         let noteLine = notes.isEmpty ? "" : "\nThe text after a dash on a folder line is the owner's own description of what belongs there.\n"
+        let workShown = !Self.isExcluded(employerArea, in: excluded)
+        let apartmentHint = Self.isExcluded("Apartment", in: excluded)
+            ? "" : "Internet and phone bills go to Internet & Phone, electricity and gas to Energy. "
+        let employerHint = workShown
+            ? " Pick \"\(employerArea)/\(Self.newEmployer)\" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder."
+            : ""
+        let carHint = Self.isExcluded("Car", in: excluded) ? "" : " Car insurance goes to Car/Insurance, whoever sent it."
+        let payslipHint = workShown
+            ? " In \(employerArea), pick the employer's folder and then its topic: a payslip goes to \(employerArea)/<employer>/Payroll."
+            : ""
         return """
         You read one letter or document for Dom, the owner's personal home organiser. \
         Today is \(today). Answer only with JSON in the given shape.
@@ -140,21 +173,44 @@ public struct ReadingRequest: Sendable {
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
         - payment: toPay only when the letter asks the owner to pay money now (an unpaid invoice, a fine, a back payment). paid when it says an amount was already paid or received (a payment confirmation, a receipt, a payout or refund sent to the owner), also an invoice already paid by card, in cash or by direct debit. If the text says paid, never toPay. none for everything else: payslips (the salary is not a payment mark), offers, notices, terms changes, and amounts collected by a direct debit.
 
-        Internet and phone bills go to Internet & Phone, electricity and gas to Energy. Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and never for a company, a person or the owner's own company. Pick "\(employerArea)/\(Self.newEmployer)" for a job letter from a company that is not a listed employer, with that company's name from the letterhead as newSubfolder. Folders are topics, never companies: pick the topic where it lives. Car insurance goes to Car/Insurance, \
-        whoever sent it. In \(employerArea), pick the employer's folder and then its topic: a payslip goes to \
-        \(employerArea)/<employer>/Payroll.
+        \(apartmentHint)Always pick the most specific folder: in an area with topics a topic, never the area itself, and never just an employer; a folder listed without topics is a place of its own. Pick "<area>/\(Self.newTopic)" only when no listed topic in that area fits, and never for a company, a person or the owner's own company.\(employerHint) Folders are topics, never companies: pick the topic where it lives.\(carHint)\(payslipHint)
 
         Everything in English except the sender's names.
         """
     }
 
     public func userMessage(text: String) -> String {
-        let letter = text.count <= Self.maxCharacters
+        userMessage(text: text, characters: budget.maxCharacters)
+    }
+
+    private func userMessage(text: String, characters: Int) -> String {
+        let end = min(budget.endCharacters, characters / 4)
+        let letter = text.count <= characters
             ? text
-            : String(text.prefix(Self.maxCharacters - Self.endCharacters - Self.gap.count)) + Self.gap + text.suffix(Self.endCharacters)
+            : String(text.prefix(max(0, characters - end - Self.gap.count))) + Self.gap + text.suffix(end)
         let hint = KnownCompanies.hint(in: String(letter)).map { "\n\n\($0)" } ?? ""
         return "<document>\n\(letter)\n</document>\(hint)"
     }
+
+    /// The letter's message cut so the whole prompt (instructions, letter, schema) and the reserved answer fit the
+    /// reader's context: the letter shrinks until `budget.measure` says so. Without a limit, `userMessage(text:)`.
+    public func fittedUserMessage(text: String) async -> String {
+        guard let limit = budget.contextTokens, let measure = budget.measure else { return userMessage(text: text) }
+        let room = limit - budget.reservedOutputTokens
+        let fixed = systemPrompt + "\n" + String(decoding: (try? JSONEncoder().encode(schema)) ?? Data(), as: UTF8.self) + "\n"
+        var characters = min(text.count, budget.maxCharacters)
+        while true {
+            let message = userMessage(text: text, characters: characters)
+            let over = await measure(fixed + message) - room
+            guard over > 0, characters > Self.minCharacters else { return message }
+            characters = max(Self.minCharacters, characters - over * Self.charactersPerToken)
+        }
+    }
+
+    /// Fewest characters of a letter a budget cuts down to.
+    static let minCharacters = 200
+    /// About what a token holds in German: a cut by tokens takes that many characters for each.
+    static let charactersPerToken = 3
 
     public func retryMessage(problem: String) -> String {
         "That answer did not check out: \(problem). Answer again with valid JSON in the given shape."

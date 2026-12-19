@@ -41,7 +41,7 @@ struct RuleSuggestionTests {
 
     func gatedSorter(_ gate: TopicGate) -> Sorter {
         Sorter(
-            settings: h.settings, documentReader: gate, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: gate, localReader: gate, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
         )
     }

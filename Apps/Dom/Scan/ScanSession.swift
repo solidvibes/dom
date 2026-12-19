@@ -37,14 +37,15 @@ final class ScanSession {
         step = nil
     }
 
-    func save(_ scan: VNDocumentCameraScan, into folder: DomFolder) async {
+    /// `claim` sees the PDF before it lands in Inbox, so this iPhone claims the letter first.
+    func save(_ scan: VNDocumentCameraScan, into folder: DomFolder, claim: (@Sendable (URL) -> Void)?) async {
         step = .saving
         let pages = scan.pageCount
         let name = InboxWriter.scanName(at: .now)
         let saved = await Task.detached {
-            (try? InboxWriter.write(named: name, into: folder) { url in
+            (try? InboxWriter.write(named: name, into: folder, { url in
                 try ImageToPDF.makePDF(pageCount: pages, quality: Self.jpegQuality, to: url) { scan.imageOfPage(at: $0).cgImage }
-            }) != nil
+            }, beforeMove: { claim?($0) })) != nil
         }.value
         if saved {
             letters += 1

@@ -76,7 +76,28 @@ struct SummaryCard: View {
                     .monospacedDigit()
                     .foregroundStyle(DomTheme.muted)
             }
+            if let readWith = details.readWith, let place = readWith.place {
+                Text(Self.readOn(model: readWith.model, place: place))
+                    .font(.footnote)
+                    .foregroundStyle(DomTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("read-on")
+            }
         }
+    }
+
+    /// "Read on this iPhone with Mistral.", "Read on your Mac with Gemma 4."
+    static func readOn(model: String, place: ReadPlace) -> String {
+        #if os(iOS)
+        let here = ReadPlace.iPhone
+        #else
+        let here = ReadPlace.mac
+        #endif
+        let device = switch place {
+        case .iPhone: place == here ? "this iPhone" : "your iPhone"
+        case .mac: place == here ? "this Mac" : "your Mac"
+        }
+        return "Read on \(device) with \(ReaderKind.name(of: model))."
     }
 
     @ViewBuilder
@@ -171,8 +192,17 @@ private extension Array {
     var nilIfEmpty: Self? { isEmpty ? nil : self }
 }
 
-/// Where a read again stands, in words: in line, being read now (with a spinner), Dom Sorter not seen, failed with
-/// Try again, or done just now.
+private extension ReadAgainStatus {
+    var offersTryAgain: Bool {
+        switch self {
+        case .failed, .stalled: true
+        case .waiting, .reading, .sorterAway, .done: false
+        }
+    }
+}
+
+/// Where a read again stands, in words: in line, being read now (with a spinner), Dom Sorter not seen, failed or
+/// waited too long with Try again, or done just now.
 private struct ReadAgainLine: View {
     @Environment(AppModel.self) private var model
     let status: ReadAgainStatus
@@ -194,7 +224,7 @@ private struct ReadAgainLine: View {
             .font(.subheadline)
             .foregroundStyle(DomTheme.ink)
             .accessibilityElement(children: .combine)
-            if case .failed = status {
+            if status.offersTryAgain {
                 Button("Try again") {
                     isAsking = true
                     Task {
@@ -211,8 +241,8 @@ private struct ReadAgainLine: View {
     private var icon: String {
         switch status {
         case .waiting, .reading: "clock"
-        case .sorterAway: "moon.zzz"
-        case .failed: "exclamationmark.circle"
+        case .sorterAway, .stalled(.readerAway, _): "moon.zzz"
+        case .stalled, .failed: "exclamationmark.circle"
         case .done: "checkmark.circle"
         }
     }

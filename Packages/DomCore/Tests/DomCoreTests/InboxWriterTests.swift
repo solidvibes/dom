@@ -55,6 +55,22 @@ struct InboxWriterTests {
         #expect(try String(contentsOf: landed, encoding: .utf8) == "second")
     }
 
+    @Test func beforeMoveSeesTheFileBeforeItLandsInInbox() throws {
+        let temp = try TempFolder()
+        let folder = try domFolder(temp)
+        let name = InboxWriter.scanName(at: .now)
+        var seen: (text: String, inInbox: Bool)?
+        let landed = try InboxWriter.write(named: name, into: folder) { try Data("made-up scan".utf8).write(to: $0) } beforeMove: { url in
+            seen = (
+                (try? String(contentsOf: url, encoding: .utf8)) ?? "",
+                FileManager.default.fileExists(atPath: folder.inbox.appending(path: name).path(percentEncoded: false))
+            )
+        }
+        #expect(seen?.text == "made-up scan")
+        #expect(seen?.inInbox == false)
+        #expect(landed.lastPathComponent == name)
+    }
+
     @Test func scanNames() throws {
         let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 21, minute: 14, second: 8)))
         #expect(InboxWriter.scanName(at: date) == "Scan 2026-10-31 at 21.14.08.pdf")
@@ -112,6 +128,22 @@ struct InboxWriterTests {
         for original in [bill, notes, single] {
             #expect(FileManager.default.fileExists(atPath: original.path(percentEncoded: false)))
         }
+    }
+
+    @Test func addDroppedShowsEachAcceptedFileBeforeItsCopyLands() throws {
+        let temp = try TempFolder()
+        let folder = try domFolder(temp)
+        let letter = try temp.file("Letter.pdf", "%PDF-1.7 made-up letter")
+        let notes = try temp.file("Notes.txt", "made-up notes")
+        var seen: [(String, InboxWriter.Kind, Bool)] = []
+        _ = InboxWriter.addDropped([letter, notes], into: folder) { file, kind in
+            let landed = FileManager.default.fileExists(atPath: folder.inbox.appending(path: file.lastPathComponent).path(percentEncoded: false))
+            seen.append((file.lastPathComponent, kind, landed))
+        }
+        #expect(seen.count == 1)
+        #expect(seen.first?.0 == "Letter.pdf")
+        #expect(seen.first?.1 == .pdf)
+        #expect(seen.first?.2 == false, "Seen before it is in Inbox")
     }
 
     @Test func addDroppedLeavesFilesAlreadyInTheDomFolderUncounted() throws {

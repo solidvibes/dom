@@ -194,6 +194,22 @@ final class FilingModel {
         return RuleDraft(letter: details, text: app.searchIndex.text(for: details.id), folder: hint.folder, tick: hint.tick)
     }
 
+    /// The rules Suggest rules offers for the letter in `folder`. The search index and items are copied here and read
+    /// off the main actor.
+    func rulesFromLetter(for item: LibraryItem, in folder: FolderPath) async -> [RulesFromLetter.Proposal] {
+        guard let details = item.details, let items = app.library?.items else { return [] }
+        let index = app.searchIndex, doors = app.rules.rules + app.cardDoors, cards = app.cards
+        return await Task.detached {
+            let filed = items.compactMap { item -> (id: DocumentID, folder: String, tokens: Set<String>)? in
+                guard item.status == .filed, let id = item.details?.id, let text = index.text(for: id) else { return nil }
+                return (id, item.folder, RulesFromLetter.tokens(text))
+            }
+            return RulesFromLetter.proposals(
+                details: details, text: index.text(for: details.id) ?? "", folder: folder, filed: filed, doors: doors, items: items, cards: cards
+            )
+        }.value
+    }
+
     /// Where a letter filed or moved by hand this session came from.
     func placedFrom(_ item: LibraryItem) -> String? {
         item.details.flatMap { placedByHand[$0.id] }
@@ -208,20 +224,20 @@ final class FilingModel {
         return ideas
     }
 
-    /// "letters from Kestrel", "letters to Example Ventures", "Invoice letters from Kestrel"; one: "letter from Kestrel".
+    /// "letters from Kestrel", "letters to Example Ventures"; one: "letter from Kestrel".
     static func ideaLetters(_ idea: RuleIdea, one: Bool = false) -> String {
         let letters = one ? "letter" : "letters"
-        return "\(idea.type.map { "\($0) \(letters)" } ?? letters) \(idea.kind == .from ? "from" : "to") \(idea.name)"
+        return "\(letters) \(idea.kind == .from ? "from" : "to") \(idea.name)"
     }
 
-    /// "Always put letters from Kestrel in Car?", "Always put Invoice letters from Kestrel in Car?"
+    /// "Always put letters from Kestrel in Car?"
     static func ideaQuestion(_ idea: RuleIdea) -> String {
         "Always put \(ideaLetters(idea)) in \(idea.folder.display)?"
     }
 
-    /// "4 letters from them are there already.", "4 Invoice letters from them are there already."
+    /// "4 letters from them are there already."
     static func ideaReason(_ idea: RuleIdea) -> String {
-        "\(idea.count) \(idea.type.map { "\($0) letters" } ?? "letters") \(idea.kind == .from ? "from" : "to") them are there already."
+        "\(idea.count) letters \(idea.kind == .from ? "from" : "to") them are there already."
     }
 
     /// Adds the idea as a rule at the bottom; on the Inbox card, says what it does for a few seconds.

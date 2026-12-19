@@ -8,6 +8,8 @@ import Synchronization
 final class FakeExplainer: LetterExplaining {
     /// Shaped like a key so it passes the checks; it opens nothing.
     static let key = "sk-ant-test-made-up-key-for-ui-tests"
+    /// Reading's fake Mistral key, for Settings › Reading tests.
+    static let mistralKey = "made-up-mistral-key-for-ui-tests"
 
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "DomExplainFake") }
 

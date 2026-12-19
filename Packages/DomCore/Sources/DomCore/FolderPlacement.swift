@@ -14,12 +14,12 @@ public enum NewFolderKind: Sendable {
 }
 
 /// "Make this a rule…" after the owner picks a folder other than Dom's: where the rule would lead and what the rule
-/// sheet ticks first.
+/// sheet starts from.
 public struct RuleHint: Equatable, Sendable {
     /// As spelled on disk.
     public let folder: FolderPath
-    /// `nil` when the letter has nothing to tick.
-    public let tick: RuleDraft.Condition?
+    /// `nil` when the letter has nothing to start from.
+    public let tick: RuleDraft.Part?
 }
 
 /// Where letters go, worked out from the folders on disk (`folderPaths`) and the topic list.
@@ -92,16 +92,16 @@ public struct FolderPlacement: Sendable {
         return RuleHint(folder: chosen, tick: tick(details, letter: letter, doors: doors, items: items, cards: cards))
     }
 
-    private func tick(_ details: DocumentDetails, letter: DoorCheck.Letter, doors: [SortingRule], items: [LibraryItem], cards: [Card]) -> RuleDraft.Condition? {
-        if details.accountNumber?.card != nil, doors.contains(where: { $0.isCardDoor && letter.fits($0) }) { return .number }
-        if let addressee = details.addressee, isSomeoneElse(addressee, items: items, cards: cards) { return .addressee }
-        if details.sender != nil { return .sender }
-        return details.addressee != nil ? .addressee : nil
+    private func tick(_ details: DocumentDetails, letter: DoorCheck.Letter, doors: [SortingRule], items: [LibraryItem], cards: [Card]) -> RuleDraft.Part? {
+        if details.accountNumber?.card != nil, doors.contains(where: { $0.isCardDoor && letter.fits($0) }) { return .mentions }
+        if let addressee = details.addressee, Self.isSomeoneElse(addressee, items: items, cards: cards) { return .for }
+        if details.sender != nil { return .from }
+        return details.addressee != nil ? .for : nil
     }
 
     /// Not the owner: the addressee carries a legal form, or it isn't one of the most common addressees of the filed
     /// letters and doesn't fit the Me card's name.
-    private func isSomeoneElse(_ addressee: String, items: [LibraryItem], cards: [Card]) -> Bool {
+    static func isSomeoneElse(_ addressee: String, items: [LibraryItem], cards: [Card]) -> Bool {
         if LegalForm.has(addressee) { return true }
         let owners = RuleIdeas.mostCommon(items.filter { $0.status == .filed }.compactMap { $0.details?.addressee })
         let meNames = cards.filter { $0.kind == .person && $0.title == CardKind.meTitle }

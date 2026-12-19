@@ -71,8 +71,10 @@ struct RequestFiling {
             return try written(.moveFailed, details, before: before, at: url)
         }
         var filed = try store.read(id) ?? details
+        #if os(macOS)
         if before.done.tagged, let old = before.suggestedFolder { try? SuggestionTag.remove(old, from: filing.to) }
         if let tags = try? LabelTags.mirror(filed, at: filing.to) { filed.labelTags = tags.isEmpty ? nil : tags }
+        #endif
         filed.done.tagged = true
         try store.write(filed)
         return .done(.filed, details: filed, url: filing.to)
@@ -82,6 +84,7 @@ struct RequestFiling {
     /// tagged is tagged after this by the sorter.
     private func written(_ outcome: Outcome, _ details: DocumentDetails, before: DocumentDetails, at url: URL) throws -> Ended {
         var details = details
+        #if os(macOS)
         if details.done.tagged {
             if before.suggestedFolder != details.suggestedFolder {
                 if let old = before.suggestedFolder { try? SuggestionTag.remove(old, from: url) }
@@ -89,6 +92,7 @@ struct RequestFiling {
             }
             if let tags = try? LabelTags.mirror(details, at: url) { details.labelTags = tags.isEmpty ? nil : tags }
         }
+        #endif
         try store.write(details)
         return .done(outcome, details: details, url: url)
     }

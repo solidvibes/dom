@@ -99,7 +99,7 @@ struct FolderPlacementTests {
     }
 
     @Test func aHintWhenYouPickAnotherFolder() {
-        #expect(hint(item(suggested: "Apartment"), "car/insurance") == RuleHint(folder: path("Car/Insurance"), tick: .sender))
+        #expect(hint(item(suggested: "Apartment"), "car/insurance") == RuleHint(folder: path("Car/Insurance"), tick: .from))
         #expect(hint(item(folder: "Apartment", state: .filed, suggested: "Apartment"), "Car")?.folder == path("Car"), "Also after Move to…")
     }
 
@@ -121,8 +121,8 @@ struct FolderPlacementTests {
         let card = CardID(hex: "5f2c9e1a7b3d4e60")!
         let cardDoor = SortingRule(id: "card:x", folder: path("Apartment"), when: .init(number: "40112993"), source: .card(card, slot: "insurance"))
         let linked = item(suggested: "Apartment", number: AccountNumber(shown: "40-112-993", card: card, slot: "insurance"))
-        #expect(hint(linked, "Car", doors: [cardDoor])?.tick == .number)
-        #expect(hint(linked, "Car")?.tick == .sender, "No card door: the sender")
+        #expect(hint(linked, "Car", doors: [cardDoor])?.tick == .mentions)
+        #expect(hint(linked, "Car")?.tick == .from, "No card door: the sender")
     }
 
     // MARK: Whose letter
@@ -137,15 +137,15 @@ struct FolderPlacementTests {
         let letter = item(suggested: "Apartment", addressee: "Example Ventures UG (haftungsbeschränkt)")
         let found = hint(letter, "example ventures/insurance", items: filedLetters("Example Ventures UG (haftungsbeschränkt)", count: 5),
                          placement: FolderPlacement(folderPaths: placement.folderPaths + ventures, topics: .starter))
-        #expect(found == RuleHint(folder: path("Example Ventures/Insurance"), tick: .addressee))
+        #expect(found == RuleHint(folder: path("Example Ventures/Insurance"), tick: .for))
     }
 
     @Test func someoneElseTicksTheAddresseeTheOwnerTheSender() {
         let owner = filedLetters("Anna Example", count: 3)
-        #expect(hint(item(suggested: "Apartment", addressee: "Alex Sample"), "Car", items: owner)?.tick == .addressee)
+        #expect(hint(item(suggested: "Apartment", addressee: "Alex Sample"), "Car", items: owner)?.tick == .for)
         let mine = item(suggested: "Apartment", addressee: "Anna Example")
-        #expect(hint(mine, "Car", items: owner)?.tick == .sender, "The most common addressee is the owner")
+        #expect(hint(mine, "Car", items: owner)?.tick == .from, "The most common addressee is the owner")
         let me = CardSample.card("---\ndom-card: 5f2c9e1a7b3d4e60\ndom-kind: person\n---\n# Me\n\n## Person\nName: Anna Example\n", path: "Health/Me.md")
-        #expect(hint(mine, "Car", cards: [me])?.tick == .sender, "The Me card's name is the owner")
+        #expect(hint(mine, "Car", cards: [me])?.tick == .from, "The Me card's name is the owner")
     }
 }

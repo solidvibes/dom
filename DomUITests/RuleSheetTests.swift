@@ -31,15 +31,20 @@ final class RuleSheetTests: XCTestCase {
         openSettings()
         let add = app.buttons["Add a rule…"]
         add.tap()
+        let condition = app.buttons["add-condition"]
+        if !condition.waitForExistence(timeout: 2) { add.tap() }
+        XCTAssertTrue(condition.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Add a condition to start.").exists)
+        addCondition("From (sender)")
         let sender = app.textFields["Sender"]
-        if !sender.waitForExistence(timeout: 2) { add.tap() }
         XCTAssertTrue(sender.waitForExistence(timeout: 5))
         sender.tap()
         sender.typeText("Finanzamt")
-        let type = app.textFields["Type"]
-        type.tap()
-        type.typeText("Notice")
-        XCTAssertTrue(app.switches["Type"].exists)
+        addCondition("Mentions (words or a number)")
+        let mentions = app.textFields["Words or a number"]
+        mentions.tap()
+        mentions.typeText("Steuer\n")
+        XCTAssertTrue(element("Letters from Finanzamt that mention Steuer").exists, "The sentence on top")
         app.buttons["Folder"].tap()
         let search = app.searchFields["Search folders"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -53,24 +58,24 @@ final class RuleSheetTests: XCTestCase {
         scrollTo(fits)
         XCTAssertTrue(fits.waitForExistence(timeout: 5))
         screenshot("Rule sheet with two conditions")
-        app.buttons["Save"].tap()
+        app.buttons["save-rule"].tap()
 
-        XCTAssertTrue(app.buttons["From Finanzamt + type Notice, Bank & Tax"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Letters from Finanzamt that mention Steuer, Bank & Tax"].waitForExistence(timeout: 5))
         let file = try rulesFile()
         XCTAssertEqual((file["rules"] as? [[String: Any]])?.count, 2, "Older versions read only simple rules")
         let door = try XCTUnwrap((file["doors"] as? [[String: Any]])?.first)
         let when = try XCTUnwrap(door["when"] as? [String: Any])
         XCTAssertEqual(when["sender"] as? String, "Finanzamt")
-        XCTAssertEqual(when["type"] as? String, "Notice")
+        XCTAssertEqual(when["words"] as? String, "Steuer")
         XCTAssertEqual(door["folder"] as? String, "Bank & Tax")
     }
 
     func testDeleteFromTheSheet() throws {
         openSettings()
-        let row = app.buttons["From Lichtwerke Europe, Apartment"]
+        let row = app.buttons["Letters from Lichtwerke Europe, Apartment"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        let delete = app.buttons["Delete Rule"]
+        let delete = app.buttons["Delete rule"]
         scrollTo(delete)
         delete.tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
@@ -91,20 +96,25 @@ final class RuleSheetTests: XCTestCase {
         let sender = app.textFields["Sender"]
         XCTAssertTrue(sender.waitForExistence(timeout: 5))
         XCTAssertEqual(sender.value as? String, "Norvik GmbH")
-        XCTAssertEqual(app.switches["From"].value as? String, "1", "The sender is ticked")
+        XCTAssertTrue(app.buttons["part-from"].exists, "The sender is the one part")
+        XCTAssertFalse(app.textFields["Name on the address"].exists)
         XCTAssertEqual(app.buttons["Folder"].value as? String, "Car, Insurance")
         let fits = app.descendants(matching: .any).matching(identifier: "rule-fits").firstMatch
         scrollTo(fits)
         XCTAssertTrue(fits.waitForExistence(timeout: 5), "The last section, under what else happens")
         screenshot("Rule sheet from a letter")
-        app.buttons["Save"].tap()
+        addCondition("Mentions (words or a number)")
+        let mentions = app.textFields["Words or a number"]
+        mentions.tap()
+        mentions.typeText("Lohn\n")
+        let save = app.buttons["save-rule"]
+        save.tap()
 
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: hint)
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: save)
         wait(for: [gone], timeout: 5)
-        let rules = try XCTUnwrap(try rulesFile()["rules"] as? [[String: Any]])
-        XCTAssertEqual(rules.count, 3)
-        XCTAssertEqual(rules.last?["name"] as? String, "Norvik GmbH")
-        XCTAssertEqual(rules.last?["folder"] as? String, "Car/Insurance")
+        let door = try XCTUnwrap((try rulesFile()["doors"] as? [[String: Any]])?.first)
+        XCTAssertEqual(door["when"] as? [String: String], ["sender": "Norvik GmbH", "words": "Lohn"])
+        XCTAssertEqual(door["folder"] as? String, "Car/Insurance")
     }
 
     func testFilingAsSuggestedShowsNoHint() {
@@ -119,7 +129,7 @@ final class RuleSheetTests: XCTestCase {
     func testTheRuleMark() {
         XCTAssertTrue(element("Suggested folder: Bank & Tax. From your rule.").waitForExistence(timeout: 10))
         open("Finanzamt")
-        let mark = element("Suggested by your rule: From Finanzamt")
+        let mark = element("Suggested by your rule: Letters from Finanzamt")
         scrollTo(mark)
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         screenshot("Filing names the rule")
@@ -145,6 +155,16 @@ final class RuleSheetTests: XCTestCase {
 
     private var hint: XCUIElement {
         app.buttons["rule-hint"]
+    }
+
+    /// Opens "Add a condition" and picks `title`.
+    private func addCondition(_ title: String) {
+        let add = app.buttons["add-condition"]
+        scrollTo(add)
+        add.tap()
+        let item = app.buttons[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
     }
 
     private func open(_ sender: String) {
@@ -241,10 +261,10 @@ final class RuleSheetToTests: XCTestCase {
         let hint = app.buttons["rule-hint"]
         scroll(to: hint)
         hint.tap()
-        let to = app.switches["To"]
+        let to = app.textFields["Name on the address"]
         XCTAssertTrue(to.waitForExistence(timeout: 5))
-        XCTAssertEqual(to.value as? String, "1")
-        app.buttons["Save"].tap()
+        XCTAssertTrue((to.value as? String)?.hasPrefix("Example Ventures") == true)
+        app.buttons["save-rule"].tap()
 
         let saved = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: to)
         wait(for: [saved], timeout: 5)
@@ -261,5 +281,75 @@ final class RuleSheetToTests: XCTestCase {
             app.swipeUp()
             tries += 1
         }
+    }
+}
+
+/// An older rule with a Type part, written into a copy of `Fixture/Dom` before launch: the sheet keeps the part, saves it
+/// back unchanged, and removes it on request.
+final class RuleSheetKeptPartTests: XCTestCase {
+    private var folder: URL!
+    private var app: XCUIApplication!
+    private static let door: [String: Any] = [
+        "id": "made-up-door-kestrel", "created": "2026-01-05T10:00:00.000Z", "folder": "Car",
+        "when": ["sender": "Kestrel", "type": "Invoice"],
+    ]
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixture/Dom", directoryHint: .isDirectory)
+        folder = FileManager.default.temporaryDirectory.appending(path: "DomFixture-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: fixture, to: folder)
+        var file = try rulesFile()
+        file["doors"] = [Self.door]
+        try JSONSerialization.data(withJSONObject: file).write(to: folder.appending(path: ".dom/rules.json"))
+        app = XCUIApplication()
+        app.launchArguments = ["-DomFolderPath", folder.path(percentEncoded: false), "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
+        app.launch()
+        let gear = app.buttons["Settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 10))
+        gear.tap()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testAnOlderRuleSavesBackUnchanged() throws {
+        openRule()
+        XCTAssertTrue(app.buttons["Remove Type is Invoice"].exists)
+        XCTAssertTrue(element("Older rule parts still work.").exists)
+        app.buttons["save-rule"].tap()
+        XCTAssertTrue(app.buttons["Invoice letters from Kestrel, Car"].waitForExistence(timeout: 5))
+        let door = try XCTUnwrap((try rulesFile()["doors"] as? [[String: Any]])?.first { $0["id"] as? String == "made-up-door-kestrel" })
+        XCTAssertEqual(door["when"] as? [String: String], ["sender": "Kestrel", "type": "Invoice"])
+        XCTAssertEqual(door["folder"] as? String, "Car")
+    }
+
+    func testRemovingAKeptPartKeepsTheRest() throws {
+        openRule()
+        app.buttons["Remove Type is Invoice"].tap()
+        XCTAssertFalse(element("Older rule parts still work.").exists)
+        app.buttons["save-rule"].tap()
+        XCTAssertTrue(app.buttons["Letters from Kestrel, Car"].waitForExistence(timeout: 5))
+        let file = try rulesFile()
+        let doors = (file["doors"] as? [[String: Any]]) ?? []
+        XCTAssertFalse(doors.contains { ($0["when"] as? [String: Any])?["type"] != nil }, "The type is gone")
+    }
+
+    private func openRule() {
+        let row = app.buttons["Invoice letters from Kestrel, Car"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.textFields["Sender"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Sender"].value as? String, "Kestrel")
+    }
+
+    private func rulesFile() throws -> [String: Any] {
+        let data = try Data(contentsOf: folder.appending(path: ".dom/rules.json"))
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func element(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 }

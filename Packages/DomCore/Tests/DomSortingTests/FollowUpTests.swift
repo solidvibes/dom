@@ -60,7 +60,7 @@ struct FollowUpTests {
     func sorter() -> Sorter {
         let sleep = sleep
         return Sorter(
-            settings: h.settings, documentReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: h.model, localReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }, sleep: { await sleep.sleep($0) }
         )
     }
@@ -84,6 +84,14 @@ struct FollowUpTests {
         #expect(await delays(6) == [5, 10, 20, 40, 60, 60].map(Duration.seconds))
         #expect(await sorter.status.activity == .waitingForOllama)
         await sorter.pause(.paused)
+    }
+
+    @Test func theChosenAIWaitsLikeOllama() {
+        for wait in [AIWait.keyLocked, .unreachable, .appleNotReady] {
+            #expect(SorterActivity.waitingForAI(wait).isWaiting)
+        }
+        #expect(!SorterActivity.needsKey.isWaiting)
+        #expect(!SorterActivity.noLocalReader.isWaiting)
     }
 
     @Test(.timeLimit(.minutes(1))) func filesStillArrivingAreLookedAtAgainAfterFiveSeconds() async throws {

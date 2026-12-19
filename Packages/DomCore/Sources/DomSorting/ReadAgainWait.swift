@@ -6,7 +6,7 @@ import Foundation
 /// (asleep, paused), starts it again.
 struct ReadAgainWait: Sendable {
     /// How long a read again waits for its file to be found or downloaded before it fails with the reason.
-    static let patience: TimeInterval = 15 * 60
+    static let patience = ReadAgainStatus.patience
     /// Passes come at least every minute while a file waits; a longer gap means the Mac slept or sorting was paused.
     static let gap: TimeInterval = 5 * 60
 
@@ -42,8 +42,8 @@ struct ReadAgainWait: Sendable {
 
 /// The new answer applied to the current details of a letter read again; its "Not for you?" answer stays. A payment mark the owner switched, and the
 /// to-do with it, stay as they are; so do a number the owner said none of and an answered number link whose card and
-/// section still exist (with the suggestion and labels it gave, unless the new read gives the same link); a newer request stays for the next pass; the letter is read for cards again. A letter that needed a look and was never
-/// renamed in Inbox finishes like a first read; any other one that needed a look counts as done.
+/// section still exist (with the suggestion and labels it gave, unless the new read gives the same link); a newer request stays for the next pass; the letter is read for cards again. A letter not read yet, or that needed
+/// a look, and never renamed in Inbox finishes like a first read; any other such one counts as done.
 struct ReadAgainUpdate {
     let result: ReadResult
     let asked: Date
@@ -51,6 +51,8 @@ struct ReadAgainUpdate {
     let pageCount: Int?
     let usedOCR: Bool
     let now: Date
+    /// Where it is read.
+    var place: ReadPlace = .mac
     /// Every card, to tell whether an answered link still stands.
     var cards: [Card] = []
 
@@ -68,7 +70,7 @@ struct ReadAgainUpdate {
         current.pageCount = pageCount
         current.readAt = now
         current.rereadAt = now
-        current.readWith = ReadWith(model: model, ocr: usedOCR)
+        current.readWith = ReadWith(model: model, ocr: usedOCR, place: place)
         current.readAgainFailed = nil
         // A newer request made while this one was read stays, for the next pass.
         if current.readAgain == asked { current.readAgain = nil }
@@ -78,13 +80,14 @@ struct ReadAgainUpdate {
         if current.state == .filed, current.folder != DomFolder.inboxName, !current.isHeld {
             current.readCardsAgain = current.readCardsAgain ?? now
         }
-        // Never renamed in Inbox: this is its first real read, so it finishes like one.
-        if current.state == .needsLook, current.folder == DomFolder.inboxName, !current.done.renamed {
+        // Not read yet, or never renamed in Inbox: this is its first real read, so it finishes like one.
+        let notRead = current.state == .reading || current.state == .needsLook
+        if notRead, current.folder == DomFolder.inboxName, !current.done.renamed {
             current.state = .ready
             current.needsLookReason = nil
             return (current, true)
         }
-        if current.state == .needsLook {
+        if notRead {
             current.state = .ready
             current.needsLookReason = nil
             current.done = Done(renamed: true, tagged: current.done.tagged, reminder: true, event: true)

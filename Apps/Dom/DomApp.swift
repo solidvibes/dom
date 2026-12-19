@@ -26,6 +26,8 @@ struct DomApp: App {
                 .environment(model)
                 .environment(upcoming)
                 .tint(DomTheme.ink)
+                // Dom Test's UI tests audit dark mode with `-DomDark YES`; the simulator ignores XCUIDevice's appearance.
+                .preferredColorScheme(Flavor.current.isTest && UserDefaults.standard.bool(forKey: "DomDark") ? .dark : nil)
                 .onOpenURL { url in
                     if let id = DomLink.id(from: url) {
                         model.navigation.open(id)

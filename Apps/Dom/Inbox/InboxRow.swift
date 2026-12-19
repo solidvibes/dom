@@ -143,7 +143,11 @@ struct InboxRow: View {
     }
 
     private var beingReadWords: String {
-        waitsForICloud ? "Waiting for iCloud to finish syncing this letter"
+        #if os(iOS)
+        if model.isReadingHere(item) { return "Reading on this iPhone…" }
+        if model.leftForMac.contains(item.id) { return "Waiting for your Mac" }
+        #endif
+        return waitsForICloud ? "Waiting for iCloud to finish syncing this letter"
             : reader.isOn ? "Reading on the Mac…" : "Waiting for the Mac"
     }
 

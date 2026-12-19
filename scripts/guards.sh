@@ -4,7 +4,8 @@
 #   2. A log call never interpolates a file name, text, amount, IBAN, number, path, payment detail, addressee, key or answer (log short IDs,
 #      counts and enums only).
 #   3. The sorting layer never reads the clock itself; `now` comes in as an injected default.
-#   4. Network calls only in the allowlisted files; the Claude address and key header only in the Claude client.
+#   4. Network calls only in the allowlisted files; the Claude address and key header only in the Claude client and the
+#      online readers, the Mistral address only in the online readers.
 # Tests and DomUITests are not scanned. Add to an allowlist only with a reason next to it.
 cd "$(dirname "$0")/.." || exit 1
 failed=0
@@ -38,12 +39,16 @@ hits=$(grep -rnE --include='*.swift' 'Date\(\)|Date\.now|[^A-Za-z0-9_]\.now\b' P
 report "Date() or .now in DomSorting outside an injected default" "$hits"
 
 # 4. Network calls. Allowed: Ollama on this Mac, the built-in model's download (model files come down, nothing is sent),
-# and the Claude client, which sends only a cleaned letter the owner confirmed.
-allowed='^(Packages/DomCore/Sources/DomSorting/(OllamaClient|ModelFiles)\.swift|Apps/Dom/Explain/ClaudeClient\.swift):'
+# the Claude client, which sends only a cleaned letter the owner confirmed, and the online readers, which send a letter's
+# saved text only for allowed folders, only with the owner's own key.
+allowed='^(Packages/DomCore/Sources/DomSorting/(OllamaClient|ModelFiles|OnlineReader)\.swift|Apps/Dom/Explain/ClaudeClient\.swift):'
 hits=$(swift_sources '\b(URLSession|URLRequest|NWConnection)\b' | grep -Ev "$allowed")
 report "URLSession/URLRequest/NWConnection outside the allowlist in scripts/guards.sh" "$hits"
-hits=$(swift_sources 'api\.anthropic\.com|x-api-key' | grep -Ev '^Apps/Dom/Explain/ClaudeClient\.swift:')
-report "api.anthropic.com or x-api-key outside Apps/Dom/Explain/ClaudeClient.swift" "$hits"
+hits=$(swift_sources 'api\.anthropic\.com|x-api-key' \
+    | grep -Ev '^(Apps/Dom/Explain/ClaudeClient|Packages/DomCore/Sources/DomSorting/OnlineReader)\.swift:')
+report "api.anthropic.com or x-api-key outside ClaudeClient.swift and OnlineReader.swift" "$hits"
+hits=$(swift_sources 'api\.mistral\.ai' | grep -Ev '^Packages/DomCore/Sources/DomSorting/OnlineReader\.swift:')
+report "api.mistral.ai outside Packages/DomCore/Sources/DomSorting/OnlineReader.swift" "$hits"
 
 [ "$failed" -eq 0 ] && echo "guards passed"
 exit "$failed"

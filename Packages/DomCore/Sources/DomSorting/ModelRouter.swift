@@ -24,9 +24,8 @@ public enum OllamaGuideState: Equatable, Sendable {
     case ready(model: String)
 }
 
-/// Which model reads (owner, 2026-12-01): Ollama when it runs a local model, else the built-in model once downloaded.
-/// The owner may pick the other while it can read. A model the Mac already has is never downloaded again: Get model
-/// is offered only while neither can read.
+/// What Ollama and the built-in model can do on this Mac. A model the Mac already has is never downloaded again: Get
+/// model is offered only while neither can read. Which AI reads is the household's choice (`ReadingPlan`).
 public enum ReadingEngine {
     /// What reading with Ollama needs next, for the guide in first run and Settings › Reading.
     public static func guide(checked: Bool, reachable: Bool, appInstalled: Bool, inUse: String?, installedCount: Int) -> OllamaGuideState {
@@ -49,31 +48,18 @@ public enum ReadingEngine {
         [ollamaModel != nil ? .ollama : nil, builtInReady ? .builtIn : nil].compactMap { $0 }
     }
 
-    /// The owner's pick when it can read now, else the first that can; `nil` when none can and the setup shows.
-    public static func choose(preferred: ReadingSource?, available: [ReadingSource]) -> ReadingSource? {
-        if let preferred, available.contains(preferred) { return preferred }
-        return available.first
-    }
-
     /// Get model is offered only when nothing on this Mac can read: no Ollama model, none downloaded.
     public static func offersDownload(available: [ReadingSource]) -> Bool {
         available.isEmpty
     }
-
-    /// The model the reader is set to. With nothing to read with, the Ollama choice stays, so the reader says what it
-    /// waits for.
-    public static func model(
-        for source: ReadingSource?, ollamaModel: String?, chosen: String?, builtIn: BuiltInModel = .qwen3
-    ) -> String? {
-        switch source {
-        case .ollama: ollamaModel
-        case .builtIn: builtIn.id
-        case nil: chosen
-        }
-    }
 }
 
-/// The model call for Dom on the Mac: the model Dom runs itself by its id, every other name to Ollama on this Mac.
+/// An online model id asked of a local-only router: nothing is sent.
+public struct OnlineNotAllowed: Error, Equatable, Sendable {}
+
+/// The model call, routed by Dom's own model ids: the models Dom runs itself, Apple's AI, Mistral, Claude, every
+/// other name to Ollama on this Mac. A `localOnly` router has no online readers and throws `OnlineNotAllowed` for an
+/// online id, so the steps that get it can never send a letter out.
 public struct ModelRouter: DocumentReading {
     public struct Local: Sendable {
         let id: String
@@ -88,16 +74,45 @@ public struct ModelRouter: DocumentReading {
     }
 
     let locals: [Local]
+    let apple: DocumentReading?
+    let mistral: DocumentReading?
+    let claude: DocumentReading?
     let ollama: DocumentReading
+    let localOnly: Bool
 
-    public init(locals: [Local], ollama: DocumentReading) {
+    /// The full router: only the Sorter's first read and Read again get it, after the gate.
+    public init(
+        locals: [Local], apple: DocumentReading? = nil, mistral: DocumentReading? = nil, claude: DocumentReading? = nil,
+        ollama: DocumentReading
+    ) {
         self.locals = locals
+        self.apple = apple
+        self.mistral = mistral
+        self.claude = claude
         self.ollama = ollama
+        localOnly = false
     }
 
-    /// The local models that are ready, plus Ollama's when it answers. Throws only when none is there.
+    private init(locals: [Local], apple: DocumentReading?, ollama: DocumentReading) {
+        self.locals = locals
+        self.apple = apple
+        mistral = nil
+        claude = nil
+        self.ollama = ollama
+        localOnly = true
+    }
+
+    /// For every step that never goes online.
+    public static func localOnly(locals: [Local], apple: DocumentReading? = nil, ollama: DocumentReading) -> ModelRouter {
+        ModelRouter(locals: locals, apple: apple, ollama: ollama)
+    }
+
+    /// The models that can read now, plus Ollama's when it answers. Throws only when none is there.
     public func installedModels() async throws -> [String] {
-        let ready = locals.filter { $0.ready() }.map(\.id)
+        var ready = locals.filter { $0.ready() }.map(\.id)
+        for reader in [apple, mistral, claude].compactMap({ $0 }) {
+            ready += (try? await reader.installedModels()) ?? []
+        }
         do {
             return ready + (try await ollama.installedModels())
         } catch {
@@ -107,7 +122,23 @@ public struct ModelRouter: DocumentReading {
     }
 
     public func answer(model: String, messages: [ChatMessage], format: JSONValue, timeout: TimeInterval) async throws -> String {
-        let reader = locals.first { $0.id == model }?.reader ?? ollama
-        return try await reader.answer(model: model, messages: messages, format: format, timeout: timeout)
+        try await reader(for: model).answer(model: model, messages: messages, format: format, timeout: timeout)
+    }
+
+    public func budget(for model: String) -> ReadingBudget {
+        (try? reader(for: model))?.budget(for: model) ?? .full
+    }
+
+    private func reader(for model: String) throws -> DocumentReading {
+        switch ReaderKind(model: model) {
+        case .mistral, .claude:
+            guard !localOnly, let online = ReaderKind(model: model) == .mistral ? mistral : claude else { throw OnlineNotAllowed() }
+            return online
+        case .apple:
+            guard let apple else { throw AppleReaderError.notReady }
+            return apple
+        case .builtIn, .ollama:
+            return locals.first { $0.id == model }?.reader ?? ollama
+        }
     }
 }
