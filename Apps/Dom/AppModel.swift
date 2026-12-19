@@ -166,6 +166,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var search = SearchModel(app: self)
     /// Explain a letter with Claude: the switch, the key and this session's answers.
     @ObservationIgnored private(set) lazy var explain = ExplainModel(app: self)
+    /// Sort this folder.
+    @ObservationIgnored private(set) lazy var sort = SortModel(app: self)
 
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false

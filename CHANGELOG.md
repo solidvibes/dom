@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Sort this folder reads a folder's letters again with the AI you chose and lists new names and places; nothing moves until you tick and tap Apply, and Undo puts them back.
 - The website, its privacy page and the README now say you choose the AI that reads your letters, and that only a letter's text goes to Mistral or Claude with your own key, never the photo or PDF.
 - First open lists Mistral first, on the Mac and now on the iPhone too, and says who reads your Health and Me papers, which never go online.
 - The Mistral key page says Mistral keeps the text under its own terms and isn't zero data retention yet, with a link to its terms.

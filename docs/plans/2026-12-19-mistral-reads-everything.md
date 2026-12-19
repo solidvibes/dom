@@ -248,9 +248,9 @@ New fields, only when `readsEverything`:
 - [x] 3. `FolderSort` proposals and recheck; bulk Read again request and withdraw for the Mac path; tests.
 
 ### P5b — Sort screens · risk: moving or renaming people's data, sends data · size: ~6 files
-1. `SortModel`: who reads (this device, else a Mac seen in 30 minutes, else off), the online/local split, the run and its limits, Apply, Undo.
-2. `SortFolderView`: off line, confirm, progress ("on this iPhone", "on this Mac", "on your Mac"), list, Apply, Undo; VoiceOver: each row a toggle "Rename and move: old → new"; success haptic on Apply.
-3. Wiring in `PhoneReader` and `ReaderModel`; folder page menu; UI test; docs; dom-folder rule line.
+- [x] 1. `SortModel`: who reads (this device, else a Mac seen in 30 minutes, else off), the online/local split, the run and its limits, Apply, Undo.
+- [x] 2. `SortFolderView`: off line, confirm, progress ("on this iPhone", "on this Mac", "on your Mac"), list, Apply, Undo; VoiceOver: each row a toggle "Rename and move: old → new"; success haptic on Apply.
+- [x] 3. Wiring in `PhoneReader` and `ReaderModel`; folder page menu; UI test (see Deviations); docs; dom-folder rule line.
 
 ## Decisions
 1. Mistral reads every field in one call; Dom only checks; Mistral 5 Flash; fields under the scan; corrections apart and winning; Mistral first on first open; Sort this folder; the rename rule changes — **mine** (decision 2026-12-19).
@@ -308,6 +308,10 @@ New fields, only when `readsEverything`:
 - P5a: the time limits and Cancel (`stopSortRun`) are checked between letters; a letter being read finishes or times out first. "No letter done" means no letter read again: letters skipped or failed don't reset the 2-minute clock. A block (no key, the AI away) ends the run at once; the rest count as not read.
 - P5a: a name with " (2)" from an earlier clash counts as fitting while the place stays; a suggested folder whose top folder isn't there keeps the place (only the name can change); a missing subfolder below an existing top folder is "New" and made at Apply. Apply is `Filer.apply` (in `FolderSort.swift`) and refuses a letter that isn't filed.
 - P5a: the Mac path's `requestReadAgain(for:now:)` asks only filed letters with no request waiting; `withdrawReadAgain(for:asked:)` takes back only requests still at that time, so an owner's own Read again stays.
+- P5b: no `DomUITests/SortFolderTests.swift` this round: the build budget was compile-only with no UI test suites, and an unrun UI test isn't worth committing. The screens were checked by compiling for iOS and macOS; the core is covered by unit tests. Left for the series review.
+- P5b: the off line has two more forms the plan didn't name: an iPhone whose household chose a Mac-only AI ("Open Dom on your Mac to sort here.") and the Mac ("Choose how Dom reads in Settings › Reading to sort here."). When every letter was read again in the last day the sheet says so and offers **Show Suggestions** instead of reading.
+- P5b: Cancel (and leaving the sheet) closes it; the read stops after the letter being read and letters already read keep their new details. Nothing moves. The progress number is the letter being read; letters skipped without a read don't move it.
+- P5b: the Mac path checks the letters every 5 seconds through the app's refresh; a request answered with a failure counts as not read. Apply's "stayed" sentence is the Undo toast's message; when nothing moved it is a notice ("Nothing was moved"). Sort shows in the ⋯ menu only when the folder holds Dom's filed letters.
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."
 - In P2: `.agents/skills/dom-folder/SKILL.md` `appointment` line — "`appointment` is written by the reader on every read and by the apps only through `DetailsEditor.correct` (a corrected appointment, which also moves Dom's own event) or cleared when the due date changes."

@@ -65,7 +65,7 @@ flowchart LR
 | Never | Because |
 |---|---|
 | Send a photo or PDF to an outside service | It is your mail. Only a letter's text leaves, and only with your own key: to Mistral or Claude when you choose one to read, to Claude when you tap Send in Explain. Health and ID papers stay on your devices unless you allow them |
-| Delete or overwrite an original | Renames happen once, inside Inbox; moves fail rather than replace |
+| Delete or overwrite an original | Outside Inbox, renames and moves happen only on your tap or from a list you approved, with Undo; moves fail rather than replace |
 | Keep its own copy of your reminders or calendar | Apple's apps keep their data; Dom shows it and writes to it |
 
 The full list, and why: [docs/intent.md](docs/intent.md).
