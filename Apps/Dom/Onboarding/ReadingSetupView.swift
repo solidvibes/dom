@@ -320,7 +320,10 @@ struct ReadingSetupView: View {
 
     private var appName: String { Flavor.current.appName }
     private var readingChoice: ReadingChoiceModel { model.readingChoice }
-    private var macReader: ReaderKind { readingChoice.choice?.macReader ?? .builtIn }
+    /// A first `reading.json` from a Mac has Ollama as its reader without `macReader`, so Your Mac keeps it.
+    private var macReader: ReaderKind {
+        readingChoice.choice?.macReader ?? (readingChoice.choice?.reader == .ollama ? .ollama : .builtIn)
+    }
 
     var body: some View {
         Group {
