@@ -190,10 +190,10 @@ extension Filer {
         var result = SortApplied()
         for proposal in proposals {
             let folderPaths = (try? folder.folderPaths()) ?? []
-            let details = try? store.read(proposal.id)
+            let details = (try? store.read(proposal.id)) ?? nil
             guard let item = items.first(where: { $0.details?.id == proposal.id }),
                   item.folder == proposal.fromFolder, item.fileName == proposal.fromName,
-                  FolderSort.stillHolds(proposal, details: details, folderPaths: folderPaths),
+                  FolderSort.stillHolds(proposal, details: details.map(corrected), folderPaths: folderPaths),
                   let to = FolderPath(path: proposal.toFolder)
             else {
                 result.others += 1
@@ -209,5 +209,11 @@ extension Filer {
             }
         }
         return result
+    }
+
+    /// The owner's corrections laid over, as the list saw the letter (`Library` lays them over too).
+    private func corrected(_ details: DocumentDetails) -> DocumentDetails {
+        guard case .corrections(let corrections) = CorrectionStore(folder: folder).find(details.id) else { return details }
+        return corrections.applied(to: details, today: Day(date: .now))
     }
 }

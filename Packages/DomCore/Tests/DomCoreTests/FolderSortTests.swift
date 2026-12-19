@@ -183,6 +183,18 @@ struct FolderSortTests {
         #expect(applied.message == "1 letter stayed where it is.")
     }
 
+    @Test func applyCountsACorrectionTheDetailsFileDoesNotHaveYet() throws {
+        let f = try DomFixture()
+        let details = try filed(f, "Car", "A.pdf")
+        try CorrectionStore(folder: f.folder).set(.sender, to: .string("Nordwerke"), for: details.id)
+        let items = try items(f, under: "Car")
+        let list = FolderSort.list(items, folderPaths: try f.folder.folderPaths(), notRead: [])
+        #expect(list.proposals.first?.toName.contains("Nordwerke") == true)
+
+        let applied = Filer(folder: f.folder).apply(list.proposals, items: items)
+        #expect(applied.filings.map(\.id) == [details.id])
+    }
+
     @Test func messages() {
         let filing = Filing(
             id: DocumentID(hex: String(repeating: "a", count: 64))!, from: URL(filePath: "/a"), to: URL(filePath: "/b"),

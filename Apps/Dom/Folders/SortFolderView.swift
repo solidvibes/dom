@@ -123,7 +123,8 @@ struct SortFolderView: View {
 
     /// "Rename and move: Scan.pdf to 2026-10-28 · Kestrel · Premium · Car.pdf, from Car › Kestrel to Car › Insurance".
     static func spoken(_ proposal: SortProposal) -> String {
-        let from = FolderPath.display(of: proposal.fromFolder), to = FolderPath.display(of: proposal.toFolder)
+        let from = FolderPath.display(of: proposal.fromFolder)
+        let to = FolderPath.display(of: proposal.toFolder) + (proposal.isNewFolder ? ", a new folder" : "")
         let renames = proposal.fromName != proposal.toName
         return switch (renames, proposal.moves) {
         case (true, true): "Rename and move: \(proposal.fromName) to \(proposal.toName), from \(from) to \(to)"
