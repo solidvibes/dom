@@ -7,6 +7,11 @@ public struct RuleDraft: Equatable, Sendable, Identifiable {
         case sender, addressee, type, number, words, amount, payment
     }
 
+    /// What a Mentions condition holds: words in the letter or a number.
+    public enum MentionKind: Sendable {
+        case words, number
+    }
+
     /// A number Dom found on the letter: a labelled one (`AccountNumbers`) or a register number ("HRB 12345").
     public struct FoundNumber: Equatable, Sendable {
         public let shown: String
@@ -146,6 +151,20 @@ public struct RuleDraft: Equatable, Sendable, Identifiable {
     }
 
     // MARK: Numbers
+
+    /// A number when it reads as one (`AccountNumbers.isValid(shown:)`) and every token has a digit, except a leading
+    /// "HRA" or "HRB" or an IBAN's 2-letter country code: "40-112-993", "HRB 12345". Otherwise words: "Steuer 2025".
+    public static func mentionKind(_ text: String) -> MentionKind {
+        var tokens = text.split(whereSeparator: \.isWhitespace)
+        let isCountry = { (first: Substring) in
+            first.count == 2 && first.allSatisfy(\.isUppercase) && tokens.dropFirst().first?.prefix(2).allSatisfy(\.isNumber) == true
+        }
+        if let first = tokens.first, ["HRA", "HRB"].contains(first.uppercased()) || isCountry(first) {
+            tokens.removeFirst()
+        }
+        guard AccountNumbers.isValid(shown: text), !tokens.isEmpty, tokens.allSatisfy({ $0.contains(where: \.isNumber) }) else { return .words }
+        return .number
+    }
 
     /// The labelled numbers, then register numbers, then the number the letter is linked by; each once.
     static func numbers(in text: String, linked: String?) -> [FoundNumber] {

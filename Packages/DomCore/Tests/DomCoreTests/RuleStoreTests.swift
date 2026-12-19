@@ -125,6 +125,29 @@ struct RuleStoreTests {
         #expect(store.read().rules.map(\.id) == ["b", "a"])
     }
 
+    @Test func addingSeveralRulesWritesThemAllPlacedInOrder() throws {
+        let f = try DomFixture()
+        let current = current
+        let store = RuleStore(folder: f.folder, conflicts: .iCloud) { current }
+        let words = SortingRule(id: "w", folder: FolderPath(path: "Car")!, when: .init(words: "Schaden"))
+        try store.add([rule("p", name: "HKV", "Car"), rule("c", name: "Kestrel", "Car/Insurance"), words])
+        #expect(Set(store.read().rules.map(\.id)) == ["p", "c", "w"])
+        #expect(store.read().rules.allSatisfy { $0.created == current && $0.source == .owner })
+        let file = try fields(f.folder.rulesURL)
+        guard case .array(let simple)? = file["rules"], case .array(let doors)? = file["doors"] else { Issue.record("No lists"); return }
+        #expect(simple.count == 1, "Only the first: Kestrel now has a door above it")
+        #expect(doors.count == 2)
+    }
+
+    @Test func addingSeveralRulesToABrokenFileWritesNothing() throws {
+        let f = try DomFixture()
+        let store = RuleStore(folder: f.folder)
+        try FileManager.default.createDirectory(at: f.folder.dataFolder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: f.folder.rulesURL)
+        #expect(throws: RuleStoreError.broken) { try store.add([rule("a", name: "HKV", "Car"), rule("b", name: "ADAC", "Car")]) }
+        #expect(try Data(contentsOf: f.folder.rulesURL) == Data("not json".utf8))
+    }
+
     @Test func renameFolderPointsRulesAtTheNewPath() throws {
         let f = try DomFixture()
         let store = RuleStore(folder: f.folder)

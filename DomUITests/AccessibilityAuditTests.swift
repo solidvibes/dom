@@ -169,7 +169,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
-        app.buttons["From Finanzamt, Bank & Tax"].tap()
+        app.buttons["Letters from Finanzamt, Bank & Tax"].tap()
         XCTAssertTrue(app.navigationBars["Edit Rule"].waitForExistence(timeout: 5))
         try audit()
         app.buttons["Cancel"].tap()

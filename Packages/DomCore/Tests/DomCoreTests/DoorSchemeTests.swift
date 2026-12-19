@@ -64,7 +64,7 @@ struct DoorSchemeTests {
         #expect(suggested.count == 4)
         #expect(suggested.flags.isEmpty)
         #expect(suggested.id == "idea:\(Self.idea.id)")
-        #expect(suggested.door.summary == "From Norvik GmbH")
+        #expect(suggested.door.summary == "Letters from Norvik GmbH")
     }
 
     @Test func thingsToCheckListAnOverlapOnceOnTheDoorThatLoses() {

@@ -18,7 +18,7 @@ struct DoorLogicTests {
         #expect(DoorLogic.shadow(of: kestrel, among: [kestrel, longer]) == nil, "The longer name fits fewer letters")
         let flags = DoorCheckTests.check([kestrel, longer], []).checkAll()["kv"]?.flags
         #expect(flags == [.neverFires(by: kestrel)])
-        #expect(flags?.first?.message(for: longer) == "Never used: ‘From Kestrel’ comes first and fits every letter this rule fits.")
+        #expect(flags?.first?.message(for: longer) == "Never used: ‘Letters from Kestrel’ comes first and fits every letter this rule fits.")
     }
 
     @Test func aDoorThatRanksLaterIsNeverTheShadow() {

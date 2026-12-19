@@ -132,7 +132,8 @@ extension DoorCheck.Letter {
 }
 
 extension DoorCheck.Flag {
-    /// "Both ‘From Kestrel’ and ‘Has 40112993’ fit 3 letters. ‘Has 40112993’ wins." for the door `door`.
+    /// "Both ‘Letters from Kestrel’ and ‘Letters that mention 40112993’ fit 3 letters. ‘Letters that mention 40112993’
+    /// wins." for the door `door`.
     /// A rule's summary, with its folder when `other` reads the same.
     private static func name(_ rule: SortingRule, beside other: SortingRule) -> String {
         rule.summary == other.summary ? "\(rule.summary) → \(rule.folder.display)" : rule.summary

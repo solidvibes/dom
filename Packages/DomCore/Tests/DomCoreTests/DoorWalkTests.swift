@@ -234,7 +234,7 @@ struct DoorWalkTests {
         let door = Self.door(
             "all", "Car", .init(words: "Mahnung", number: "40-112-993", sender: "Kestrel", type: "Reminder", amount: .init(.over, Self.euros(5_000)), payment: .toPay)
         )
-        #expect(door.summary == "From Kestrel + has 40112993 + says “Mahnung” + type Reminder + over €50.00 + to pay")
-        #expect(SortingRule(kind: .to, name: "Example Ventures", folder: FolderPath(path: "Example Ventures")!).summary == "To Example Ventures")
+        #expect(door.summary == "Reminder letters from Kestrel over €50.00 to pay that mention Mahnung and 40112993")
+        #expect(SortingRule(kind: .to, name: "Example Ventures", folder: FolderPath(path: "Example Ventures")!).summary == "Letters for Example Ventures")
     }
 }

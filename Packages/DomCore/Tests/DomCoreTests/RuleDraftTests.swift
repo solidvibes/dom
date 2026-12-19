@@ -88,4 +88,14 @@ struct RuleDraftTests {
         #expect(draft.ticked == [.words, .sender, .amount, .payment])
         #expect(draft.rule == rule)
     }
+
+    @Test(arguments: ["40-112-993", "HRB 12345", "DE89 3704 0044 0532 0130 00", "DE 89 3704 0044 0532 0130 00"])
+    func aMentionThatReadsAsANumberIsANumber(_ text: String) {
+        #expect(RuleDraft.mentionKind(text) == .number)
+    }
+
+    @Test(arguments: ["Grundsteuer", "Steuer 2025", "2025", "Kd.-Nr. 4711", "in 2025", "Nr 4711"])
+    func anyOtherMentionIsWords(_ text: String) {
+        #expect(RuleDraft.mentionKind(text) == .words)
+    }
 }
