@@ -43,6 +43,15 @@ struct SearchIndexTests {
         #expect(index.search("Electricity October").map(\.match) == [.detail(.type, "Electricity bill")])
     }
 
+    @Test func findsWordsInTheSummary() throws {
+        let f = try DomFixture()
+        var details = try f.document("Inbox", "Scan 1.pdf")
+        details.summary = "Annual register fee for the company's accounts."
+        try f.store.write(details)
+
+        #expect(try index(f).search("register").map(\.match) == [.detail(.summary, "Annual register fee for the company's accounts.")])
+    }
+
     @Test func findsByLabel() throws {
         let f = try DomFixture()
         var details = try f.document("Work", "Scan 1.pdf", state: .filed)

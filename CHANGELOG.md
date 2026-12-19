@@ -5,6 +5,16 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Sort this folder reads a folder's letters again with the AI you chose and lists new names and places; nothing moves until you tick and tap Apply, and Undo puts them back.
+- The website, its privacy page and the README now say you choose the AI that reads your letters, and that only a letter's text goes to Mistral or Claude with your own key, never the photo or PDF.
+- First open lists Mistral first, on the Mac and now on the iPhone too, and says who reads your Health and Me papers, which never go online.
+- The Mistral key page says Mistral keeps the text under its own terms and isn't zero data retention yet, with a link to its terms.
+- A letter shows "What Dom read": From, amount, pay-by day, who to pay, IBAN, reference, last day to object and appointment; tap one to correct it or add what Dom missed, and a corrected day moves Dom's reminder.
+- Your corrections stay when Dom reads a letter again or you change the AI.
+- Right after a scan, when your iPhone reads the letter, "Letter saved" shows what Dom read so you can check it before the next one.
+- A letter's one-line summary shows under its type on the letter page.
+- Search finds the words in a letter's summary.
+- With Mistral or Claude, Dom reads the whole bill in one go: the total with VAT, pay-by date, who to pay, IBAN, BIC, every number to quote and the last day to object, each checked against the letter.
 - The website's download buttons open Dom's App Store page for iPhone and Mac.
 - A letter that still isn't read after 15 minutes says why in plain words and offers Read again.
 - Dom has a new neutral look: white and black with soft greys.

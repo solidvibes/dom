@@ -313,6 +313,7 @@ private enum SearchMatchLine {
         case .type: "Type"
         case .subject: "Subject"
         case .toDo: "To do"
+        case .summary: "Summary"
         case .paperCopyPlace: "Paper copy kept at"
         case .label: "Label"
         }

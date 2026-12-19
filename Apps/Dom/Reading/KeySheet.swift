@@ -37,7 +37,22 @@ struct KeyPage: View {
     private var name: String { ReadingSettings.name(provider) }
     private var hasKey: Bool { model.readingChoice.keyState(provider) != .none }
 
+    /// With alternatives (first open) every button sits in the page, so none hides another at any text size; the sheet
+    /// keeps Save Key in the bar.
     var body: some View {
+        if alternatives.isEmpty {
+            page.domActionBar { primary }
+        } else {
+            page
+        }
+    }
+
+    private var primary: some View {
+        Button(hasKey ? "Read with \(name)" : "Save Key", action: save)
+            .disabled(!hasKey && typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 SheetHeader(eyebrow: "Online reading", title: Text(hasKey ? "Read with \(name)" : "Add your \(name) key"))
@@ -46,14 +61,24 @@ struct KeyPage: View {
                 }
                 VStack(alignment: .leading, spacing: 16) {
                     line("doc.text", "\(appName) sends the text of each new letter to \(company), with names in it, so it can tell who it's for. Never the photo or the PDF.")
+                    if provider == .mistral {
+                        retention
+                    }
                     line("person.2", "This key reads the letters of everyone who uses this \(Flavor.current.folderName) folder.")
                     line("folder", foldersLine)
                     line("creditcard", costLine)
                     line("key", "Your key stays in your iCloud Keychain. Remove it in Settings › Reading to stop.")
                 }
-                ForEach(alternatives, id: \.title) { alternative in
-                    Button(alternative.title, action: alternative.action)
-                        .buttonStyle(SecondaryButtonStyle(isMain: true))
+                if !alternatives.isEmpty {
+                    VStack(spacing: 12) {
+                        primary
+                            .buttonStyle(PrimaryButtonStyle())
+                            .keyboardShortcut(.defaultAction)
+                        ForEach(alternatives, id: \.title) { alternative in
+                            Button(alternative.title, action: alternative.action)
+                                .buttonStyle(SecondaryButtonStyle(isMain: true))
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -63,10 +88,6 @@ struct KeyPage: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(DomTheme.paper)
-        .domActionBar {
-            Button(hasKey ? "Read with \(name)" : "Save Key", action: save)
-                .disabled(!hasKey && typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
     }
 
     private var appName: String { Flavor.current.appName }
@@ -102,6 +123,21 @@ struct KeyPage: View {
                     .frame(minHeight: 44)
             }
             .accessibilityHint("Opens \(company)'s website")
+        }
+    }
+
+    /// Mistral's terms as they are: it keeps the text, it is not zero data retention yet.
+    private var retention: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            line("clock.arrow.circlepath", "Mistral keeps the text under its own terms. It isn't zero data retention yet.")
+            Link(destination: URL(string: "https://legal.mistral.ai/terms")!) {
+                Label("Mistral's terms", systemImage: "arrow.up.forward.square")
+                    .foregroundStyle(DomTheme.ink)
+                    .underline()
+                    .frame(minHeight: 44)
+            }
+            .padding(.leading, symbolWidth + 12)
+            .accessibilityHint("Opens Mistral's website")
         }
     }
 

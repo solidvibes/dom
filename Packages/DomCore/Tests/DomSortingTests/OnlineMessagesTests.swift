@@ -59,12 +59,49 @@ struct OnlineMessagesTests {
         #expect(places["enum"] == .array(Self.request.choices.map(JSONValue.string)))
     }
 
+    /// Fields with `anyOf` or a type list, and fields left out of `required`, anywhere in the schema.
+    static func counts(_ schema: JSONValue) -> (unions: Int, optional: Int) {
+        let fields = fields(schema)
+        var unions = 0, optional = 0
+        if case .object(let properties) = fields["properties"] {
+            var required: [JSONValue] = []
+            if case .array(let names) = fields["required"] { required = names }
+            for (name, property) in properties {
+                let inner = Self.fields(property)
+                if inner["anyOf"] != nil { unions += 1 }
+                if case .array = inner["type"] { unions += 1 }
+                if !required.contains(.string(name)) { optional += 1 }
+            }
+            for property in properties.values {
+                let nested = counts(property)
+                unions += nested.unions
+                optional += nested.optional
+            }
+        }
+        if case .array(let options) = fields["anyOf"] {
+            for option in options {
+                let nested = counts(option)
+                unions += nested.unions
+                optional += nested.optional
+            }
+        }
+        return (unions, optional)
+    }
+
+    /// Mistral and Claude get the same schema; Anthropic's limits are the tighter ones.
+    @Test func theOnlineSchemaStaysWithinBothProvidersLimits() {
+        let request = ReadingRequest(topics: .starter, folders: ["Apartment", "Car", "Other"], today: Day(year: 2026, month: 12, day: 19)!, readsEverything: true)
+        let counted = Self.counts(OnlineSchema.strict(request.schema))
+        #expect(counted.unions <= OnlineSchema.maxUnionParameters, "\(counted.unions)")
+        #expect(counted.optional <= OnlineSchema.maxOptionalParameters, "\(counted.optional)")
+    }
+
     // MARK: Bodies
 
     @Test func mistralsBodyHoldsOnlyTheMessagesAndTheSchema() throws {
         let body = try Self.json(MistralMessages.body(messages: Self.messages, schema: Self.request.schema))
         #expect(Set(body.keys) == ["model", "messages", "response_format", "temperature", "max_tokens"])
-        #expect(body["model"] as? String == "mistral-medium-3-5")
+        #expect(body["model"] as? String == "mistral-5-0-flash")
         #expect(!MistralMessages.model.hasSuffix("latest"))
         #expect(body["temperature"] as? Double == 0)
         #expect(body["max_tokens"] as? Int == 4_096)

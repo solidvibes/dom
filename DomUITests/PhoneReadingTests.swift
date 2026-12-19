@@ -76,7 +76,7 @@ final class PhoneReadingTests: XCTestCase {
     private func madeUpPDF() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "Made-up letter \(UUID().uuidString).pdf")
         let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let text = "Example Energy\nMade-up electricity bill for the iPhone reading test\nReference \(UUID().uuidString)"
+        let text = "Example Energy\n01.12.2026\nMade-up electricity bill for the iPhone reading test\nReference \(UUID().uuidString)"
         try UIGraphicsPDFRenderer(bounds: page).writePDF(to: url) { context in
             context.beginPage()
             (text as NSString).draw(in: page.insetBy(dx: 60, dy: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 16)])

@@ -1,7 +1,7 @@
 import DomCore
 import SwiftUI
 
-/// From, type, subject, date and amount; text fields while editing.
+/// Type, subject and date; text fields while editing. From, amount and the days are corrected in "What Dom read".
 struct DetailsSection: View {
     let details: DocumentDetails
     @Binding var edit: DetailsEdit?
@@ -9,21 +9,18 @@ struct DetailsSection: View {
     var body: some View {
         Section {
             if edit != nil {
-                TextField("From", text: text(\.sender))
                 TextField("Type", text: text(\.type))
                 TextField("Subject", text: text(\.subject))
                 OptionalDayField(title: "Date", day: day(\.documentDate))
-                AmountField(amount: Binding(get: { edit?.amount }, set: { edit?.amount = $0 }))
             } else {
-                LabeledContent("From") { Text(details.senderFull ?? details.sender ?? "Not set").foregroundStyle(DomTheme.muted) }
+                if let full = details.senderFull, full != details.sender {
+                    LabeledContent("Full sender") { Text(full).foregroundStyle(DomTheme.muted) }
+                }
                 LabeledContent("Type") { Text(details.type ?? "Not set").foregroundStyle(DomTheme.muted) }
                 if let subject = details.subject {
                     LabeledContent("Subject") { Text(subject).foregroundStyle(DomTheme.muted) }
                 }
                 LabeledContent("Date") { Text(details.documentDate.map { DomFormat.day($0, withYear: true) } ?? "Not set").foregroundStyle(DomTheme.muted) }
-                if let amount = details.amount {
-                    LabeledContent("Amount") { Text(DomFormat.amount(amount)).foregroundStyle(DomTheme.muted) }
-                }
             }
         } header: {
             SectionHeader(title: "Details")

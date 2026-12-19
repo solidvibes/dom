@@ -108,6 +108,26 @@ final class PhoneReader {
     }
 
     private func start(_ settings: SorterSettings) {
+        let routers = routers()
+        let sorter = Sorter(
+            settings: settings,
+            documentReader: routers.full,
+            localReader: routers.local,
+            toDoWriter: toDoWriter,
+            scope: .claimed(installID: installID)
+        )
+        self.sorter = sorter
+        let updates = sorter.statusUpdates
+        Task { [weak self] in
+            for await status in updates {
+                self?.show(status)
+            }
+        }
+        Task { await sorter.rescan() }
+    }
+
+    /// The household's readers on this iPhone: the full router for first reads, and a local-only one for every other step.
+    private func routers() -> (full: ModelRouter, local: ModelRouter) {
         let apple = AppleReader()
         let none = NoOllama()
         let mistral: DocumentReading
@@ -126,21 +146,37 @@ final class PhoneReader {
         mistral = MistralReader { mistralKey.read() }
         claude = ClaudeReader { claudeKey.read() }
         #endif
-        let sorter = Sorter(
-            settings: settings,
-            documentReader: ModelRouter(locals: [], apple: apple, mistral: mistral, claude: claude, ollama: none),
-            localReader: ModelRouter.localOnly(locals: [], apple: apple, ollama: none),
-            toDoWriter: toDoWriter,
-            scope: .claimed(installID: installID)
+        return (
+            ModelRouter(locals: [], apple: apple, mistral: mistral, claude: claude, ollama: none),
+            ModelRouter.localOnly(locals: [], apple: apple, ollama: none)
         )
-        self.sorter = sorter
-        let updates = sorter.statusUpdates
-        Task { [weak self] in
-            for await status in updates {
-                self?.show(status)
-            }
-        }
-        Task { await sorter.rescan() }
+    }
+
+    // MARK: Sort this folder
+
+    /// The model this iPhone reads Sort this folder with now (the household's choice, a key or Apple's AI here);
+    /// `nil` when it can't read here.
+    var sortModel: String? {
+        guard let choice = readingChoice.choice else { return nil }
+        let keys = Set([ReaderKind.mistral, .claude].filter { isFake || readingChoice.keyState($0) != .none })
+        let ready = ReadingPlan.Ready(apple: readingChoice.apple == .ready, keys: keys)
+        guard case .read(let model) = ReadingPlan.reader(choice: choice.reader, place: .iPhone, ready: ready, gate: .allowed)
+        else { return nil }
+        return model
+    }
+
+    /// A Sorter that reads these filed letters again on this iPhone, beside the one for new letters.
+    func sortSorter(ids: [DocumentID]) -> Sorter? {
+        guard let folder, let choice = readingChoice.choice else { return nil }
+        let settings = SorterSettings(
+            folder: folder.root, answerTimeout: Self.answerTimeout, choice: choice,
+            localModel: readingChoice.apple == .ready ? ReaderKind.appleModel : nil, place: .iPhone
+        )
+        let routers = routers()
+        return Sorter(
+            settings: settings, documentReader: routers.full, localReader: routers.local, toDoWriter: toDoWriter,
+            scope: .sortRun(ids: ids)
+        )
     }
 
     /// Background time only while a letter is read, so a scan finishes reading when the app goes away.

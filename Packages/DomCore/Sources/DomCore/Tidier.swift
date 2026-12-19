@@ -122,7 +122,7 @@ public struct Tidier {
             let current = LibraryItem(
                 url: item.url, folder: item.folder, fileName: item.fileName, isPlaceholder: item.isPlaceholder, details: details
             )
-            if Self.isTaken(item.fileName, in: to.url(in: folder)) {
+            if FileMover.isTakenIgnoringCase(item.fileName, in: to.url(in: folder)) {
                 result.left += 1
                 result.nameTaken += 1
                 continue
@@ -185,16 +185,6 @@ public struct Tidier {
         }
         #endif
         try store.write(details)
-    }
-
-    /// A file or iCloud placeholder in `folderURL` with this name, ignoring case, so a case-sensitive disk can't end
-    /// up with two names iCloud would see as one.
-    private static func isTaken(_ name: String, in folderURL: URL) -> Bool {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folderURL.path(percentEncoded: false))) ?? []
-        let placeholder = ".\(name).icloud"
-        return names.contains {
-            $0.caseInsensitiveCompare(name) == .orderedSame || $0.caseInsensitiveCompare(placeholder) == .orderedSame
-        }
     }
 
     /// The file or its iCloud placeholder.

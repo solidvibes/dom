@@ -16,6 +16,7 @@ struct FolderDetailView: View {
     @FocusState private var isNameFocused: Bool
     @State private var isAskingReadAgain = false
     @State private var editingRule: RuleDraft?
+    @State private var isSorting = false
 
     private var items: [LibraryItem] { model.library?.items(in: name) ?? [] }
 
@@ -147,8 +148,18 @@ struct FolderDetailView: View {
         }
         .refreshable { await model.refresh() }
         .sheet(item: $editingRule) { RuleSheet(draft: $0) }
+        .sheet(isPresented: $isSorting) { SortFolderView() }
         .navigationTitle(title)
         .toolbar {
+            if !FolderSort.letters(model.library?.items(under: name) ?? []).isEmpty {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Sort this folder…", systemImage: "wand.and.sparkles") {
+                        model.sort.open(name)
+                        isSorting = true
+                    }
+                    .accessibilityIdentifier("sort-folder")
+                }
+            }
             #if os(iOS)
             if home.kind != nil, !home.lettersToReadAgain.isEmpty {
                 ToolbarItem(placement: .secondaryAction) {

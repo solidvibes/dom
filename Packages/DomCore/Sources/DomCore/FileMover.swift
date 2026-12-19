@@ -34,6 +34,16 @@ public enum FileMover {
             || fileManager.fileExists(atPath: CloudPlaceholder.placeholderURL(for: url).path(percentEncoded: false))
     }
 
+    /// A file or iCloud placeholder in `folderURL` with this name, ignoring case, so a case-sensitive disk can't end
+    /// up with two names iCloud would see as one.
+    static func isTakenIgnoringCase(_ name: String, in folderURL: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folderURL.path(percentEncoded: false))) ?? []
+        let placeholder = ".\(name).icloud"
+        return names.contains {
+            $0.caseInsensitiveCompare(name) == .orderedSame || $0.caseInsensitiveCompare(placeholder) == .orderedSame
+        }
+    }
+
     /// Read fresh: a URL caches its resource values, and the file at a path changes with every move.
     private static func isSameItem(_ a: URL, _ b: URL) -> Bool {
         let a = URL(filePath: a.path(percentEncoded: false))

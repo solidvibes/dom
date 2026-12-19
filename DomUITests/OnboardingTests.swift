@@ -15,7 +15,7 @@ final class OnboardingTests: XCTestCase {
     func testFirstRunWalksToTheFolder() {
         XCTAssertTrue(element("Welcome to Dom Test").waitForExistence(timeout: 10))
         XCTAssertTrue(element("Any document, one Inbox").exists)
-        XCTAssertTrue(element("Sorted by local intelligence").exists)
+        XCTAssertTrue(element("Sorted by the AI you choose").exists)
         screenshot("Welcome")
         app.buttons["Continue"].tap()
 
@@ -40,6 +40,28 @@ final class OnboardingTests: XCTestCase {
         screenshot("Due dates")
         app.buttons["Not Now"].tap()
         XCTAssertFalse(element("Never miss a due date").waitForExistence(timeout: 2))
+    }
+
+    func testReadingQuestionListsMistralFirst() {
+        app.terminate()
+        app.launchArguments += ["-DomFirstRunStep", "reading"]
+        app.launch()
+        XCTAssertTrue(element("How should Dom Test read your letters?").waitForExistence(timeout: 10))
+        let mistral = element("Online with Mistral")
+        let mac = element("Your Mac")
+        XCTAssertTrue(mistral.exists)
+        XCTAssertTrue(element("Apple's AI").exists)
+        XCTAssertTrue(mac.exists)
+        XCTAssertLessThan(mistral.frame.minY, mac.frame.minY)
+        screenshot("Reading question")
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(element("Add your Mistral key").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("It isn't zero data retention yet").exists)
+        XCTAssertTrue(app.links["Mistral's terms"].exists)
+        screenshot("Mistral key")
+        app.buttons["Not Now"].tap()
+        XCTAssertFalse(element("Add your Mistral key").waitForExistence(timeout: 2))
     }
 
     func testTryWithSampleLetters() {

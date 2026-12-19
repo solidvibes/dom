@@ -121,6 +121,9 @@ struct DocumentView: View {
                         .listRowBackground(Color.clear)
                 }
             }
+            if edit == nil, details.state != .reading {
+                ReadFieldsSection(item: item, details: details)
+            }
             DetailsSection(details: details, edit: $edit)
             if edit == nil {
                 PaymentSection(details: details)

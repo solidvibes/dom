@@ -46,7 +46,8 @@ struct ReadAgainWait: Sendable {
 /// a look, and never renamed in Inbox finishes like a first read; any other such one counts as done.
 struct ReadAgainUpdate {
     let result: ReadResult
-    let asked: Date
+    /// The owner's request this read answers; `nil` for Sort this folder.
+    let asked: Date?
     let model: String
     let pageCount: Int?
     let usedOCR: Bool
@@ -73,7 +74,7 @@ struct ReadAgainUpdate {
         current.readWith = ReadWith(model: model, ocr: usedOCR, place: place)
         current.readAgainFailed = nil
         // A newer request made while this one was read stays, for the next pass.
-        if current.readAgain == asked { current.readAgain = nil }
+        if let asked, current.readAgain == asked { current.readAgain = nil }
         // Read for cards again too: a filed letter at once (and on a later pass if that can't finish now), any
         // other once it is filed.
         current.cardsRead = nil

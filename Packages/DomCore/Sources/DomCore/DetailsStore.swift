@@ -9,6 +9,10 @@ public struct DetailsStore: Sendable {
     /// merge would later drop that version's changes. Nothing is written; try again once iCloud has brought it.
     public struct WaitingForICloud: Error {
         public let id: DocumentID
+
+        public init(id: DocumentID) {
+            self.id = id
+        }
     }
 
     public let folder: DomFolder

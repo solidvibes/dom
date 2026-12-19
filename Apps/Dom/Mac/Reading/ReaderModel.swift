@@ -368,38 +368,13 @@ final class ReaderModel {
     }
 
     private func start(_ folder: URL) {
-        let files = builtInFiles
-        var locals: [ModelRouter.Local] = [.init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader)]
-        if let qwen3, let fallback {
-            let qwen3Files = qwen3.files
-            let own = builtIn
-            locals = [
-                .init(
-                    id: own.id,
-                    ready: {
-                        BuiltInModel.reading(
-                            own: own, ownComplete: files.isComplete, ownFailed: fallback.failed, qwen3Complete: qwen3Files.isComplete
-                        ) == own
-                    },
-                    reader: fallback
-                ),
-                .init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader),
-            ]
-        }
-        let apple = AppleReader()
-        let mistralKey = readingChoice.mistralKey
-        let claudeKey = readingChoice.claudeKey
-        let router = ModelRouter(
-            locals: locals, apple: apple, mistral: MistralReader { mistralKey.read() }, claude: ClaudeReader { claudeKey.read() },
-            ollama: ollama
-        )
-        let localRouter = ModelRouter.localOnly(locals: locals, apple: apple, ollama: ollama)
+        let routers = routers()
         let first = settings(folder)
         appliedSettings = first
         let sorter = Sorter(
             settings: first,
-            documentReader: router,
-            localReader: localRouter,
+            documentReader: routers.full,
+            localReader: routers.local,
             toDoWriter: toDoWriter,
             scope: .namedReader(identity),
             oldSorterRunning: { await MainActor.run { Self.oldSorterRunning } },
@@ -436,6 +411,52 @@ final class ReaderModel {
             _ = await toDoWriter.requestAccess()
             await sorter.rescan()
         }
+    }
+
+    /// The household's readers on this Mac: the full router for first reads and Read again, and a local-only one for
+    /// every other step.
+    private func routers() -> (full: ModelRouter, local: ModelRouter) {
+        let files = builtInFiles
+        var locals: [ModelRouter.Local] = [.init(id: builtIn.id, ready: { files.isComplete }, reader: builtInReader)]
+        if let qwen3, let fallback {
+            let qwen3Files = qwen3.files
+            let own = builtIn
+            locals = [
+                .init(
+                    id: own.id,
+                    ready: {
+                        BuiltInModel.reading(
+                            own: own, ownComplete: files.isComplete, ownFailed: fallback.failed, qwen3Complete: qwen3Files.isComplete
+                        ) == own
+                    },
+                    reader: fallback
+                ),
+                .init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader),
+            ]
+        }
+        let apple = AppleReader()
+        let mistralKey = readingChoice.mistralKey
+        let claudeKey = readingChoice.claudeKey
+        return (
+            ModelRouter(
+                locals: locals, apple: apple, mistral: MistralReader { mistralKey.read() }, claude: ClaudeReader { claudeKey.read() },
+                ollama: ollama
+            ),
+            ModelRouter.localOnly(locals: locals, apple: apple, ollama: ollama)
+        )
+    }
+
+    // MARK: Sort this folder
+
+    /// A Sorter that reads these filed letters again on this Mac, beside the one for new letters, with the same readers
+    /// and settings. `readingModel` says whether this Mac can read now.
+    func sortSorter(ids: [DocumentID]) -> Sorter? {
+        guard let folder else { return nil }
+        let routers = routers()
+        return Sorter(
+            settings: settings(folder), documentReader: routers.full, localReader: routers.local, toDoWriter: toDoWriter,
+            scope: .sortRun(ids: ids)
+        )
     }
 
     /// Removes Qwen3 4B after this Mac's own model gave a valid answer, so it works here. Not when that model was

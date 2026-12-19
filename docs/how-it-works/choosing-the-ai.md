@@ -1,6 +1,6 @@
 # Choosing the AI that reads
 
-**Status:** Built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`): the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), the iPhone reads right after a scan or an import (claims, the Inbox words, "Read on…"), Settings › Reading on the Mac and the iPhone (every AI, the key page, the folder list), and the first-open question on the Mac. The choice is changed in Settings › Reading; Explain's key is Claude's key.
+**Status:** Built (decision `2026-12-16-choose-your-ai.md`, plan `docs/plans/2026-12-16-choose-your-ai.md`): the Mac reads with the household's choice (every reader, the folder check, claims, keys, the fallback when a key is removed), the iPhone reads right after a scan or an import (claims, the Inbox words, "Read on…"), Settings › Reading on the Mac and the iPhone (every AI, the key page, the folder list), and the first-open question on the Mac and the iPhone. The choice is changed in Settings › Reading; Explain's key is Claude's key.
 
 > You pick how Dom reads your letters: Dom's own AI on your Mac, Apple's AI, or Mistral or Claude with your own key. One choice for the whole household; the iPhone reads on its own when the AI can run there.
 
@@ -51,9 +51,9 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 - Renaming a top folder in Dom keeps it on the list.
 
 ### First open (Mac)
-- "How should Dom read your letters?" after the Dom folder: **On this Mac, private** (Dom's own AI, selected, "Recommended"), **Start now, no download** (Apple's AI, "Instant"), **Online, with your own key** (Mistral or Claude, "Your key"), and **Ollama** only when Dom finds it running ("Found"). Continue names this Mac the reader.
-- Dom's own AI: "Getting Dom's AI", "2.7 of 6.8 GB. You can close this window; it carries on.", "Meanwhile Apple's AI reads new letters, so nothing waits. When the download finishes, Dom switches over by itself." (without Apple's AI: "New letters wait in Inbox until it's done.") Cancel Download and Continue.
-- Online: the key page from Settings › Reading ("Add your Mistral key", what leaves, the household line, the folders), with Use Claude Instead and Back; Save Key makes it the choice.
+- "How should Dom read your letters?" after the Dom folder: **Online with Mistral** (selected, "Recommended"), **On this Mac** (Dom's own AI), **Start now, no download** (Apple's AI, "Instant"), and **Ollama** only when Dom finds it running ("Found"). Continue names this Mac the reader.
+- Dom's own AI: "Getting Dom's AI", "2.7 of 6.8 GB. You can close this window; it carries on.", "Meanwhile Apple's AI reads new letters, so nothing waits. When the download finishes, Dom switches over by itself." (without Apple's AI: "New letters wait in Inbox until it's done."; after Mistral's key: "Meanwhile Mistral reads new letters. Health and Me papers wait in Inbox until it's done.") Cancel Download and Continue.
+- Online: the key page from Settings › Reading ("Add your Mistral key", what leaves, the household line, the folders), with Use Claude Instead and Back; Save Key makes it the choice, then the Health and Me papers page (below).
 - Continue doesn't take the reader role from another Mac or Dom Sorter (and then starts no download); that stays Read Here Instead in Settings. Not Now changes nothing.
 - An install from before this change sees the same question once on each Mac, with its current reader selected.
 
@@ -62,6 +62,18 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 - **iPhone**: "Reading": Mistral, Claude, Apple's AI ("On this iPhone") and Your Mac (its reader and name, "Dom's own AI on MacBook Air"), each with its state; "The same choice on your Mac. Change it here or there." The folder list as on the Mac.
 - Picking Mistral or Claude opens its key page first, also when the key is already here, so what leaves, who it reads for and which folders go online are seen before any text does. Details: `settings.md`.
 - A key added in Reading or in Explain is the same key.
+
+### Online reading reads every field
+**Status:** Built (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P1).
+- With Mistral or Claude reading, one call per letter returns every field: sender, addressee, type, subject, letter date, a short summary, the amount to pay with VAT, pay by, pay to, IBAN, BIC, every number the letter says to quote (each with its label, at most 140 characters), direct debit, last day to object, an appointment, one short to-do (at most 6 words) and the folder. The same saved text goes out as before; only the question grows. Local readers get the same question as before.
+- Dom checks the answer against the letter (`sorter.md`); a field that fails stays empty.
+- Mistral reads with Mistral 5 Flash (`mistral-5-0-flash`, `docs/stack.md`). Claude reads every field too.
+
+### Mistral first
+**Status:** Built (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P4a).
+- **First open**, on the Mac and now also on the iPhone (after the folder), lists **Online with Mistral** first and selected: "Best results. Needs your Mistral key. Each letter's text goes to Mistral." Dom's own AI, Apple's AI and Ollama (Mac) or Apple's AI and Your Mac (iPhone) are one tap away. A device whose household already chose shows that reader selected. Continue opens the key page; nothing is chosen and nothing leaves until a key is saved. The iPhone's Apple's AI and Your Mac write the household's choice at once.
+- After Save Key, one page says who reads Health and Me papers, which never go online. Mac (only when this Mac reads): "Health and Me papers stay on your Mac" / "Health and Me papers are read by Apple's AI on this Mac." (or whichever local AI is ready here), Continue; with none, "Dom's own AI reads them. One download, 6.8 GB." with Download (then "Getting Dom's AI") and Later. With Later those letters wait in Inbox ("1 letter stays off the online AI and waits for an AI on this Mac.") and Settings › Reading offers the download. iPhone: "Health and Me papers stay on your devices" / "Health and Me papers are read by Apple's AI on this iPhone." or "Health and Me papers wait for your Mac.", Continue.
+- The key page adds: "Mistral keeps the text under its own terms. It isn't zero data retention yet."
 
 ## Do / Don't
 - Never send the scan, the PDF or the second reading; only the saved text, only for allowed folders, only with the person's own key.

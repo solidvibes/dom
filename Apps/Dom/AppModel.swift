@@ -46,7 +46,7 @@ final class AppModel {
         case lost, wrongFolder, cantUse, notInICloud
     }
 
-    /// First open with no folder: what Dom is, what it is built on, the folder, how to send files to Dom and reading (Mac), then Reminders and
+    /// First open with no folder: what Dom is, what it is built on, the folder, how to send files to Dom (Mac) and reading, then Reminders and
     /// Calendar and Contacts, each skipped once its question was answered.
     enum FirstRun: String, Equatable {
         case welcome, builtOn, folder, sendFiles, reading, dueDates, birthdays
@@ -56,7 +56,7 @@ final class AppModel {
             #if os(macOS)
             let all: [FirstRun] = [.welcome, .builtOn, .folder, .sendFiles, .reading, .dueDates, .birthdays]
             #else
-            let all: [FirstRun] = [.welcome, .builtOn, .folder, .dueDates, .birthdays]
+            let all: [FirstRun] = [.welcome, .builtOn, .folder, .reading, .dueDates, .birthdays]
             #endif
             return Array(all.drop { $0 != self }.dropFirst())
         }
@@ -166,6 +166,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var search = SearchModel(app: self)
     /// Explain a letter with Claude: the switch, the key and this session's answers.
     @ObservationIgnored private(set) lazy var explain = ExplainModel(app: self)
+    /// Sort this folder.
+    @ObservationIgnored private(set) lazy var sort = SortModel(app: self)
 
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var isRefreshing = false
@@ -656,7 +658,11 @@ final class AppModel {
         let live: ReaderState? = nil
         let isReader = false
         #endif
-        return ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
+        let line = ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
+        #if os(iOS)
+        if line?.kind == .neverSeen, phoneReader.canRead { return nil }
+        #endif
+        return line
     }
 
     /// What the cards know about the owner, for the Me page and search; worked out from `cards`, never stored.

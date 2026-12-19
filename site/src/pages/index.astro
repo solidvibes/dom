@@ -6,7 +6,7 @@ import StoreButtons from '@/components/StoreButtons.astro';
 import { store, site } from '@/data/store';
 
 const description =
-  'Scan a letter or add a PDF or photo and Dom names it, files it and reminds you what to do. Your documents stay on your devices and in your own iCloud.';
+  'Scan a letter or add a PDF or photo and Dom names it, files it and reminds you what to do. Your documents stay in your own iCloud.';
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -62,7 +62,7 @@ const sources = [
       <div>
         <p class="eyebrow">For iPhone and Mac</p>
         <h1>Your paperwork, sorted.</h1>
-        <p class="lede">Scan a letter or add a PDF or photo. Dom names it, files it and reminds you what to do. Your documents stay on your devices and in your own iCloud.</p>
+        <p class="lede">Scan a letter or add a PDF or photo. Dom names it, files it and reminds you what to do. Your documents stay in your own iCloud.</p>
         <StoreButtons />
         <p class="fine">Free. No account. No ads.</p>
       </div>
@@ -152,10 +152,10 @@ const sources = [
 
     <section class="s first" id="privacy">
       <div class="privacy">
-        <h2>Your documents never leave your devices and your own iCloud.</h2>
-        <p class="lede">Nothing goes to us. A cloud AI only if you turn on Explain and tap Send.</p>
+        <h2>Your documents stay in your own iCloud.</h2>
+        <p class="lede">Nothing goes to us. You choose the AI that reads them; a photo or PDF never leaves.</p>
         <div class="facts">
-          <div class="fact"><span class="sym" aria-hidden="true">⌘</span><h3>Read on your devices</h3><p>Dom uses only models that run on your Mac. Your documents are never sent to a model somewhere else.</p></div>
+          <div class="fact"><span class="sym" aria-hidden="true">⌘</span><h3>Your choice of AI</h3><p>Dom's own AI keeps everything on your Mac. With Mistral or Claude and your own key, each letter's text goes to them.</p></div>
           <div class="fact"><span class="sym" aria-hidden="true">☁︎</span><h3>Kept in your iCloud</h3><p>Plain files in iCloud Drive › Documents › Dom. Open them without Dom, any time.</p></div>
           <div class="fact"><span class="sym" aria-hidden="true">○</span><h3>Nothing collected</h3><p>No account, no analytics, no ads. This site doesn't track you either.</p></div>
         </div>

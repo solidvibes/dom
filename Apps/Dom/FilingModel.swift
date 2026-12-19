@@ -368,9 +368,16 @@ final class FilingModel {
             await app.refresh()
             return
         }
+        // Letter by letter, so one that can't go back doesn't keep the others where they are.
         let filings = offer.filings
-        if case .failure = await Task.detached(operation: { Result { try Filer(folder: folder).undo(filings) } }).value {
-            app.notice = Notice(title: "Couldn't undo", message: "Some letters stayed in their folders. You can move them back in Files.")
+        let stayed = await Task.detached {
+            let filer = Filer(folder: folder)
+            return filings.filter { (try? filer.undo([$0])) == nil }.count
+        }.value
+        if stayed > 0 {
+            app.notice = Notice(
+                title: "Couldn't undo all of it", message: "\(Self.letters(stayed)) stayed where they are. You can move them back in Files."
+            )
         }
         await app.refresh()
     }

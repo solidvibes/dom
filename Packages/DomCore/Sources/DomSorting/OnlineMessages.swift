@@ -5,6 +5,10 @@ import Foundation
 public enum OnlineSchema {
     /// Neither Mistral's nor Anthropic's docs name an enum limit; 100 keeps the request small.
     public static let maxEnum = 100
+    /// Anthropic's structured outputs, checked 2026-12-19: at most 16 fields with `anyOf` or a type list and 24 fields
+    /// left out of `required`, across the whole schema. Mistral's docs name no schema limits.
+    public static let maxUnionParameters = 16
+    public static let maxOptionalParameters = 24
 
     /// Every object gets `additionalProperties: false` (inside `anyOf` too); an enum longer than `maxEnum` becomes a
     /// plain string, which `ModelAnswer.validate` checks against the places.
@@ -39,8 +43,8 @@ public enum OnlineSchema {
 
 /// Mistral's chat completions request and response, pure. The reader adds the address and the key.
 public enum MistralMessages {
-    /// Pinned, never `-latest`: Mistral Medium 3.5 (26.04).
-    public static let model = "mistral-medium-3-5"
+    /// Pinned to the version, never an alias: Mistral 5 Flash (v5.0).
+    public static let model = "mistral-5-0-flash"
     public static let maxTokens = 4_096
     public static let headers = ["content-type": "application/json"]
 

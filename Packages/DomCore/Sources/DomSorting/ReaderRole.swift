@@ -23,6 +23,9 @@ public enum SorterScope: Equatable, Sendable {
     /// Dom on the iPhone: only the first read of new Inbox letters it claimed (fresh, unreleased), then unclaimed ones
     /// while no Mac reader is on. No `sorter.json`, no upkeep, tidy guesses, cards, Read again or tags: the Mac's.
     case claimed(installID: String)
+    /// "Sort this folder" on the iPhone or the Mac: only `sortRun()`, which reads these filed letters again in this
+    /// process (the gate per letter, this device's readers). No passes, `sorter.json`, claims, upkeep or cards.
+    case sortRun(ids: [DocumentID])
 }
 
 /// Who may read this Dom folder, from `sorter.json`.

@@ -65,6 +65,13 @@ public struct DomFolder: Sendable, Equatable {
         fileRequestsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
     }
 
+    /// `.dom/corrections/`: what the owner corrected on each letter. Written only by the apps, through `CorrectionStore`.
+    public var correctionsFolder: URL { dataFolder.appending(path: "corrections", directoryHint: .isDirectory) }
+
+    public func correctionsURL(for id: DocumentID) -> URL {
+        correctionsFolder.appending(path: "\(id.hex).json", directoryHint: .notDirectory)
+    }
+
     /// `.dom/reading.json`: the household's choice of AI. Written through `ReadingChoiceStore`.
     public var readingChoiceURL: URL { dataFolder.appending(path: "reading.json", directoryHint: .notDirectory) }
 

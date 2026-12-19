@@ -16,6 +16,7 @@ actor BuiltInReader: DocumentReading {
 
     private let files: ModelFiles
     private var container: ModelContainer?
+    private var loading: Task<ModelContainer, Error>?
     private var unloadTask: Task<Void, Never>?
     private let validAnswer: AsyncStream<Void>.Continuation
     /// One element per valid answer, so the reader model knows this model works here.
@@ -76,10 +77,17 @@ actor BuiltInReader: DocumentReading {
         container = nil
     }
 
+    /// One load at a time: Sort this folder's Sorter asks beside the one for new letters, and two copies of the model
+    /// wouldn't fit in memory.
     private func loaded() async throws -> ModelContainer {
         unloadTask?.cancel()
         if let container { return container }
-        let container = try await LLMModelFactory.shared.loadContainer(from: files.folder, using: LocalTokenizerLoader())
+        if let loading { return try await loading.value }
+        let folder = files.folder
+        let task = Task { try await LLMModelFactory.shared.loadContainer(from: folder, using: LocalTokenizerLoader()) }
+        loading = task
+        defer { loading = nil }
+        let container = try await task.value
         self.container = container
         return container
     }

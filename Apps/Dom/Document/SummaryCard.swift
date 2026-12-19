@@ -70,6 +70,13 @@ struct SummaryCard: View {
                     .font(.body)
                     .foregroundStyle(DomTheme.muted)
             }
+            if let summary = details.summary {
+                Text(summary)
+                    .font(.subheadline)
+                    .foregroundStyle(DomTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("letter-summary")
+            }
             if let date = details.documentDate {
                 Text("Letter of \(DomFormat.day(date, withYear: true))")
                     .font(.footnote)
