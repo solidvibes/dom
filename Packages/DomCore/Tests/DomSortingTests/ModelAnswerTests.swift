@@ -760,6 +760,18 @@ struct ModelAnswerTests {
         #expect(noIBAN.paymentDetails?.recipient == "Stadtwerke Musterstadt GmbH")
     }
 
+    @Test func aReferenceWithoutANumberToCheckIsLeftOut() throws {
+        let result = try validateOnline(online(["reference": "\"Rechnungsnummer und Kundennummer\""]))
+        #expect(result.paymentDetails?.reference == nil)
+        #expect(result.paymentDetails?.iban == "DE89370400440532013000")
+    }
+
+    @Test func theOwnersOwnIBANFromAnOnlineAnswerIsNeverKept() throws {
+        let text = Self.bill + "\nDer Betrag wird nicht von Ihrem Konto DE08 3701 0050 0000 1234 56 abgebucht."
+        let result = try validateOnline(online(["iban": "\"DE08 3701 0050 0000 1234 56\""]), text: text)
+        #expect(result.paymentDetails?.iban == "DE89370400440532013000", "Dom's own reading of the account to pay")
+    }
+
     @Test func twoDifferentValidIBANsAreStillMarkedOnline() throws {
         let differ = try validateOnline(online(), second: SecondReading(vision: "IBAN GB82 WEST 1234 5698 7654 32"))
         #expect(differ.paymentDetails?.iban == "DE89370400440532013000")

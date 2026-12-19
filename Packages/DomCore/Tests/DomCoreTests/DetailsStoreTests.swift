@@ -170,6 +170,31 @@ struct DetailsStoreTests {
         #expect(written["forYou"] == .string("maybe"))
     }
 
+    @Test func objectByAndSummaryRoundTripAndAnOddValueReadsAsMissingAndStays() throws {
+        let temp = try TempFolder()
+        let store = DetailsStore(folder: DomFolder(root: temp.url))
+        try store.write(sample())
+        #expect(try store.read(id)?.objectBy == nil && store.read(id)?.summary == nil)
+
+        var details = sample()
+        details.objectBy = Day(year: 2027, month: 1, day: 7)
+        details.summary = "Register fees, 49.15 EUR."
+        try store.write(details)
+        #expect(try store.read(id)?.objectBy == Day(year: 2027, month: 1, day: 7))
+        #expect(try store.read(id)?.summary == "Register fees, 49.15 EUR.")
+
+        let url = store.folder.detailsURL(for: id)
+        var fields = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
+        fields["objectBy"] = .string("soon")
+        try DetailsStore.encode(fields).write(to: url)
+        var read = try #require(try store.read(id))
+        #expect(read.objectBy == nil && read.summary == "Register fees, 49.15 EUR.")
+        read.state = .filed
+        try store.write(read)
+        let written = try JSONDecoder().decode(DetailsStore.Fields.self, from: Data(contentsOf: url))
+        #expect(written["objectBy"] == .string("soon"))
+    }
+
     @Test func missingIsNil() throws {
         let temp = try TempFolder()
         #expect(try DetailsStore(folder: DomFolder(root: temp.url)).read(id) == nil)

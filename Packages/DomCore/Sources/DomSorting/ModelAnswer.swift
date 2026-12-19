@@ -267,7 +267,8 @@ public enum ModelAnswer {
             looseTexts.contains { $0.contains(compact(name).lowercased()) } ? name : nil
         }
         let reference = string("reference", cap: GiroCode.maxReference).flatMap { reference in
-            numbers(in: reference).allSatisfy { number in looseTexts.contains { $0.contains(number.lowercased()) } } ? reference : nil
+            let numbers = numbers(in: reference)
+            return !numbers.isEmpty && numbers.allSatisfy { number in looseTexts.contains { $0.contains(number.lowercased()) } } ? reference : nil
         }
         let directDebit = fields["directDebit"] == .bool(true)
         let readingsDiffer = iban.map { iban in
@@ -282,7 +283,8 @@ public enum ModelAnswer {
         )
     }
 
-    /// Every run of four or more digits, or letters and digits mixed, in a reference: each must be printed.
+    /// Every run of four or more digits, or letters and digits mixed, in a reference: there must be one, and each must
+    /// be printed.
     private static func numbers(in reference: String) -> [String] {
         reference.split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 4 && $0.contains(where: \.isNumber) }
     }
