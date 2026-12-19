@@ -46,6 +46,9 @@ struct KeyPage: View {
                 }
                 VStack(alignment: .leading, spacing: 16) {
                     line("doc.text", "\(appName) sends the text of each new letter to \(company), with names in it, so it can tell who it's for. Never the photo or the PDF.")
+                    if provider == .mistral {
+                        retention
+                    }
                     line("person.2", "This key reads the letters of everyone who uses this \(Flavor.current.folderName) folder.")
                     line("folder", foldersLine)
                     line("creditcard", costLine)
@@ -102,6 +105,21 @@ struct KeyPage: View {
                     .frame(minHeight: 44)
             }
             .accessibilityHint("Opens \(company)'s website")
+        }
+    }
+
+    /// Mistral's terms as they are: it keeps the text, it is not zero data retention yet.
+    private var retention: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            line("clock.arrow.circlepath", "Mistral keeps the text under its own terms. It isn't zero data retention yet.")
+            Link(destination: URL(string: "https://legal.mistral.ai/terms")!) {
+                Label("Mistral's terms", systemImage: "arrow.up.forward.square")
+                    .foregroundStyle(DomTheme.ink)
+                    .underline()
+                    .frame(minHeight: 44)
+            }
+            .padding(.leading, symbolWidth + 12)
+            .accessibilityHint("Opens Mistral's website")
         }
     }
 

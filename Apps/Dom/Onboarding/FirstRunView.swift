@@ -23,7 +23,7 @@ struct FirstRunView: View {
             #if os(macOS)
             ReadingSetupView(reader: model.reading) { model.continueFirstRun() }
             #else
-            EmptyView()
+            ReadingSetupView { model.continueFirstRun() }
             #endif
         case .folder: EmptyView()
         }
@@ -44,8 +44,8 @@ struct FirstRunView: View {
                 )
                 #endif
                 OnboardingRow(
-                    symbol: "sparkles", title: "Sorted by local intelligence",
-                    text: "Your own devices read each one: they name it, suggest its folder and find what you have to do. Nothing goes to a server."
+                    symbol: "sparkles", title: "Sorted by the AI you choose",
+                    text: "Mistral with your own key reads best; \(appName)'s own AI keeps everything on your Mac."
                 )
                 OnboardingRow(
                     symbol: "checklist", title: "Nothing forgotten",

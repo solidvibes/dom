@@ -232,11 +232,11 @@ New fields, only when `readsEverything`:
 - [x] 5. UI test on a fixture bill; screens doc.
 
 ### P4a — First open (Mac and iPhone) · risk: sends data (Mistral first), secrets (key page words) · size: ~8 files
-1. `ReadingSetupView`: order, selection, words; Continue on Mistral → key page; nothing chosen before Save Key.
-2. The local reader step for Health and Me papers (Apple's AI, else Dom's own AI download or Later).
-3. Key page line and link.
-4. The same question on the iPhone's first open, after the folder (Mistral, Apple's AI, Your Mac); it writes the household choice.
-5. `FirstRunView` words; Onboarding UI tests (Mac words, iPhone question).
+- [x] 1. `ReadingSetupView`: order, selection, words; Continue on Mistral → key page; nothing chosen before Save Key.
+- [x] 2. The local reader step for Health and Me papers (Apple's AI, else Dom's own AI download or Later).
+- [x] 3. Key page line and link.
+- [x] 4. The same question on the iPhone's first open, after the folder (Mistral, Apple's AI, Your Mac); it writes the household choice.
+- [x] 5. `FirstRunView` words; Onboarding UI tests (Mac words, iPhone question).
 
 ### P4b — Words (a brief) · risk: none (words) · size: ~5 files
 1. Site, README, intent, website doc; every privacy sentence matches the code (website rule). Lands with or after P4a.
@@ -298,6 +298,10 @@ New fields, only when `readsEverything`:
 - P3: which rows show: From, Amount and Pay by always; Pay to, IBAN and Reference when the letter is To pay or has a value; Object by when an online AI read the letter or has a value (a local read never sets it); Appointment when there is a due day. A letter whose block lacks a row can't add that field (a local read's object-by day). Not in the plan.
 - P3: the UI test adds a missing IBAN by editing its copy of the fixture's details, not a new fixture letter (the other tests count the fixture's letters), and corrects the IBAN and checks the file (a date picker in a sheet is too flaky to drive); there is no UI test of the "Letter saved" screen because it needs the camera. Both screens were checked by compiling only.
 - P3: "Reminder moved to 18 Dec" shows when Dom's reminder exists and the due day changed (an object-by correction that moves a decision letter's reminder changes the due day too).
+- P4a: the key page lives in `Apps/Dom/Reading/KeySheet.swift` (`KeyPage`), so the retention line and the "Mistral's terms" link (legal.mistral.ai/terms, where mistral.ai/terms leads) are there, not in `ReadingSettings.swift`. `ReadingChoiceModel` needed no change (`choose` already writes the household's choice).
+- P4a: the Mac's Health and Me papers page names whichever local reader this Mac has ready, in Dom's order (Dom's own AI, Ollama, Apple's AI), not only Apple's AI, since that is the one that reads them; it shows only when this Mac reads (another Mac's reader isn't set up from here). Download goes on to "Getting Dom's AI", whose meanwhile line then says the online AI reads and Health and Me papers wait.
+- P4a: the iPhone page's title is "Health and Me papers stay on your devices". The iPhone question shows the household's reader selected when there is one, like the Mac's; Your Mac picks the Mac's own reader (Dom's own AI or Ollama).
+- P4a: UI tests cover the iPhone question and the key page words; the Mac's screens are checked by compiling only (UI tests run on the iPhone).
 
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."

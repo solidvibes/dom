@@ -46,7 +46,7 @@ final class AppModel {
         case lost, wrongFolder, cantUse, notInICloud
     }
 
-    /// First open with no folder: what Dom is, what it is built on, the folder, how to send files to Dom and reading (Mac), then Reminders and
+    /// First open with no folder: what Dom is, what it is built on, the folder, how to send files to Dom (Mac) and reading, then Reminders and
     /// Calendar and Contacts, each skipped once its question was answered.
     enum FirstRun: String, Equatable {
         case welcome, builtOn, folder, sendFiles, reading, dueDates, birthdays
@@ -56,7 +56,7 @@ final class AppModel {
             #if os(macOS)
             let all: [FirstRun] = [.welcome, .builtOn, .folder, .sendFiles, .reading, .dueDates, .birthdays]
             #else
-            let all: [FirstRun] = [.welcome, .builtOn, .folder, .dueDates, .birthdays]
+            let all: [FirstRun] = [.welcome, .builtOn, .folder, .reading, .dueDates, .birthdays]
             #endif
             return Array(all.drop { $0 != self }.dropFirst())
         }

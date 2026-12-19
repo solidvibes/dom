@@ -34,8 +34,8 @@ Rules, topics and the Mac sorter were invisible. Settings shows them and lets yo
 - A number one of your cards knows is a rule on its folder, listed with your rules.
 
 ### Mistral key page
-**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P4).
-- The Mistral key page adds "Mistral keeps the text under its own terms. It isn't zero data retention yet." with a link to Mistral's terms.
+**Status:** Built (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P4a).
+- The Mistral key page adds "Mistral keeps the text under its own terms. It isn't zero data retention yet." under what leaves, with a link, "Mistral's terms" (legal.mistral.ai/terms).
 
 ## Do / Don't
 - Nothing in Settings deletes a folder or a letter.
