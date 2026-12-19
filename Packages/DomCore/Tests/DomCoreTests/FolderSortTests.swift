@@ -90,6 +90,20 @@ struct FolderSortTests {
             == "18 letters already fit. 3 of your own files stay as they are. 4 letters weren't read again and stay as they are.")
     }
 
+    @Test func aLaterLetterWithTheSameNewNameInTheSamePlaceStays() throws {
+        let f = try DomFixture()
+        try f.makeFolder("Car/Insurance")
+        let first = try filed(f, "Car/Kestrel", "A.pdf", suggested: "Car/Insurance", text: "A made-up letter")
+        _ = try filed(f, "Car/Kestrel", "B.pdf", suggested: "car/insurance", text: "Another made-up letter")
+        let elsewhere = try filed(f, "Car/Kestrel", "C.pdf", text: "A third made-up letter")
+
+        let list = FolderSort.list(try items(f, under: "Car"), folderPaths: try f.folder.folderPaths(), notRead: [])
+        #expect(list.proposals.map(\.id) == [first.id, elsewhere.id])
+        #expect(list.sameName == 1)
+        #expect(list.footer == "1 letter stays as it is because another gets the same name in the same place.")
+        #expect(SortList(sameName: 2).footer == "2 letters stay as they are because others get the same names in the same place.")
+    }
+
     @Test func aProposalStillHoldsOnlyWhileTheLetterIsUnchanged() throws {
         let f = try DomFixture()
         let details = try filed(f, "Car", "Scan.pdf", suggested: "Apartment")

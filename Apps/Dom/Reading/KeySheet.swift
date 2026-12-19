@@ -37,7 +37,22 @@ struct KeyPage: View {
     private var name: String { ReadingSettings.name(provider) }
     private var hasKey: Bool { model.readingChoice.keyState(provider) != .none }
 
+    /// With alternatives (first open) every button sits in the page, so none hides another at any text size; the sheet
+    /// keeps Save Key in the bar.
     var body: some View {
+        if alternatives.isEmpty {
+            page.domActionBar { primary }
+        } else {
+            page
+        }
+    }
+
+    private var primary: some View {
+        Button(hasKey ? "Read with \(name)" : "Save Key", action: save)
+            .disabled(!hasKey && typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 SheetHeader(eyebrow: "Online reading", title: Text(hasKey ? "Read with \(name)" : "Add your \(name) key"))
@@ -54,9 +69,16 @@ struct KeyPage: View {
                     line("creditcard", costLine)
                     line("key", "Your key stays in your iCloud Keychain. Remove it in Settings › Reading to stop.")
                 }
-                ForEach(alternatives, id: \.title) { alternative in
-                    Button(alternative.title, action: alternative.action)
-                        .buttonStyle(SecondaryButtonStyle(isMain: true))
+                if !alternatives.isEmpty {
+                    VStack(spacing: 12) {
+                        primary
+                            .buttonStyle(PrimaryButtonStyle())
+                            .keyboardShortcut(.defaultAction)
+                        ForEach(alternatives, id: \.title) { alternative in
+                            Button(alternative.title, action: alternative.action)
+                                .buttonStyle(SecondaryButtonStyle(isMain: true))
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 20)
@@ -66,10 +88,6 @@ struct KeyPage: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(DomTheme.paper)
-        .domActionBar {
-            Button(hasKey ? "Read with \(name)" : "Save Key", action: save)
-                .disabled(!hasKey && typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
     }
 
     private var appName: String { Flavor.current.appName }

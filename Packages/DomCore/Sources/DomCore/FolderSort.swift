@@ -22,8 +22,11 @@ public struct SortList: Equatable, Sendable {
     public var ownFiles = 0
     /// Letters not read again this time: they get no proposal and stay as they are.
     public var notRead = 0
+    /// Letters whose new name an earlier one in the list already takes in the same place: they stay as they are.
+    public var sameName = 0
 
-    /// "18 letters already fit. 3 of your own files stay as they are. 4 letters weren't read again and stay as they are."
+    /// "18 letters already fit. 3 of your own files stay as they are. 4 letters weren't read again and stay as they are.
+    /// 1 letter stays as it is because another gets the same name in the same place."
     public var footer: String {
         var lines: [String] = []
         if fitting > 0 { lines.append(fitting == 1 ? "1 letter already fits." : "\(fitting) letters already fit.") }
@@ -33,6 +36,13 @@ public struct SortList: Equatable, Sendable {
         if notRead > 0 {
             lines.append(
                 notRead == 1 ? "1 letter wasn't read again and stays as it is." : "\(notRead) letters weren't read again and stay as they are."
+            )
+        }
+        if sameName > 0 {
+            lines.append(
+                sameName == 1
+                    ? "1 letter stays as it is because another gets the same name in the same place."
+                    : "\(sameName) letters stay as they are because others get the same names in the same place."
             )
         }
         return lines.joined(separator: " ")
@@ -137,7 +147,8 @@ public enum FolderSort {
         )
     }
 
-    /// The list for these items after a run; letters in `notRead` get no proposal.
+    /// The list for these items after a run; letters in `notRead` get no proposal. A later letter given the same new name
+    /// in the same place as an earlier one stays, so Apply never meets its own clash.
     public static func list(_ items: [LibraryItem], folderPaths: [String], notRead: Set<DocumentID>) -> SortList {
         var list = SortList(ownFiles: ownFiles(items))
         for details in letters(items) {
@@ -150,6 +161,15 @@ public enum FolderSort {
             }
         }
         list.proposals.sort { ($0.fromFolder, $0.fromName) < ($1.fromFolder, $1.fromName) }
+        var places = Set<String>()
+        list.proposals.removeAll { proposal in
+            let place = (proposal.toFolder + "/" + proposal.toName).lowercased()
+            guard places.insert(place).inserted else {
+                list.sameName += 1
+                return true
+            }
+            return false
+        }
         return list
     }
 

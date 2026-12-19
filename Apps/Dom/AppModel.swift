@@ -658,7 +658,11 @@ final class AppModel {
         let live: ReaderState? = nil
         let isReader = false
         #endif
-        return ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
+        let line = ReaderLine.make(heartbeat: heartbeat, live: live, waiting: waiting, isReader: isReader, now: .now)
+        #if os(iOS)
+        if line?.kind == .neverSeen, phoneReader.canRead { return nil }
+        #endif
+        return line
     }
 
     /// What the cards know about the owner, for the Me page and search; worked out from `cards`, never stored.

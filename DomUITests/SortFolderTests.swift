@@ -2,7 +2,8 @@ import XCTest
 
 /// Sort this folder on a copy of `Fixture/Dom` with a made-up `reading.json` (Mistral) and the fake reader
 /// (`-DomReadingFake YES`, Dom Test only), so the network is never touched and no key is used: the two made-up Kestrel
-/// letters in `Car/Kestrel` are read again on this iPhone, one is unticked, Apply moves the other, Undo puts it back.
+/// letters in `Car/Kestrel` are read again on this iPhone. The fake reader gives both the same name, so the second stays;
+/// the first is unticked and ticked again, Apply moves it, Undo puts it back.
 final class SortFolderTests: XCTestCase {
     private static let policy = "2026-03-14 · Kestrel · Car insurance · Policy.pdf"
     private static let notice = "2026-06-02 · Kestrel · Car insurance · Premium notice.pdf"
@@ -52,14 +53,19 @@ final class SortFolderTests: XCTestCase {
         start.tap()
 
         let rows = app.switches.matching(identifier: "sort-row")
-        let listed = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
+        let listed = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: rows)
         wait(for: [listed], timeout: 60)
+        XCTAssertTrue(element("1 letter stays as it is because another gets the same name in the same place.").exists)
         XCTAssertEqual(try pdfs(in: "Car/Kestrel"), [Self.policy, Self.notice].sorted(), "Nothing moves before Apply")
         let apply = app.buttons["sort-apply"]
-        XCTAssertEqual(apply.label, "Apply 2")
+        XCTAssertEqual(apply.label, "Apply 1")
         screenshot("Sort list")
 
-        rows.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let tick = rows.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        tick.tap()
+        XCTAssertEqual(apply.label, "Apply 0")
+        XCTAssertFalse(apply.isEnabled)
+        tick.tap()
         XCTAssertEqual(apply.label, "Apply 1")
         apply.tap()
 

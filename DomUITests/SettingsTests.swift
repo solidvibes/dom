@@ -36,8 +36,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "The Lindenstr. 12 card's policy number is a rule")
         XCTAssertTrue((card.value as? String)?.contains("From your Lindenstr. 12 card") == true)
         screenshot("Settings")
-        scrollTo(element("Not seen yet"))
+        scrollTo(element("Topics for every employer"))
         XCTAssertTrue(element("Topics for every employer").exists)
+        scrollTo(element("Not seen yet"))
         XCTAssertTrue(element("Not seen yet").exists)
     }
 

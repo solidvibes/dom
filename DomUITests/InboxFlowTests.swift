@@ -535,7 +535,16 @@ final class InboxFlowTests: XCTestCase {
         screenshot("Document, read again")
     }
 
-    func testFiledLetterAlreadyWaitingToBeReadAgain() {
+    /// The fixture's request is weeks old, so it counts as stalled; asked a minute ago, it waits.
+    func testFiledLetterAlreadyWaitingToBeReadAgain() throws {
+        let file = folder.appending(path: ".dom/1c5856cebf11e176591b3ed92e453814679d7c4a9ee6aa62055cab673a84a278.json")
+        let asked = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))
+        let json = try String(contentsOf: file, encoding: .utf8)
+            .replacingOccurrences(of: #""readAgain" : "2026-11-29T08:00:00Z""#, with: #""readAgain" : "\#(asked)""#)
+        try Data(json.utf8).write(to: file)
+        app.terminate()
+        app.launch()
+
         openNorvikPayslip()
         XCTAssertTrue(element("Dom Test on your Mac hasn't been seen yet.").waitForExistence(timeout: 5))
         app.buttons["More"].tap()
