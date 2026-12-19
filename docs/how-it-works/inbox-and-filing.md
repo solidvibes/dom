@@ -93,7 +93,7 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **Not mine, keep it** saves at once: the letter stays and files like any other, with no reminder, never read for cards. It shows one muted line "For Jamie Muster", and its letter page's ⋯ menu has **It's for me**.
 
 ### What Dom read, under the letter
-**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P2 and P3).
+**Status:** Partly built (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`): the kept corrections and Search finding the summary's words are built (P2; `dom-folder.md`); the block and its sheets are planned (P3).
 - The letter page (iPhone and Mac) shows a block of what Dom read: From, Amount, Pay by ("Due" when there is nothing to pay), Pay to, IBAN (in groups of four), Reference, Object by, Appointment. A field Dom didn't find says "Not found" with **Add**. A field you changed says "You corrected this".
 - Tap a field to correct it in a small sheet (Save, Cancel). A changed Pay by, Due or Object by moves Dom's reminder when it is the date that reminder is for, and says "Reminder moved to 18 Dec". A changed appointment moves Dom's calendar event. A changed From renames the file, as Edit did. An IBAN that doesn't check out is refused: "This IBAN doesn't check out. Check it against the letter."
 - Your corrections are kept apart from what Dom reads and always win: Read again or another AI never undoes them, and a correction made on the iPhone shows at once, before the Mac has it. From, Amount and Due date leave Edit for this block; Edit keeps Type, Subject, Date and To do.

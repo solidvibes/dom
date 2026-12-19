@@ -10,7 +10,7 @@ public enum SearchMatch: Equatable, Sendable {
     case text(String)
 
     public enum DetailField: Equatable, Sendable {
-        case sender, senderFull, type, subject, toDo, paperCopyPlace, label
+        case sender, senderFull, type, subject, summary, toDo, paperCopyPlace, label
     }
 }
 
@@ -106,7 +106,7 @@ public struct SearchIndex: Sendable {
         guard let details else { return [] }
         let all: [(SearchMatch.DetailField, String?)] = [
             (.sender, details.sender), (.senderFull, details.senderFull), (.type, details.type), (.subject, details.subject),
-            (.toDo, details.toDo), (.paperCopyPlace, details.paperCopy?.place),
+            (.summary, details.summary), (.toDo, details.toDo), (.paperCopyPlace, details.paperCopy?.place),
         ]
         return all.compactMap { field, value in value.map { (field, $0) } } + (details.labels ?? []).map { (.label, $0) }
     }

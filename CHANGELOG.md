@@ -5,6 +5,7 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Search finds the words in a letter's summary.
 - With Mistral or Claude, Dom reads the whole bill in one go: the total with VAT, pay-by date, who to pay, IBAN, BIC, every number to quote and the last day to object, each checked against the letter.
 - The website's download buttons open Dom's App Store page for iPhone and Mac.
 - A letter that still isn't read after 15 minutes says why in plain words and offers Read again.

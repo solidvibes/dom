@@ -588,7 +588,7 @@ public actor Sorter {
         let step = FirstStep(first.path)
         log.info("\(details.id.short, privacy: .public) first step: \(step.rawValue, privacy: .public)")
         let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
-        let result: ReadResult
+        var result: ReadResult
         var answeredBy: String?
         if let asIs = first.path.asIs {
             result = AsIsReading.result(
@@ -617,6 +617,7 @@ public actor Sorter {
             answeredBy = model
         }
 
+        result = try corrected(result, for: details.id)
         var ready = details
         ready.state = .ready
         ready.needsLookReason = nil
@@ -640,6 +641,16 @@ public actor Sorter {
         reading = nil
         beat(read: true)
         try await finish(ready, at: url)
+    }
+
+    /// The owner's corrections laid over the answer, read right before the details are written, so one made while the
+    /// model was answering still counts. While the file is still coming from iCloud the letter is left for a later pass.
+    private func corrected(_ result: ReadResult, for id: DocumentID) throws -> ReadResult {
+        switch CorrectionStore(folder: folder).find(id) {
+        case .downloading: throw DetailsStore.WaitingForICloud(id: id)
+        case .none, .unreadable: return result
+        case .corrections(let corrections): return corrections.applied(to: result, today: Day(date: now()))
+        }
     }
 
     /// The saved text when there is one (the iPhone may have read the letter first), with its second reading when
@@ -952,7 +963,7 @@ public actor Sorter {
             answered.result, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: try await localModel(),
             firstStep: first.path.cardDoor == nil ? nil : first.number
         )
-        let result = RuleUpkeep.labelled(linked, by: answered.path)
+        let result = try corrected(RuleUpkeep.labelled(linked, by: answered.path), for: details.id)
 
         guard let before = try store.read(details.id) else { return }
         let oldSuggestion = before.suggestedFolder

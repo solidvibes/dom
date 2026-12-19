@@ -12,8 +12,12 @@ struct DetailsEditorTests {
         edit.subject = "  November "
         #expect(DetailsEditor.previewName(edit, addedAt: details.addedAt) == "2026-10-28 · Lichtwerke · Electricity bill · November.pdf")
         edit.documentDate = nil
-        edit.sender = " "
-        #expect(DetailsEditor.previewName(edit, addedAt: details.addedAt) == "\(Day(date: details.addedAt)) · Unknown · Electricity bill · November.pdf")
+        var unsigned = details
+        unsigned.sender = nil
+        var blank = DetailsEdit(unsigned)
+        blank.subject = "November"
+        blank.documentDate = nil
+        #expect(DetailsEditor.previewName(blank, addedAt: details.addedAt) == "\(Day(date: details.addedAt)) · Unknown · Electricity bill · November.pdf")
     }
 
     @Test func editingTheSubjectRenamesTheFile() throws {
@@ -22,7 +26,6 @@ struct DetailsEditorTests {
         let item = try #require(try f.library().inbox.first)
         var edit = DetailsEdit(details)
         edit.subject = "November"
-        edit.amount = Amount(minor: 8420, currency: "EUR")
 
         let saved = try DetailsEditor(folder: f.folder).save(edit, for: item)
         let renamed = "2026-10-28 · Lichtwerke · Electricity bill · November.pdf"
@@ -30,7 +33,6 @@ struct DetailsEditorTests {
         #expect(try f.names(in: "Inbox") == [renamed])
         let stored = try #require(try f.store.read(details.id))
         #expect(stored == saved)
-        #expect(stored.amount == Amount(minor: 8420, currency: "EUR"))
     }
 
     @Test func editingOnlyTheToDoKeepsTheName() throws {
@@ -39,7 +41,6 @@ struct DetailsEditorTests {
         let item = try #require(try f.library().inbox.first)
         var edit = DetailsEdit(try #require(item.details))
         edit.toDo = "Pay Lichtwerke €84.20"
-        edit.dueDate = Day(year: 2026, month: 11, day: 15)
 
         let saved = try DetailsEditor(folder: f.folder).save(edit, for: item)
         #expect(saved.fileName == "Power October.pdf")
@@ -190,10 +191,9 @@ struct DetailsEditorToDoSyncTests {
 
     @Test func changingTheToDoUpdatesBothAndStoresTheIDs() async throws {
         let f = try DomFixture()
-        let item = try Self.item(f)
+        let item = try Self.item(f, dueDate: Day(year: 2026, month: 11, day: 15))
         var edit = DetailsEdit(try #require(item.details))
         edit.toDo = "Pay Lichtwerke"
-        edit.dueDate = Day(year: 2026, month: 11, day: 15)
         let writer = FakeToDoWriter()
 
         let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer)
@@ -206,25 +206,36 @@ struct DetailsEditorToDoSyncTests {
         #expect(stored.toDo == "Pay Lichtwerke")
     }
 
-    @Test func clearingRemovesOnlyWhatDomMade() async throws {
+    @Test func clearingTheToDoRemovesOnlyTheReminderDomMade() async throws {
         let f = try DomFixture()
         let item = try Self.item(f, toDo: "Pay Lichtwerke", dueDate: Day(year: 2026, month: 11, day: 15), reminder: true)
         var edit = DetailsEdit(try #require(item.details))
         edit.toDo = nil
-        edit.dueDate = nil
         let writer = FakeToDoWriter()
 
         let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer)
-        #expect(writer.calls == ["removeReminder rem-1", "removeEvent evt-1"])
+        #expect(writer.calls == ["removeReminder rem-1", "updateEvent Due: Electricity bill from Lichtwerke"])
         let stored = try #require(try f.store.read(saved.details.id))
-        #expect(stored.reminder == nil && stored.calendarEvent == nil)
+        #expect(stored.reminder == nil)
+    }
+
+    @Test func removingThePayByDayRemovesOnlyTheEventDomMade() async throws {
+        let f = try DomFixture()
+        let item = try Self.item(f, toDo: "Pay Lichtwerke", dueDate: Day(year: 2026, month: 11, day: 15), reminder: true)
+        let writer = FakeToDoWriter()
+
+        let saved = try await DetailsEditor(folder: f.folder).correct(.dueDate(nil), for: item, syncing: writer)
+        #expect(writer.calls == ["updateReminder Pay Lichtwerke -", "removeEvent evt-1"])
+        let stored = try #require(try f.store.read(saved.details.id))
+        #expect(stored.dueDate == nil && stored.calendarEvent == nil)
+        #expect(CorrectionStore(folder: f.folder).read(stored.id).day(.dueDate) == .removed)
     }
 
     @Test func otherEditsTouchNothing() async throws {
         let f = try DomFixture()
         let item = try Self.item(f, toDo: "Pay Lichtwerke", dueDate: Day(year: 2026, month: 11, day: 15), reminder: true)
         var edit = DetailsEdit(try #require(item.details))
-        edit.amount = Amount(minor: 8420, currency: "EUR")
+        edit.subject = "November"
         let writer = FakeToDoWriter()
 
         _ = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer)
@@ -270,10 +281,11 @@ struct DetailsEditorToDoSyncTests {
         writer.calls = []
         let current = try #require(try f.library().inbox.first)
         var edit = DetailsEdit(try #require(current.details))
-        edit.dueDate = Day(year: 2026, month: 11, day: 20)
         edit.toDo = "Pay Lichtwerke soon"
         _ = try await editor.save(edit, for: current, syncing: writer)
         #expect(writer.calls == ["updateEvent Pay Lichtwerke soon"])
+        _ = try await editor.correct(.dueDate(Day(year: 2026, month: 11, day: 20)), for: try #require(try f.library().inbox.first), syncing: writer)
+        #expect(writer.calls == ["updateEvent Pay Lichtwerke soon", "updateEvent Pay Lichtwerke soon"])
         #expect(try f.store.read(off.id)?.reminder == nil)
 
         writer.calls = []
@@ -295,9 +307,7 @@ struct DetailsEditorToDoSyncTests {
 
         writer.calls = []
         let current = try #require(try f.library().inbox.first)
-        var edit = DetailsEdit(try #require(current.details))
-        edit.dueDate = Day(year: 2026, month: 11, day: 20)
-        _ = try await editor.save(edit, for: current, syncing: writer)
+        _ = try await editor.correct(.dueDate(Day(year: 2026, month: 11, day: 20)), for: current, syncing: writer)
         #expect(writer.calls == ["updateReminder Pay Lichtwerke 2026-11-20"])
         #expect(try f.store.read(off.id)?.calendarEvent == nil)
     }
@@ -763,11 +773,9 @@ struct AppointmentEditTests {
     @Test func editingTheDueDateClearsTheAppointmentAndTheEventTurnsAllDay() async throws {
         let f = try DomFixture()
         let item = try appointment(f, toDo: "Let the chimney sweep in")
-        var edit = DetailsEdit(try #require(item.details))
-        edit.dueDate = Day(year: 2026, month: 11, day: 19)
         let writer = FakeToDoWriter()
 
-        let saved = try await DetailsEditor(folder: f.folder).save(edit, for: item, syncing: writer, now: now)
+        let saved = try await DetailsEditor(folder: f.folder).correct(.dueDate(Day(year: 2026, month: 11, day: 19)), for: item, syncing: writer, now: now)
         #expect(saved.details.appointment == nil)
         #expect(try f.store.read(saved.details.id)?.appointment == nil)
         #expect(writer.calls == ["updateReminder Let the chimney sweep in 2026-11-19", "updateEvent Let the chimney sweep in"])
@@ -834,5 +842,119 @@ struct AppointmentEditTests {
         #expect(writer.calls.isEmpty)
         #expect(saved.details.reminder == ExternalItem(externalID: "rem-1"))
         #expect(saved.details.calendarEvent == ExternalItem(externalID: "evt-1"))
+    }
+}
+
+struct FieldCorrectionTests {
+    /// 31 Oct 2026, before the made-up days.
+    let now = Date(timeIntervalSince1970: 1_793_481_243)
+    static let window = Appointment(start: TimeOfDay(hour: 8, minute: 0)!, end: TimeOfDay(hour: 12, minute: 0)!)!
+    static let day = Day(year: 2026, month: 11, day: 18)!
+
+    func item(_ f: DomFixture, toDo: String? = "Pay Lichtwerke €84.20", dueDate: Day? = day, amount: Amount? = nil) throws -> LibraryItem {
+        var details = try f.document("Inbox", DomFixture.billName)
+        details.toDo = toDo
+        details.dueDate = dueDate
+        details.amount = amount
+        details.payment = .toPay
+        details.reminder = ExternalItem(externalID: "rem-1")
+        details.calendarEvent = ExternalItem(externalID: "evt-1")
+        try f.store.write(details)
+        return try #require(try f.library().inbox.first)
+    }
+
+    @Test func aCorrectedAppointmentMovesDomsEventToTheNewTimes() async throws {
+        let f = try DomFixture()
+        let writer = FakeToDoWriter()
+
+        let saved = try await DetailsEditor(folder: f.folder).correct(.appointment(Self.window), for: try item(f), syncing: writer, now: now)
+        #expect(saved.details.appointment == Self.window)
+        #expect(try f.store.read(saved.details.id)?.appointment == Self.window)
+        #expect(writer.items.map(\.appointment) == [Self.window, Self.window])
+        #expect(writer.calls.last == "updateEvent Pay Lichtwerke €84.20")
+    }
+
+    @Test func clearingTheAppointmentFallsBackToAnAllDayEvent() async throws {
+        let f = try DomFixture()
+        let editor = DetailsEditor(folder: f.folder)
+        let first = try await editor.correct(.appointment(Self.window), for: try item(f), syncing: FakeToDoWriter(), now: now)
+        let writer = FakeToDoWriter()
+
+        let saved = try await editor.correct(.appointment(nil), for: try #require(try f.library().inbox.first), syncing: writer, now: now.addingTimeInterval(60))
+        #expect(first.details.appointment != nil)
+        #expect(saved.details.appointment == nil)
+        #expect(writer.items.map(\.appointment) == [nil, nil])
+    }
+
+    @Test func aCorrectedFromRenamesTheFile() async throws {
+        let f = try DomFixture()
+        let saved = try await DetailsEditor(folder: f.folder).correct(.sender("Stadtwerke"), for: try item(f), syncing: FakeToDoWriter(), now: now)
+        let renamed = "2026-10-28 · Stadtwerke · Electricity bill · October.pdf"
+        #expect(saved.details.fileName == renamed)
+        #expect(try f.names(in: "Inbox") == [renamed])
+        #expect(CorrectionStore(folder: f.folder).read(saved.details.id).text(.sender) == .value("Stadtwerke"))
+    }
+
+    @Test func aCorrectedAmountWritesTheToDoAgainAndMovesNothingElse() async throws {
+        let f = try DomFixture()
+        let writer = FakeToDoWriter()
+        let saved = try await DetailsEditor(folder: f.folder).correct(.amount(Amount(minor: 4915, currency: "EUR")), for: try item(f), syncing: writer, now: now)
+        #expect(saved.details.toDo == "Pay Lichtwerke €49.15")
+        #expect(saved.details.amount == Amount(minor: 4915, currency: "EUR"))
+        #expect(writer.calls == ["updateReminder Pay Lichtwerke €49.15 2026-11-18", "updateEvent Pay Lichtwerke €49.15"])
+    }
+
+    @Test func anIBANWithABadChecksumIsRefusedAndNothingIsWritten() async throws {
+        let f = try DomFixture()
+        let item = try item(f)
+        let writer = FakeToDoWriter()
+
+        await #expect(throws: FieldCorrection.Invalid.iban) {
+            _ = try await DetailsEditor(folder: f.folder).correct(.iban("DE89 3704 0044 0532 0130 01"), for: item, syncing: writer, now: now)
+        }
+        #expect(CorrectionStore(folder: f.folder).find(item.details!.id) == .none)
+        #expect(try f.store.read(item.details!.id)?.paymentDetails == nil)
+    }
+
+    @Test func anIBANIsStoredWithoutSpacesInCapitals() async throws {
+        let f = try DomFixture()
+        let saved = try await DetailsEditor(folder: f.folder).correct(.iban(" de89 3704 0044 0532 0130 00 "), for: try item(f), syncing: FakeToDoWriter(), now: now)
+        #expect(saved.details.paymentDetails?.iban == "DE89370400440532013000")
+        #expect(try f.store.read(saved.details.id)?.paymentDetails?.iban == "DE89370400440532013000")
+    }
+
+    @Test func recipientAndReferenceAreCorrectable() async throws {
+        let f = try DomFixture()
+        let editor = DetailsEditor(folder: f.folder)
+        _ = try await editor.correct(.recipient("Lichtwerke GmbH"), for: try item(f), syncing: FakeToDoWriter(), now: now)
+        let saved = try await editor.correct(.reference("Rechnung 4711"), for: try #require(try f.library().inbox.first), syncing: FakeToDoWriter(), now: now.addingTimeInterval(1))
+        #expect(saved.details.paymentDetails?.recipient == "Lichtwerke GmbH")
+        #expect(saved.details.paymentDetails?.reference == "Rechnung 4711")
+    }
+
+    @Test func aCorrectedObjectByMovesTheReminderOfADecisionLetter() async throws {
+        let f = try DomFixture()
+        var details = try f.document("Inbox", DomFixture.billName)
+        details.dueDate = Self.day
+        details.objectBy = Self.day
+        details.toDo = LetterObjection.toDo
+        details.reminder = ExternalItem(externalID: "rem-1")
+        try f.store.write(details)
+        let writer = FakeToDoWriter()
+        let moved = Day(year: 2026, month: 11, day: 25)!
+
+        let saved = try await DetailsEditor(folder: f.folder).correct(.objectBy(moved), for: try #require(try f.library().inbox.first), syncing: writer, now: now)
+        #expect(saved.details.objectBy == moved)
+        #expect(saved.details.dueDate == moved)
+        #expect(writer.calls.first == "updateReminder \(LetterObjection.toDo) 2026-11-25")
+    }
+
+    @Test func aBillsReminderStaysWhenOnlyTheObjectByDayChanges() async throws {
+        let f = try DomFixture()
+        let writer = FakeToDoWriter()
+        let saved = try await DetailsEditor(folder: f.folder).correct(.objectBy(Day(year: 2026, month: 12, day: 30)), for: try item(f), syncing: writer, now: now)
+        #expect(saved.details.objectBy == Day(year: 2026, month: 12, day: 30))
+        #expect(saved.details.dueDate == Self.day)
+        #expect(writer.calls.isEmpty)
     }
 }

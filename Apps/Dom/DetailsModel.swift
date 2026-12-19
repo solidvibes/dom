@@ -22,7 +22,7 @@ final class DetailsModel {
     /// Saves the edit; a changed to-do or due date also updates the reminder and event Dom made.
     func save(_ edit: DetailsEdit, for item: LibraryItem) async {
         guard let folder = app.folder, let details = item.details else { return }
-        if edit.toDo != details.toDo || edit.dueDate != details.dueDate {
+        if edit.toDo != details.toDo {
             await askForToDoAccess()
         }
         do {

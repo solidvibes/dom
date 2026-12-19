@@ -1,13 +1,13 @@
 import Foundation
 
-/// The details the owner can change on the Document screen. Text is trimmed; empty means not set.
+/// The details the owner can change in Edit: type, subject, date and to-do. Text is trimmed; empty means not set.
+/// From, amount and the days are corrected one at a time (`DetailsEditor.correct`). The sender is carried only to
+/// show the file's name while editing.
 public struct DetailsEdit: Equatable, Sendable {
-    public var sender: String?
+    public let sender: String?
     public var type: String?
     public var subject: String?
     public var documentDate: Day?
-    public var amount: Amount?
-    public var dueDate: Day?
     public var toDo: String?
 
     public init(_ details: DocumentDetails) {
@@ -15,23 +15,14 @@ public struct DetailsEdit: Equatable, Sendable {
         type = details.type
         subject = details.subject
         documentDate = details.documentDate
-        amount = details.amount
-        dueDate = details.dueDate
         toDo = details.toDo
     }
 
-    func applied(to details: DocumentDetails, today: Day) -> DocumentDetails {
+    func applied(to details: DocumentDetails) -> DocumentDetails {
         var details = details
-        details.sender = Self.clean(sender)
         details.type = Self.clean(type)
         details.subject = Self.clean(subject)
         details.documentDate = documentDate
-        details.amount = amount
-        if dueDate != details.dueDate {
-            // The times belonged to the old day; the letter falls back to an all-day event.
-            details.appointment = nil
-        }
-        details.dueDate = dueDate
         details.toDo = Self.clean(toDo)
         return details
     }
@@ -74,7 +65,15 @@ public struct DetailsEditor {
         _ edit: DetailsEdit, for item: LibraryItem, syncing writer: some ToDoSyncing, now: Date = .now
     ) async throws -> Saved {
         let (previous, saved) = try write(edit, for: item, now: now)
-        guard previous.toDo != saved.toDo || previous.dueDate != saved.dueDate else { return Saved(details: saved, toDoFailed: false) }
+        return try await syncToDos(from: previous, to: saved, syncing: writer, now: now)
+    }
+
+    /// When the to-do, due date or appointment changed, updates or removes the reminder and event Dom made.
+    private func syncToDos(
+        from previous: DocumentDetails, to saved: DocumentDetails, syncing writer: some ToDoSyncing, now: Date
+    ) async throws -> Saved {
+        guard previous.toDo != saved.toDo || previous.dueDate != saved.dueDate || previous.appointment != saved.appointment
+        else { return Saved(details: saved, toDoFailed: false) }
 
         var updated = saved
         var failed = false
@@ -269,9 +268,14 @@ public struct DetailsEditor {
     private func write(_ edit: DetailsEdit, for item: LibraryItem, now: Date) throws -> (previous: DocumentDetails, saved: DocumentDetails) {
         guard let original = item.details, original.state != .reading else { throw FilerError.notADomDocument }
         let current = try store.read(original.id) ?? original
-        var updated = edit.applied(to: current, today: Day(date: now))
+        return (current, try persist(edit.applied(to: current), replacing: current, item: item))
+    }
+
+    /// Writes the details, renaming the file when its name parts changed.
+    private func persist(_ details: DocumentDetails, replacing current: DocumentDetails, item: LibraryItem) throws -> DocumentDetails {
+        var updated = details
         try store.write(updated)
-        let newName = Self.previewName(edit, addedAt: current.addedAt)
+        let newName = Self.previewName(DetailsEdit(updated), addedAt: current.addedAt)
         if newName != Self.previewName(DetailsEdit(current), addedAt: current.addedAt), newName != item.fileName {
             let item = LibraryItem(
                 url: item.url, folder: item.folder, fileName: item.fileName, isPlaceholder: item.isPlaceholder, details: updated
@@ -279,7 +283,24 @@ public struct DetailsEditor {
             updated.fileName = try Filer(folder: folder).rename(item, to: newName)
             updated.folder = item.folder
         }
-        return (current, updated)
+        return updated
+    }
+
+    /// The owner corrects one field of a read letter: kept in `.dom/corrections/<id>.json` (so Read again and another
+    /// AI never undo it) and written to the details at once, so search, Upcoming and the GiroCode follow. A changed
+    /// From renames the file as Edit does; a changed pay-by day, due day, object-by day or appointment moves Dom's own
+    /// reminder and event (only when that is what they are for). An IBAN that fails its checksum is refused.
+    public func correct(
+        _ change: FieldCorrection, for item: LibraryItem, syncing writer: some ToDoSyncing, now: Date = .now
+    ) async throws -> Saved {
+        guard let original = item.details, original.state != .reading else { throw FilerError.notADomDocument }
+        let value = try change.stored()
+        let corrections = CorrectionStore(folder: folder)
+        try corrections.set(change.name, to: value, for: original.id, at: now)
+        let current = try store.read(original.id) ?? original
+        let corrected = corrections.read(original.id).applied(to: current, today: Day(date: now))
+        let saved = try persist(corrected, replacing: current, item: item)
+        return try await syncToDos(from: current, to: saved, syncing: writer, now: now)
     }
 
     /// Removes one label (labels come only from Dom Sorter; the owner can remove them). Saved at once.
@@ -433,6 +454,57 @@ public struct DetailsEditor {
         guard var details = try store.read(id) else { return }
         details.paperCopy = paperCopy
         try store.write(details)
+    }
+}
+
+/// One field the owner corrects under the scan.
+public enum FieldCorrection: Equatable, Sendable {
+    case sender(String?)
+    case amount(Amount?)
+    /// Pay by, or Due on a letter with nothing to pay.
+    case dueDate(Day?)
+    case objectBy(Day?)
+    case recipient(String?)
+    case iban(String?)
+    case reference(String?)
+    case appointment(Appointment?)
+
+    public enum Invalid: Error, Equatable {
+        /// The IBAN doesn't pass its checksum.
+        case iban
+    }
+
+    var name: Corrections.Name {
+        switch self {
+        case .sender: .sender
+        case .amount: .amount
+        case .dueDate: .dueDate
+        case .objectBy: .objectBy
+        case .recipient: .recipient
+        case .iban: .iban
+        case .reference: .reference
+        case .appointment: .appointment
+        }
+    }
+
+    /// An IBAN is stored without spaces, in capitals; text is cleaned to one line; empty means removed.
+    func stored() throws -> JSONValue {
+        func text(_ value: String?, cap: Int) -> JSONValue {
+            let cleaned = (value ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return cleaned.isEmpty ? .null : .string(String(cleaned.prefix(cap)))
+        }
+        switch self {
+        case .sender(let value): return text(value, cap: 40)
+        case .recipient(let value): return text(value, cap: GiroCode.maxName)
+        case .reference(let value): return text(value, cap: GiroCode.maxReference)
+        case .iban(let value):
+            let iban = (value ?? "").filter { !$0.isWhitespace }.uppercased()
+            guard iban.isEmpty || LetterPayment.isValidIBAN(iban) else { throw Invalid.iban }
+            return iban.isEmpty ? .null : .string(iban)
+        case .amount(let value): return value.map(Corrections.json) ?? .null
+        case .dueDate(let value), .objectBy(let value): return value.map(Corrections.json) ?? .null
+        case .appointment(let value): return value.map(Corrections.json) ?? .null
+        }
     }
 }
 

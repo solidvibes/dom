@@ -217,12 +217,12 @@ New fields, only when `readsEverything`:
 - [x] 7. Golden letter and tests; `swift test`.
 
 ### P2 — Corrections · risk: none new (owner data, local files) · size: ~9 files
-1. `Corrections` and `CorrectionStore` with merge; tests for conflicts, a broken file, `.downloading`.
-2. Overlay on `ReadResult`; to-do and appointment rules; tests.
-3. Sorter and `ReadAgainUpdate` apply it in the re-read right before the write, then `finish`; the claimed iPhone read too; tests that Read again keeps a corrected amount, IBAN and pay-by, that a correction written before a first read lands in its reminder, and that one written after the read started still wins.
-4. `DetailsEditor.correct` (appointment and its event included; From renames); Edit drops From, Amount and Due date; reminder moves through the existing path; tests.
-5. `summary` in `SearchIndex`; test.
-6. Amend the `appointment` line in `.agents/skills/dom-folder/SKILL.md`.
+- [x] 1. `Corrections` and `CorrectionStore` with merge; tests for conflicts, a broken file, `.downloading`.
+- [x] 2. Overlay on `ReadResult`; to-do and appointment rules; tests.
+- [x] 3. Sorter and `ReadAgainUpdate` apply it in the re-read right before the write, then `finish`; the claimed iPhone read too; tests that Read again keeps a corrected amount, IBAN and pay-by, that a correction written before a first read lands in its reminder, and that one written after the read started still wins.
+- [x] 4. `DetailsEditor.correct` (appointment and its event included; From renames); Edit drops From, Amount and Due date; reminder moves through the existing path; tests.
+- [x] 5. `summary` in `SearchIndex`; test.
+- [x] 6. Amend the `appointment` line in `.agents/skills/dom-folder/SKILL.md`.
 
 ### P3 — Fields under the scan · risk: none · size: ~9 files
 1. `ReadFieldsSection` with the rows and empty states; labels and values read as one VoiceOver element ("Pay by, 18 December 2026, you corrected this"); Add and the row tap are buttons ≥ 44 pt.
@@ -289,6 +289,10 @@ New fields, only when `readsEverything`:
 - P1: the new fields are required in the schema but a missing one in the answer is left empty, never a retry (the old fields stay required), so old recorded answers and fakes still read.
 - P1: an online answer's `payTo` isn't defaulted to the sender; a failing one leaves the GiroCode off until P2/P3 let the owner add it. Payment details are kept when any of IBAN, BIC, pay to, reference or direct debit checks out.
 - P1: the made-up register fee bill lives in `GoldenLetterTests` (not the live eval list), and the local request snapshot is `GoldenAnswers/local request.txt` (already excluded from the test target).
+- P2: the corrections are laid over the `ReadResult` before `ReadAgainUpdate` runs, not inside it; the same moment (right before the write), one place for the first read and Read again. A corrections file still coming from iCloud throws `DetailsStore.WaitingForICloud` there, after the model call, so the letter shows as syncing and is read on a later pass.
+- P2: one rule set (`Corrections.applied(to: CorrectableFields)`) serves the details and a `ReadResult`, so the display overlay also writes a "Pay …" to-do again when sender or amount is corrected. A removed sender in a read keeps the model's (a read always has one). A corrected IBAN also drops the BIC read with the old one. A corrected appointment survives a corrected pay-by day only when it is newer; a corrected object-by never replaces a corrected pay-by (including a removed one).
+- P2: `DetailsEdit` keeps `sender` read-only (for the live file name) and drops amount and due date. Until P3's block lands, the app's Edit has no From, Amount or Due date field; the file's name now comes from the saved details, so an Edit never renames back an older From.
+- P2: `SearchMatch.DetailField` gets `.summary` ("Summary"); the label is in `SearchView`.
 
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."
