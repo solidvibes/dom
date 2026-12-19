@@ -251,7 +251,7 @@ struct ExplainSheet: View {
 
     private static func next(for error: ExplainError) -> Next {
         switch error {
-        case .offline, .timeout, .busy, .claudeDown, .noAnswer, .failed: .tryAgain
+        case .offline, .timeout, .busy, .claudeDown, .noAnswer, .failed, .keyLocked: .tryAgain
         case .keyRefused, .keyNotAllowed: .openSettings
         case .noCredit, .refused, .tooLong: .close
         }
@@ -260,6 +260,11 @@ struct ExplainSheet: View {
     static func text(for error: ExplainError) -> String {
         switch error {
         case .offline: "No internet connection. Try again when you're online."
+        #if os(macOS)
+        case .keyLocked: "Unlock your Mac to use this."
+        #else
+        case .keyLocked: "Unlock your iPhone to use this."
+        #endif
         case .keyRefused, .keyNotAllowed: "Claude didn't accept your key. Check it in Settings › Explain letters."
         case .noCredit: "Your Claude credit has run out. Add credit at console.anthropic.com."
         case .busy, .claudeDown, .timeout: "Claude is busy right now. Try again in a minute."

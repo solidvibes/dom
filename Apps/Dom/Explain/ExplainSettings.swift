@@ -6,7 +6,7 @@ import SwiftUI
 struct ExplainSettings: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
-    @State private var problem: ClaudeKey.Problem?
+    @State private var problem: ProviderKey.Problem?
     @State private var isRemoving = false
 
     private static let keysPage = URL(string: "https://console.anthropic.com/settings/keys")!
@@ -100,7 +100,7 @@ struct ExplainSettings: View {
         if problem == nil { typed = "" }
     }
 
-    private static func text(for problem: ClaudeKey.Problem) -> String {
+    private static func text(for problem: ProviderKey.Problem) -> String {
         switch problem {
         case .notAKey: "That doesn't look like a Claude key. It starts with sk-ant-."
         case .adminKey: "That's an admin key. Create a normal API key instead."

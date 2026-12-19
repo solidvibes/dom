@@ -215,12 +215,12 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 7. Checks: fast; full before merge.
 
 ### P2 — Online readers and keys · risk: sends data to another service, secrets
-1. `OnlineMessages` + `OnlineSchema.strict` + enum cap; tests (made-up letters only).
-2. `OnlineReader` with key lookup (key / none / locked); never logs.
-3. `URLProtocol` test: key only in the auth header, body only messages and schema.
-4. `ProviderKey` (rename + Mistral + locked); Explain call sites.
-5. `guards.sh`, `AGENTS.md` principle, concurrency rule.
-6. Checks: changed (`-only-testing:DomUITests/ExplainTests`); full before merge.
+- [x] 1. `OnlineMessages` + `OnlineSchema.strict` + enum cap; tests (made-up letters only).
+- [x] 2. `OnlineReader` with key lookup (key / none / locked); never logs.
+- [x] 3. `URLProtocol` test: key only in the auth header, body only messages and schema.
+- [x] 4. `ProviderKey` (rename + Mistral + locked); Explain call sites.
+- [x] 5. `guards.sh`, `AGENTS.md` principle, concurrency rule.
+- [ ] 6. Checks: changed (`-only-testing:DomUITests/ExplainTests`); full before merge.
 
 ### P3 — Apple's AI · risk: none (on device)
 1. `ReadingBudget`, budgeted `ReadingRequest` with whole-prompt measuring; tests.
@@ -327,6 +327,16 @@ P1 (coder's calls, file formats as in decisions 4 and 5):
 - The rename hook is two steps, so an excluded folder is never off the list: `ReadingChoiceStore.addRenamed` before the move (throws only while the file is still coming from iCloud, which stops the rename), `removeRenamed` after. Renaming Health keeps Health on the list as well, so the health words keep applying ("even if renamed"); Settings shows it missing until the person removes it.
 - The gate spells umlauts out (`ä` → `ae`, `ß` → `ss`) instead of dropping the dots, so "Ärztin" and "Aerztin" both match, and also checks the form with the dots dropped ("Fuhrerschein", review fix); it also joins words split by a hyphen at a line end and collapses white space ("residence\npermit"). `OnlineGate.check` takes the certain walk's folder as input (`Doors` is in `DomSorting`); P5a passes `Doors.certain(text:).path.folder`.
 - `ReaderState.needsKey` also needed an Inbox line (`ReaderLineView`, exhaustive switch): "The chosen AI needs your key on <Mac>. Add it in Settings there." P7 may reword it.
+
+P2 (coder's calls):
+- **Owner check, Mistral model:** pinned `mistral-medium-3-5` (Mistral Medium 3.5, 26.04), the newest Mistral Medium on Mistral's models page on 2026-12-16. Its id is versioned but not date-stamped (no dated Medium id is newer than the retired `mistral-medium-2508`). Mistral lists it as deprecated since 2026-10-31, retiring 2027-04-30, with Mistral Large 4 (26.10) as its replacement; Large 4's API id wasn't shown. Moving to Large 4 changes cost and quality, so it's the owner's call before release; it is one constant (`MistralMessages.model`).
+- `OnlineSchema.maxEnum` stays 100: neither Mistral's structured-output page nor the Anthropic docs name an enum limit.
+- `OnlineReaderError` has two more cases: `noAnswer` (a refusal, empty or unreadable answer: a failed answer, counts as an attempt) and `failed(status:)` (any other status, a redirect, an unknown network error). Cancellation comes back as `CancellationError`. P5a maps both like a bad answer.
+- `KeyLookup` lives in `DomCore` (`KeyLookup.swift`), not `DomSorting`: the app's `ProviderKey` returns it on iOS, where `DomSorting` isn't linked until P6a. Its description names only the case, never the key.
+- Mistral requests also send `max_tokens: 4096` (as Claude's), so a runaway answer can't cost more. Mistral's content may come as text chunks; they're joined.
+- Mistral key check also refuses a Claude key (`sk-ant-…`), so an Anthropic key is never sent to Mistral. `hasKey` counts a key on a locked device as saved.
+- Explain: a locked device is a new `ExplainError.keyLocked` ("Unlock your iPhone to use this.", on the Mac "Unlock your Mac to use this.", Try Again).
+- Both readers refuse redirects (`NoRedirects`, now shared with `OllamaClient`), so a key never follows one. `installedModels()` returns the reader's Dom id only while a key can be read.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

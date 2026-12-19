@@ -42,7 +42,7 @@ final class ExplainModel {
     private(set) var answers: [DocumentID: Answer] = [:]
     private(set) var isSending = false
     @ObservationIgnored private let explainer: any LetterExplaining
-    @ObservationIgnored private let key: ClaudeKey
+    @ObservationIgnored private let key: ProviderKey
     /// The cleaned letter the owner confirmed, kept for Try Again.
     @ObservationIgnored private var attempt: (id: DocumentID, attempt: ExplainAttempt)?
     @ObservationIgnored private var sending: Task<Result<String, ExplainError>, Never>?
@@ -54,20 +54,20 @@ final class ExplainModel {
         #if DOM_TEST
         if FakeExplainer.isOn {
             explainer = FakeExplainer()
-            key = .fake
+            key = .fakeClaude
             if UserDefaults.standard.bool(forKey: "DomExplainNoKey") { key.remove() } else { try? key.save(FakeExplainer.key) }
         } else {
             explainer = ClaudeClient()
-            key = ClaudeKey()
+            key = .claude
         }
         #else
         explainer = ClaudeClient()
-        key = ClaudeKey()
+        key = .claude
         #endif
         hasKey = key.hasKey
     }
 
-    func saveKey(_ typed: String) -> ClaudeKey.Problem? {
+    func saveKey(_ typed: String) -> ProviderKey.Problem? {
         do {
             try key.save(typed)
         } catch {
@@ -136,7 +136,12 @@ final class ExplainModel {
 
     private func send() async -> Outcome {
         guard !isSending, let current = attempt else { return .cancelled }
-        guard let key = key.read() else { return .failed(.keyRefused) }
+        let key: String
+        switch self.key.read() {
+        case .key(let saved): key = saved
+        case .none: return .failed(.keyRefused)
+        case .locked: return .failed(.keyLocked)
+        }
         isSending = true
         defer { isSending = false }
         let explainer = explainer

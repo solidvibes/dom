@@ -10,6 +10,8 @@ public enum ExplainError: Error, Equatable, Sendable {
     case offline
     case timeout
     case keyRefused
+    /// The device is locked, so the key in the Keychain can't be read yet.
+    case keyLocked
     case keyNotAllowed
     case noCredit
     case busy

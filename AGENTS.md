@@ -113,7 +113,7 @@ Every page is made with the `visual` skill: it holds the method and the look. A 
 - No comments unless the logic isn't self-evident.
 - Never log secrets, tokens or personal data. Never put credentials in the code.
 - Never log file names, document text or amounts; only short IDs.
-- Only `ClaudeClient` sends anything to a server outside my devices; it sends only a `CleanedLetter` I confirmed (guard 4 in `scripts/guards.sh`).
+- Only `ClaudeClient` (one cleaned letter I confirmed) and the online readers in `OnlineReader.swift` (a letter's saved text, only for allowed folders, only with my own key) send anything to a server outside my devices (guard 4 in `scripts/guards.sh`).
 
 ## Factory
 
