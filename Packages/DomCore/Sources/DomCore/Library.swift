@@ -58,7 +58,8 @@ public struct LabelUse: Hashable, Identifiable, Sendable {
 /// by folder and name, then by name in any folder (a move in Finder or Files keeps the name). Dom Sorter fixes
 /// the rest (`PathUpkeep`). Folders are read down to 3 levels; files deeper aren't listed. Card files aren't letters
 /// and are left out.
-/// A refresh re-reads only details files whose modification date changed.
+/// A refresh re-reads only details files whose modification date changed. The owner's corrections
+/// (`.dom/corrections/`) are laid over every letter's details, so a correction shows at once, before the reader has it.
 public struct Library: Sendable {
     public let folder: DomFolder
     public private(set) var items: [LibraryItem] = []
@@ -75,13 +76,24 @@ public struct Library: Sendable {
     }
 
     private var cache: [String: Cached] = [:]
+    private var correctionsCache: [String: CachedCorrections] = [:]
+
+    /// What the owner corrected, by letter, for the letters that have corrections.
+    public private(set) var corrections: [DocumentID: Corrections] = [:]
+
+    private struct CachedCorrections: Sendable {
+        let signature: [String]
+        let corrections: Corrections
+    }
 
     public init(folder: DomFolder) {
         self.folder = folder
     }
 
     public mutating func refresh() throws {
-        let details = try loadDetails()
+        let today = Day(date: .now)
+        loadCorrections()
+        let details = try loadDetails().map { corrections[$0.id]?.applied(to: $0, today: today) ?? $0 }
         folderNames = try folder.folderNames()
         folderPaths = try folder.folderPaths()
         let cards = CardStore.cardFiles(in: folder)
@@ -223,5 +235,33 @@ public struct Library: Sendable {
         }
         cache = fresh
         return fresh.values.compactMap(\.details)
+    }
+
+    /// Reads the corrections files that changed since the last refresh, a letter's copies and conflict versions
+    /// included. One still coming from iCloud is left out until a later refresh.
+    private mutating func loadCorrections() {
+        let directory = folder.correctionsFolder
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
+        var signatures: [DocumentID: [String]] = [:]
+        for name in names where name.hasSuffix(".json") {
+            guard let id = DocumentID(hex: String(name.prefix(while: { $0 != " " && $0 != "." }))) else { continue }
+            let modified = (try? directory.appending(path: name).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+            signatures[id, default: []].append("\(name) \(modified?.timeIntervalSince1970 ?? 0)")
+        }
+        let store = CorrectionStore(folder: folder)
+        var freshCache: [String: CachedCorrections] = [:]
+        var fresh: [DocumentID: Corrections] = [:]
+        for (id, signature) in signatures {
+            let sorted = signature.sorted()
+            if let cached = correctionsCache[id.hex], cached.signature == sorted {
+                freshCache[id.hex] = cached
+                fresh[id] = cached.corrections
+            } else if case .corrections(let found) = store.find(id) {
+                freshCache[id.hex] = CachedCorrections(signature: sorted, corrections: found)
+                fresh[id] = found
+            }
+        }
+        correctionsCache = freshCache
+        corrections = fresh
     }
 }

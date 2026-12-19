@@ -19,13 +19,17 @@ final class ScanSession {
     var step: Step?
     /// Letters saved in this batch.
     private(set) var letters = 0
+    /// The letter just saved: its fields show under "Letter saved" once this iPhone has read it.
+    private(set) var savedID: DocumentID?
 
     func begin() {
         letters = 0
+        savedID = nil
         step = .scanning
     }
 
     func nextLetter() {
+        savedID = nil
         step = .scanning
     }
 
@@ -42,12 +46,13 @@ final class ScanSession {
         step = .saving
         let pages = scan.pageCount
         let name = InboxWriter.scanName(at: .now)
-        let saved = await Task.detached {
-            (try? InboxWriter.write(named: name, into: folder, { url in
+        let landed = await Task.detached {
+            try? InboxWriter.write(named: name, into: folder, { url in
                 try ImageToPDF.makePDF(pageCount: pages, quality: Self.jpegQuality, to: url) { scan.imageOfPage(at: $0).cgImage }
-            }, beforeMove: { claim?($0) })) != nil
+            }, beforeMove: { claim?($0) })
         }.value
-        if saved {
+        if let landed {
+            savedID = try? DocumentID.of(fileAt: landed)
             letters += 1
             step = .saved(pages: pages)
             AccessibilityNotification.Announcement("Letter \(letters) saved").post()

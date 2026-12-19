@@ -145,6 +145,27 @@ struct LibraryTests {
         #expect(library.missing.map(\.id) == [stale.id])
     }
 
+    @Test func correctionsAreLaidOverTheDetailsAndFollowChanges() throws {
+        let f = try DomFixture()
+        var details = try f.document("Inbox", DomFixture.billName)
+        details.amount = Amount(minor: 4130, currency: "EUR")
+        try f.store.write(details)
+        var library = try f.library()
+        #expect(library.items.first?.details?.amount == Amount(minor: 4130, currency: "EUR"))
+        #expect(library.corrections.isEmpty)
+
+        let store = CorrectionStore(folder: f.folder)
+        try store.set(.amount, to: Corrections.json(Amount(minor: 4915, currency: "EUR")), for: details.id)
+        try library.refresh()
+        #expect(library.items.first?.details?.amount == Amount(minor: 4915, currency: "EUR"))
+        #expect(library.corrections[details.id]?.amount() == .value(Amount(minor: 4915, currency: "EUR")))
+        #expect(try f.store.read(details.id)?.amount == Amount(minor: 4130, currency: "EUR"), "The details file is only changed by the apps' own write")
+
+        try store.set(.amount, to: .null, for: details.id, at: Date.now.addingTimeInterval(5))
+        try library.refresh()
+        #expect(library.items.first?.details?.amount == nil)
+    }
+
     @Test func refreshPicksUpChangedDetails() throws {
         let f = try DomFixture()
         var details = try f.document("Inbox", DomFixture.billName)

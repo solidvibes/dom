@@ -41,6 +41,43 @@ final class DetailsModel {
         await app.refresh()
     }
 
+    /// What a correction under the scan did: whether it is saved, and the new day when Dom's reminder moved with it.
+    struct CorrectionOutcome: Equatable {
+        var saved: Bool
+        var reminderMovedTo: Day?
+    }
+
+    /// One field corrected under the scan: kept apart from what Dom reads, written to the details at once, and a
+    /// changed day, time or From moves what Dom made (reminder, event, file name).
+    func correct(_ change: FieldCorrection, for item: LibraryItem) async -> CorrectionOutcome {
+        guard let folder = app.folder, let details = item.details else { return CorrectionOutcome(saved: false) }
+        switch change {
+        case .dueDate, .objectBy, .appointment: await askForToDoAccess()
+        default: break
+        }
+        var outcome = CorrectionOutcome(saved: false)
+        do {
+            let saved = try await DetailsEditor(folder: folder).correct(change, for: item, syncing: toDoSync)
+            outcome.saved = true
+            if saved.toDoFailed {
+                app.notice = Notice(
+                    title: "Saved, but the reminder didn't change",
+                    message: "\(Flavor.current.appName) couldn't update the reminder or calendar event. Turn the switch off and on again to retry."
+                )
+            } else if saved.details.reminder != nil, saved.details.dueDate != details.dueDate {
+                outcome.reminderMovedTo = saved.details.dueDate
+            }
+        } catch is DetailsStore.WaitingForICloud {
+            app.notice = .waitingForICloud
+        } catch CorrectionStoreError.waitingForICloud {
+            app.notice = .waitingForICloud
+        } catch {
+            app.notice = Notice(title: "Couldn't save your correction", message: "Pull down to refresh, then try again.")
+        }
+        await app.refresh()
+        return outcome
+    }
+
     /// Saved at once. To pay makes sure there is a to-do and a reminder, Paid turns Dom's reminder off.
     func setPayment(_ mark: PaymentMark?, for item: LibraryItem) async {
         guard let folder = app.folder, let details = item.details else { return }

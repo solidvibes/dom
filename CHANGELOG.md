@@ -5,6 +5,10 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- A letter shows "What Dom read": From, amount, pay-by day, who to pay, IBAN, reference, last day to object and appointment; tap one to correct it or add what Dom missed, and a corrected day moves Dom's reminder.
+- Your corrections stay when Dom reads a letter again or you change the AI.
+- Right after a scan, when your iPhone reads the letter, "Letter saved" shows what Dom read so you can check it before the next one.
+- A letter's one-line summary shows under its type on the letter page.
 - Search finds the words in a letter's summary.
 - With Mistral or Claude, Dom reads the whole bill in one go: the total with VAT, pay-by date, who to pay, IBAN, BIC, every number to quote and the last day to object, each checked against the letter.
 - The website's download buttons open Dom's App Store page for iPhone and Mac.

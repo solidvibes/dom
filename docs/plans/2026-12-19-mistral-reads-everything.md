@@ -225,11 +225,11 @@ New fields, only when `readsEverything`:
 - [x] 6. Amend the `appointment` line in `.agents/skills/dom-folder/SKILL.md`.
 
 ### P3 — Fields under the scan · risk: none · size: ~9 files
-1. `ReadFieldsSection` with the rows and empty states; labels and values read as one VoiceOver element ("Pay by, 18 December 2026, you corrected this"); Add and the row tap are buttons ≥ 44 pt.
-2. `CorrectFieldSheet` per field kind; Save disabled until valid; IBAN checksum message "This IBAN doesn't check out. Check it against the letter."
-3. Letter page: block above Payment; Details and Edit keep Type, Subject, Date (and To do); summary on the card; Payment section, GiroCode and Inbox chips read through the overlay.
-4. Letter saved screen: reading state, then the block for the letter just saved.
-5. UI test on a fixture bill; screens doc.
+- [x] 1. `ReadFieldsSection` with the rows and empty states; labels and values read as one VoiceOver element ("Pay by, 18 December 2026, you corrected this"); Add and the row tap are buttons ≥ 44 pt.
+- [x] 2. `CorrectFieldSheet` per field kind; Save disabled until valid; IBAN checksum message "This IBAN doesn't check out. Check it against the letter."
+- [x] 3. Letter page: block above Payment; Details and Edit keep Type, Subject, Date (and To do); summary on the card; Payment section, GiroCode and Inbox chips read through the overlay.
+- [x] 4. Letter saved screen: reading state, then the block for the letter just saved.
+- [x] 5. UI test on a fixture bill; screens doc.
 
 ### P4a — First open (Mac and iPhone) · risk: sends data (Mistral first), secrets (key page words) · size: ~8 files
 1. `ReadingSetupView`: order, selection, words; Continue on Mistral → key page; nothing chosen before Save Key.
@@ -293,6 +293,11 @@ New fields, only when `readsEverything`:
 - P2: one rule set (`Corrections.applied(to: CorrectableFields)`) serves the details and a `ReadResult`, so the display overlay also writes a "Pay …" to-do again when sender or amount is corrected. A removed sender in a read keeps the model's (a read always has one). A corrected IBAN also drops the BIC read with the old one. A corrected appointment survives a corrected pay-by day only when it is newer; a corrected object-by never replaces a corrected pay-by (including a removed one).
 - P2: `DetailsEdit` keeps `sender` read-only (for the live file name) and drops amount and due date. Until P3's block lands, the app's Edit has no From, Amount or Due date field; the file's name now comes from the saved details, so an Edit never renames back an older From.
 - P2: `SearchMatch.DetailField` gets `.summary` ("Summary"); the label is in `SearchView`.
+- P3: corrections are laid over the details in `Library.refresh` (DomCore), not view by view, so the letter page, Payment and GiroCode, Inbox chips, Upcoming and search all read corrected values; `Library.corrections` tells the rows which fields are yours. `PaymentSection.swift` and `InboxRow.swift` needed no change.
+- P3: the fields block is one list row holding the rows (hairlines between them) so one sheet serves it and the same view fits a card on "Letter saved". It hides while a letter is being read. The Details section keeps a "Full sender" row when it differs from From, so that text isn't lost.
+- P3: which rows show: From, Amount and Pay by always; Pay to, IBAN and Reference when the letter is To pay or has a value; Object by when an online AI read the letter or has a value (a local read never sets it); Appointment when there is a due day. A letter whose block lacks a row can't add that field (a local read's object-by day). Not in the plan.
+- P3: the UI test adds a missing IBAN by editing its copy of the fixture's details, not a new fixture letter (the other tests count the fixture's letters), and corrects the IBAN and checks the file (a date picker in a sheet is too flaky to drive); there is no UI test of the "Letter saved" screen because it needs the camera. Both screens were checked by compiling only.
+- P3: "Reminder moved to 18 Dec" shows when Dom's reminder exists and the due day changed (an object-by correction that moves a decision letter's reminder changes the due day too).
 
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."
