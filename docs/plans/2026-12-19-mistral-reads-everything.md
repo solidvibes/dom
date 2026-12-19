@@ -239,7 +239,7 @@ New fields, only when `readsEverything`:
 - [x] 5. `FirstRunView` words; Onboarding UI tests (Mac words, iPhone question).
 
 ### P4b — Words (a brief) · risk: none (words) · size: ~5 files
-1. Site, README, intent, website doc; every privacy sentence matches the code (website rule). Lands with or after P4a.
+- [x] 1. Site, README, intent, website doc; every privacy sentence matches the code (website rule). Lands with or after P4a.
 2. Owner-only: App Store description and App Privacy answers (not in this repo).
 
 ### P5a — Sort core · risk: moving or renaming people's data, sends data · size: ~8 files
@@ -302,6 +302,7 @@ New fields, only when `readsEverything`:
 - P4a: the Mac's Health and Me papers page names whichever local reader this Mac has ready, in Dom's order (Dom's own AI, Ollama, Apple's AI), not only Apple's AI, since that is the one that reads them; it shows only when this Mac reads (another Mac's reader isn't set up from here). Download goes on to "Getting Dom's AI", whose meanwhile line then says the online AI reads and Health and Me papers wait.
 - P4a: the iPhone page's title is "Health and Me papers stay on your devices". The iPhone question shows the household's reader selected when there is one, like the Mac's; Your Mac picks the Mac's own reader (Dom's own AI or Ollama).
 - P4a: UI tests cover the iPhone question and the key page words; the Mac's screens are checked by compiling only (UI tests run on the iPhone).
+- P4b: the README's "How it works" diagram node and the "What you get" row also change ("The AI you choose"), since they said only a local model reads. The landing page's "At your desk" Settings drawing and its "Pick the model that reads" step still show only Ollama and Dom's own AI; true for that state, not a privacy sentence, so left for the owner. The privacy page says health and ID papers stay local "by default" (the folder list can change).
 
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."

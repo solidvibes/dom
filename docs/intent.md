@@ -36,7 +36,7 @@ None. Free, with no accounts and no tracking.
 
 ## Never
 
-- Never send a document to an outside service. Only my own devices and my own iCloud. One exception: "Explain this letter" sends one letter's cleaned text to Claude, only on my tap, after I see it (decision 2026-12-05).
+- Never send a photo or PDF to an outside service. Only my own devices and my own iCloud. Only a letter's text may leave, two ways: "Explain this letter" sends one letter's cleaned text to Claude, only on my tap, after I see it (decision 2026-12-05); reading with Mistral or Claude sends each letter's text, only with my own key, only for folders I allow (decisions 2026-12-08, 2026-12-19).
 - Never delete or overwrite an original scan or document.
 - Never pay, sign or reply for me. It only reminds me.
 
@@ -50,4 +50,4 @@ None. Free, with no accounts and no tracking.
 
 - Smart home control, recipes and money for now. Money already lives in Prism Finance.
 - Accounts, sign-in, a server outside my home.
-- Anything that sends documents to a service outside the user's own devices and iCloud.
+- Anything that sends a photo or PDF to a service outside the user's own devices and iCloud, or a letter's text without the person's own key.

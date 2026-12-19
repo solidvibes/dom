@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Snap a letter. Dom names it, files it, and reminds you what to do.</b><br>
-  A home organiser for iPhone and Mac. Your documents never leave your own devices and iCloud, unless you ask Claude to explain one.
+  A home organiser for iPhone and Mac. Your documents stay in your own iCloud, and you choose the AI that reads them.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 | You do | Dom does |
 |---|---|
 | Scan a letter, share a PDF, or drag files onto Inbox | Puts them in one **Inbox** in your iCloud Drive |
-| Nothing | Reads the text on your Mac, with a local model, and gives each file a clear name: `2026-11-02 · HKV · Car insurance · Renewal.pdf` |
+| Nothing | Reads the text with the AI you choose (Mistral or Claude with your own key, or Dom's own AI on your Mac) and gives each file a clear name: `2026-11-02 · HKV · Car insurance · Renewal.pdf` |
 | Check the suggestion, tap **File** | Moves it into your folders; each folder gets a home page (the car's plate, the insurance end date, the notice period) |
 | Nothing | Puts bills into **Reminders** and deadlines into **Calendar**. Dom never pays, signs or replies for you |
 | Write a rule once ("letters from HKV go to Car › Insurance") | Follows it from then on, before the model's guess |
@@ -49,7 +49,7 @@ flowchart LR
     end
     subgraph Mac["Mac · Dom (menu bar icon)"]
         Read["Read the text<br/>(Apple Vision)"]
-        Model["Local model<br/>(your Ollama, else built in)"]
+        Model["The AI you choose<br/>(on your Mac, or Mistral or<br/>Claude with your own key)"]
     end
     Apple["Reminders<br/>and Calendar"]
 
@@ -64,7 +64,7 @@ flowchart LR
 
 | Never | Because |
 |---|---|
-| Send a document to an outside service | It is your mail. The only network calls are Ollama on `127.0.0.1` and, if you ask for it, the one-time model download from Hugging Face |
+| Send a photo or PDF to an outside service | It is your mail. Only a letter's text leaves, and only with your own key: to Mistral or Claude when you choose one to read, to Claude when you tap Send in Explain. Health and ID papers stay on your devices unless you allow them |
 | Delete or overwrite an original | Renames happen once, inside Inbox; moves fail rather than replace |
 | Keep its own copy of your reminders or calendar | Apple's apps keep their data; Dom shows it and writes to it |
 
