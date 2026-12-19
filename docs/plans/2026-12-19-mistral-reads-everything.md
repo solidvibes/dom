@@ -243,9 +243,9 @@ New fields, only when `readsEverything`:
 2. Owner-only: App Store description and App Privacy answers (not in this repo).
 
 ### P5a — Sort core · risk: moving or renaming people's data, sends data · size: ~8 files
-1. `Filer.renameAndMove` + undo; tests (taken name stays, never replaces, undo after a later change does nothing).
-2. `SorterScope.sortRun` in the `Sorter`: read again in process, gate per letter, local reader or not read, cancel; tests.
-3. `FolderSort` proposals and recheck; bulk Read again request and withdraw for the Mac path; tests.
+- [x] 1. `Filer.renameAndMove` + undo; tests (taken name stays, never replaces, undo after a later change does nothing).
+- [x] 2. `SorterScope.sortRun` in the `Sorter`: read again in process, gate per letter, local reader or not read, cancel; tests.
+- [x] 3. `FolderSort` proposals and recheck; bulk Read again request and withdraw for the Mac path; tests.
 
 ### P5b — Sort screens · risk: moving or renaming people's data, sends data · size: ~6 files
 1. `SortModel`: who reads (this device, else a Mac seen in 30 minutes, else off), the online/local split, the run and its limits, Apply, Undo.
@@ -304,6 +304,10 @@ New fields, only when `readsEverything`:
 - P4a: UI tests cover the iPhone question and the key page words; the Mac's screens are checked by compiling only (UI tests run on the iPhone).
 - P4b: the README's "How it works" diagram node and the "What you get" row also change ("The AI you choose"), since they said only a local model reads. The landing page's "At your desk" Settings drawing and its "Pick the model that reads" step still show only Ollama and Dom's own AI; true for that state, not a privacy sentence, so left for the owner. The privacy page says health and ID papers stay local "by default" (the folder list can change).
 
+- P5a: the sort run shares one `reread` with Read again (`readAgain` now wraps it), so the gate, corrections and `ReadAgainUpdate` (`asked: nil`) are the same code. A sort run reads no cards; `ReadAgainUpdate` still marks a filed letter for cards, so the reading Mac reads them later. The Finder tag step (`done.tagged`) is Mac-only.
+- P5a: the time limits and Cancel (`stopSortRun`) are checked between letters; a letter being read finishes or times out first. "No letter done" means no letter read again: letters skipped or failed don't reset the 2-minute clock. A block (no key, the AI away) ends the run at once; the rest count as not read.
+- P5a: a name with " (2)" from an earlier clash counts as fitting while the place stays; a suggested folder whose top folder isn't there keeps the place (only the name can change); a missing subfolder below an existing top folder is "New" and made at Apply. Apply is `Filer.apply` (in `FolderSort.swift`) and refuses a letter that isn't filed.
+- P5a: the Mac path's `requestReadAgain(for:now:)` asks only filed letters with no request waiting; `withdrawReadAgain(for:asked:)` takes back only requests still at that time, so an owner's own Read again stays.
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."
 - In P2: `.agents/skills/dom-folder/SKILL.md` `appointment` line — "`appointment` is written by the reader on every read and by the apps only through `DetailsEditor.correct` (a corrected appointment, which also moves Dom's own event) or cleared when the due date changes."

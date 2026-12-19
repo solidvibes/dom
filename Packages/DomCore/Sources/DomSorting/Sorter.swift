@@ -83,6 +83,8 @@ public actor Sorter {
     private var firstSeen: [DocumentID: Date] = [:]
     /// Letters the gate keeps local this pass while nothing local reads here; they wait, the others are read.
     private var heldForLocal: Set<DocumentID> = []
+    /// Sort this folder: stop after the letter being read.
+    private var sortStopped = false
 
     public init(
         settings: SorterSettings,
@@ -112,7 +114,7 @@ public actor Sorter {
         // The iPhone writes no heartbeat, and asking iOS for the host name blocks on the network.
         let hostName: String = switch scope {
         case .namedReader(let reader): reader.name
-        case .claimed: ""
+        case .claimed, .sortRun: ""
         case .everyLetter: SorterHeartbeat.currentHostName
         }
         let named: ReaderIdentity? = if case .namedReader(let reader) = scope { reader } else { nil }
@@ -127,6 +129,11 @@ public actor Sorter {
     /// Dom on the Mac: only the named reader reads.
     private var reader: ReaderIdentity? {
         if case .namedReader(let reader) = scope { reader } else { nil }
+    }
+
+    /// Sort this folder: no passes, heartbeat, claims or cards.
+    private var isSortRun: Bool {
+        if case .sortRun = scope { true } else { false }
     }
 
     /// Dom on the iPhone: its install ID, for its claims.
@@ -173,6 +180,7 @@ public actor Sorter {
 
     /// Looks at every file in Inbox once. Only `runPasses` (and tests) call it, so passes never overlap.
     func sortInbox() async {
+        guard !isSortRun else { return }
         applyNextSettings()
         guard !paused else {
             beatWhilePaused()
@@ -252,6 +260,95 @@ public actor Sorter {
     /// What the pass ended with: a block, else letters kept for a local reader, else all sorted.
     private var passEnd: SorterActivity {
         passBlock ?? (heldForLocal.isEmpty ? .allSorted : .waitingForLocalReader(letters: heldForLocal.count))
+    }
+
+    // MARK: Sort this folder
+
+    /// Sort this folder (scope `.sortRun`): reads each filed letter again, in order, as Read again does but without a
+    /// request: the gate per letter, this device's reader (a letter kept local with no local reader here isn't read),
+    /// the owner's corrections laid over before the write, never renamed, moved or given a reminder. A letter not filed,
+    /// with a Read again waiting, or whose text or details are still coming from iCloud isn't read. Ends when all are
+    /// done, on `stopSortRun`, on a block (no key, the AI away) or after `SortLimits`, checked between letters. Logs
+    /// hold counts and short IDs only.
+    public func sortRun() async -> SortRunOutcome {
+        guard case .sortRun(let ids) = scope else { return SortRunOutcome() }
+        var outcome = SortRunOutcome()
+        do {
+            known = Dictionary(try store.all().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        } catch {
+            log.error("Can't open the Dom folder: \(Self.kind(error), privacy: .public)")
+            outcome.notRead = ids
+            outcome.end = .blocked(.cannotOpenFolder)
+            return outcome
+        }
+        passTotal = ids.count
+        passPosition = 0
+        let started = now()
+        var lastProgress = started
+        for (index, id) in ids.enumerated() {
+            if sortStopped {
+                outcome.end = .stopped
+            } else if SortLimits.isOver(started: started, lastProgress: lastProgress, now: now()) {
+                outcome.end = .timeLimit
+            }
+            guard outcome.end == .done else {
+                outcome.notRead += ids[index...]
+                break
+            }
+            do {
+                if try await sortRead(id) {
+                    outcome.read.append(id)
+                    lastProgress = now()
+                } else {
+                    outcome.notRead.append(id)
+                }
+            } catch let blocked as SorterBlocked {
+                outcome.notRead += ids[index...]
+                outcome.end = .blocked(blocked.activity)
+                break
+            } catch let waiting as DetailsStore.WaitingForICloud {
+                log.notice("\(waiting.id.short, privacy: .public) sort: waiting for iCloud; not read")
+                outcome.notRead.append(id)
+            } catch {
+                log.error("\(id.short, privacy: .public) sort: not read: \(Self.kind(error), privacy: .public)")
+                outcome.notRead.append(id)
+            }
+        }
+        log.info("Sort run: \(outcome.read.count, privacy: .public) read again, \(outcome.notRead.count, privacy: .public) not")
+        publish(.allSorted)
+        return outcome
+    }
+
+    /// Stops a sort run after the letter being read.
+    public func stopSortRun() {
+        sortStopped = true
+    }
+
+    /// One letter of a sort run; whether it was read again.
+    private func sortRead(_ id: DocumentID) async throws -> Bool {
+        guard let details = try store.read(id), details.state == .filed, details.readAgain == nil else {
+            log.notice("\(id.short, privacy: .public) sort: not filed, or Read again waits; not read")
+            return false
+        }
+        known[id] = details
+        let url = recordedURL(details)
+        switch store.savedText(for: id) {
+        case .downloading:
+            log.notice("\(id.short, privacy: .public) sort: text downloading; not read")
+            return false
+        case .text(let text) where !text.isEmpty:
+            break
+        case .text, .none:
+            guard exists(url) else {
+                // A placeholder starts downloading for a later run.
+                let placeholder = CloudPlaceholder.placeholderURL(for: url)
+                if exists(placeholder) { _ = await readiness.check([placeholder]) }
+                log.notice("\(id.short, privacy: .public) sort: file not here; not read")
+                return false
+            }
+        }
+        guard try await requireModel() != nil else { return false }
+        return try await reread(details, at: url, asked: nil) == .read
     }
 
     // MARK: Tidy guesses
@@ -445,7 +542,7 @@ public actor Sorter {
     /// meanwhile; this one stops at its next pass. `state` is the pass's final state at its end; in between, the
     /// letter being read, else what was written last.
     private func beat(read: Bool = false, state: ReaderState? = nil) {
-        guard phoneID == nil else { return }
+        guard phoneID == nil, !isSortRun else { return }
         if let reader, let named = ReaderHeartbeat.read(in: folder)?.readerID, named != reader.id { return }
         let current: ReaderState?
         if reading != nil {
@@ -907,12 +1004,26 @@ public actor Sorter {
         }
     }
 
-    /// Asks the model again, using the text kept in `.dom/text/` when it is there, then writes the new fields and
-    /// clears the request. A letter that needed a look and was never renamed in Inbox then finishes like a first
-    /// read. Any other letter is never renamed or moved and gets no reminder or event added, changed or removed.
-    /// A payment mark the owner switched, and the to-do with it, stay as they are.
+    /// The owner's Read again: the letter read again, or the request cleared with why it failed.
     private func readAgain(_ details: DocumentDetails, at url: URL) async throws {
         guard let asked = details.readAgain, try await requireModel() != nil else { return }
+        if case .failed(let failure) = try await reread(details, at: url, asked: asked) {
+            try failReadAgain(details.id, asked: asked, because: failure)
+        }
+    }
+
+    enum Reread: Equatable {
+        case read
+        /// Another device or a local reader not here reads it; nothing changed.
+        case left
+        case failed(ReadAgainFailure)
+    }
+
+    /// Asks the model again, using the text kept in `.dom/text/` when it is there, then writes the new fields; `asked`,
+    /// the owner's request, is cleared (`nil` for Sort this folder). A letter that needed a look and was never renamed
+    /// in Inbox then finishes like a first read. Any other letter is never renamed or moved and gets no reminder or
+    /// event added, changed or removed. A payment mark the owner switched, and the to-do with it, stay as they are.
+    private func reread(_ details: DocumentDetails, at url: URL, asked: Date?) async throws -> Reread {
         passPosition += 1
         publish(.reading(current: passPosition, total: max(passTotal, passPosition)))
         startReading(details.id)
@@ -936,7 +1047,7 @@ public actor Sorter {
                 if let second { _ = try store.addSecondText(second, for: details.id) }
             } catch {
                 log.notice("\(details.id.short, privacy: .public) read again: no text")
-                return try failReadAgain(details.id, asked: asked, because: .noText)
+                return .failed(.noText)
             }
         }
 
@@ -947,7 +1058,7 @@ public actor Sorter {
         let first = doors.certain(text: text)
         guard let model = try await plannedModel(
             details.id, text: text, knownFolder: Self.knownFolder(details), certainFolder: first.path.folder
-        ) else { return }
+        ) else { return .left }
         guard let answered = try await ask(
             model, text: text, second: second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
             doors: doors, within: first.path.folder, giveUp: { reason in
@@ -957,7 +1068,7 @@ public actor Sorter {
             }
         ) else {
             log.notice("\(details.id.short, privacy: .public) read again: \(lastFailure.rawValue, privacy: .public)")
-            return try failReadAgain(details.id, asked: asked, because: lastFailure)
+            return .failed(lastFailure)
         }
         let linked = await numbered(
             answered.result, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: try await localModel(),
@@ -965,7 +1076,7 @@ public actor Sorter {
         )
         let result = try corrected(RuleUpkeep.labelled(linked, by: answered.path), for: details.id)
 
-        guard let before = try store.read(details.id) else { return }
+        guard let before = try store.read(details.id) else { return .left }
         let oldSuggestion = before.suggestedFolder
         let update = ReadAgainUpdate(
             result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now(), place: settings.place,
@@ -979,7 +1090,8 @@ public actor Sorter {
             log.info("\(details.id.short, privacy: .public) read again")
             reading = nil
             beat(read: true)
-            return try await finish(current, at: url, fileRequest: false)
+            try await finish(current, at: url, fileRequest: false)
+            return .read
         }
         #if os(macOS)
         if current.state == .ready, current.folder == DomFolder.inboxName {
@@ -993,15 +1105,19 @@ public actor Sorter {
         if let written = try? LabelTags.mirror(current, at: url) {
             current.labelTags = written.isEmpty ? nil : written
         }
-        #endif
         current.done.tagged = true
+        #endif
         try save(current)
         log.info("\(details.id.short, privacy: .public) read again")
         reading = nil
         beat(read: true)
         makeThumbnail(details.id, from: url)
-        // A filed letter is read for cards again at once; it replaces its own earlier values.
-        if current.readCardsAgain != nil, await readForCards(current) == nil, let passBlock { throw SorterBlocked(activity: passBlock) }
+        // A filed letter is read for cards again at once; it replaces its own earlier values. A sort run leaves that to
+        // the reading Mac's next pass.
+        if !isSortRun, current.readCardsAgain != nil, await readForCards(current) == nil, let passBlock {
+            throw SorterBlocked(activity: passBlock)
+        }
+        return .read
     }
 
     /// Clears the request and says why, so the apps can offer Try again. Only the request this pass picked up;
@@ -1374,6 +1490,7 @@ public actor Sorter {
         case .everyLetter: return true
         case .namedReader(let reader): me = reader.id
         case .claimed(let installID): me = installID
+        case .sortRun: return false
         }
         let onPhone = phoneID != nil
         let claims = ReadClaimStore(folder: folder)
@@ -1612,6 +1729,19 @@ public actor Sorter {
         let path = context.codingPath.map(\.stringValue).joined(separator: ".")
         return path.isEmpty ? "bad JSON" : "bad \(path)"
     }
+}
+
+/// What a sort run did: the letters read again, the ones not (kept for a local reader this device lacks, waiting for
+/// iCloud, no answer, stopped or out of time), and why it ended.
+public struct SortRunOutcome: Equatable, Sendable {
+    public enum End: Equatable, Sendable {
+        case done, stopped, timeLimit
+        case blocked(SorterActivity)
+    }
+
+    public var read: [DocumentID] = []
+    public var notRead: [DocumentID] = []
+    public var end = End.done
 }
 
 /// Apple's AI refused a letter on the iPhone: it is left for the Mac, with no attempt counted.

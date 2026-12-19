@@ -957,4 +957,27 @@ struct FieldCorrectionTests {
         #expect(saved.details.dueDate == Self.day)
         #expect(writer.calls.isEmpty)
     }
+
+    // MARK: Sort this folder through a Mac reader
+
+    @Test func sortAsksOnlyFiledLettersWithNoRequestWaitingAndWithdrawsOnlyItsOwn() throws {
+        let f = try DomFixture()
+        try f.makeFolder("Car")
+        let filed = try f.document("Car", "A.pdf", state: .filed, text: "Made-up letter A")
+        var waiting = try f.document("Car", "B.pdf", state: .filed, text: "Made-up letter B")
+        let earlier = Date(timeIntervalSince1970: 1_793_000_000)
+        waiting.readAgain = earlier
+        try f.store.write(waiting)
+        let inbox = try f.document("Inbox", "C.pdf", text: "Made-up letter C")
+        let editor = DetailsEditor(folder: f.folder)
+        let asked = Date(timeIntervalSince1970: 1_793_100_000)
+
+        #expect(try editor.requestReadAgain(for: [filed.id, waiting.id, inbox.id], now: asked) == [filed.id])
+        #expect(try f.store.read(filed.id)?.readAgain == asked)
+        #expect(try f.store.read(inbox.id)?.readAgain == nil)
+
+        try editor.withdrawReadAgain(for: [filed.id, waiting.id], asked: asked)
+        #expect(try f.store.read(filed.id)?.readAgain == nil)
+        #expect(try f.store.read(waiting.id)?.readAgain == earlier, "The owner's own request stays")
+    }
 }

@@ -6,6 +6,8 @@ public enum FilerError: Error, Equatable {
     case noSuchFolder
     /// A folder Dom would make has a name longer than 40 characters.
     case folderNameTooLong
+    /// Sort this folder: a file with the new name is already in the new place; the letter stays where it is.
+    case nameTaken
 }
 
 /// One document filed: enough to put it back.
@@ -20,7 +22,8 @@ public struct Filing: Equatable, Sendable {
     public let fileNameBefore: String
 }
 
-/// Files and renames Dom's own documents: coordinated moves that never replace (a clash becomes " (2)").
+/// Files and renames Dom's own documents: coordinated moves that never replace (a clash becomes " (2)"; for an applied
+/// Sort list the letter stays where it is).
 /// Changes only `state`, `folder` and `fileName` in the details; creates a folder only when filing into it;
 /// never deletes anything.
 public struct Filer {
@@ -36,18 +39,8 @@ public struct Filer {
     /// missing folders below it are created first (as spelled on disk where a folder differs only in case).
     public func file(_ item: LibraryItem, in path: FolderPath) throws -> Filing {
         let details = try domDocument(item)
-        let existing = try folder.folderPaths()
-        let path = path.matched(in: existing)
-        guard existing.contains(path.top) else { throw FilerError.noSuchFolder }
-        let editor = FolderEditor(folder: folder)
-        for depth in path.components.indices.dropFirst() {
-            guard !existing.contains(path.prefix(depth + 1).path) else { continue }
-            do {
-                try editor.addSubfolder(path.components[depth], in: path.prefix(depth))
-            } catch FolderEditorError.nameTooLong {
-                throw FilerError.folderNameTooLong
-            }
-        }
+        let path = try place(path)
+        try makeFolders(path)
         let target = path.url(in: folder).appending(path: item.fileName, directoryHint: .notDirectory)
         let moved = try FileMover.move(item.url, to: target)
         try update(details.id, fallback: details) {
@@ -101,6 +94,52 @@ public struct Filer {
                 try? SuggestionTag.add(suggested, to: back)
             }
             #endif
+        }
+    }
+
+    /// Sort this folder: one coordinated move of a filed document to `path` under `name`, on the owner's Apply. Never
+    /// replaces: when the name is taken there (a file or iCloud placeholder, ignoring case) it throws `nameTaken` and
+    /// nothing moves, no folder is made. Changes only `folder` and `fileName`; the document stays filed. `undo` puts it back.
+    public func renameAndMove(_ item: LibraryItem, to path: FolderPath, name: String) throws -> Filing {
+        let details = try domDocument(item)
+        guard details.state == .filed else { throw FilerError.notADomDocument }
+        let path = try place(path)
+        let targetFolder = path.url(in: folder)
+        let samePlace = targetFolder.standardizedFileURL.path == item.url.deletingLastPathComponent().standardizedFileURL.path
+        let ownName = samePlace && name.caseInsensitiveCompare(item.fileName) == .orderedSame
+        if !ownName, FileMover.isTakenIgnoringCase(name, in: targetFolder) { throw FilerError.nameTaken }
+        try makeFolders(path)
+        let target = targetFolder.appending(path: name, directoryHint: .notDirectory)
+        try Coordinated.move(item.url, to: target)
+        try update(details.id, fallback: details) {
+            $0.folder = path.path
+            $0.fileName = name
+        }
+        return Filing(
+            id: details.id, from: item.url, to: target, folder: path.path,
+            stateBefore: details.state, folderBefore: item.folder, fileNameBefore: item.fileName
+        )
+    }
+
+    /// The path as spelled on disk where a folder differs only in case; its top folder must exist.
+    private func place(_ path: FolderPath) throws -> FolderPath {
+        let existing = try folder.folderPaths()
+        let path = path.matched(in: existing)
+        guard existing.contains(path.top) else { throw FilerError.noSuchFolder }
+        return path
+    }
+
+    /// Makes the folders below the top one that are missing.
+    private func makeFolders(_ path: FolderPath) throws {
+        let existing = try folder.folderPaths()
+        let editor = FolderEditor(folder: folder)
+        for depth in path.components.indices.dropFirst() {
+            guard !existing.contains(path.prefix(depth + 1).path) else { continue }
+            do {
+                try editor.addSubfolder(path.components[depth], in: path.prefix(depth))
+            } catch FolderEditorError.nameTooLong {
+                throw FilerError.folderNameTooLong
+            }
         }
     }
 

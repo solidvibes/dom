@@ -327,6 +327,29 @@ public struct DetailsEditor {
         }
     }
 
+    /// Sort this folder through a Mac reader: asks it to read these filed letters again, all at `now`. A letter with a
+    /// request already waiting is left out. Returns the letters asked.
+    public func requestReadAgain(for ids: [DocumentID], now: Date) throws -> [DocumentID] {
+        var asked: [DocumentID] = []
+        for id in ids {
+            guard var details = try store.read(id), details.state == .filed, details.readAgain == nil else { continue }
+            details.readAgain = now
+            details.readAgainFailed = nil
+            try store.write(details)
+            asked.append(id)
+        }
+        return asked
+    }
+
+    /// Sort this folder stopped: takes back its requests the reader hasn't answered yet (still the one made at `asked`).
+    public func withdrawReadAgain(for ids: [DocumentID], asked: Date) throws {
+        for id in ids {
+            guard var details = try store.read(id), details.readAgain == asked else { continue }
+            details.readAgain = nil
+            try store.write(details)
+        }
+    }
+
     /// Read folder again: asks the reader to read these letters for cards again. Only filed letters: one in Inbox
     /// carrying the request would hold its folder's card reminders back for good. A letter with a full Read again
     /// waiting is left out; that read asks for its cards too. Returns how many were asked.

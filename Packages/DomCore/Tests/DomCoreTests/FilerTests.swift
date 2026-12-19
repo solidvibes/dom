@@ -343,4 +343,86 @@ struct FilerTests {
         #expect(try f.names(in: "Car/Parking") == ["Scan.pdf"])
         #expect(!FileManager.default.fileExists(atPath: f.folder.topicsURL.path(percentEncoded: false)))
     }
+
+    // MARK: Sort this folder
+
+    static let sortedName = "2026-10-28 · Lichtwerke · Electricity bill · October.pdf"
+
+    /// A filed letter under an old name in `folderName`.
+    func filedLetter(_ f: DomFixture, in folderName: String = "Car", name: String = "Old name.pdf") throws -> LibraryItem {
+        try f.makeFolder(folderName)
+        let details = try f.document(folderName, name, state: .filed)
+        return try #require(try f.library().items.first { $0.details?.id == details.id })
+    }
+
+    @Test func renameAndMoveMakesTheMissingSubfolderAndKeepsTheLetterFiled() throws {
+        let f = try DomFixture()
+        let item = try filedLetter(f, in: "Car/Kestrel")
+
+        let filing = try Filer(folder: f.folder).renameAndMove(item, to: FolderPath(path: "car/insurance")!, name: Self.sortedName)
+        #expect(try f.names(in: "Car/Kestrel").isEmpty)
+        #expect(try f.names(in: "Car/insurance") == [Self.sortedName])
+        let details = try #require(try f.store.read(filing.id))
+        #expect(details.state == .filed)
+        #expect(details.folder == "Car/insurance")
+        #expect(details.fileName == Self.sortedName)
+        #expect(details.sender == "Lichtwerke")
+    }
+
+    @Test func aTakenNameStaysWhereItIsAndNothingIsReplaced() throws {
+        let f = try DomFixture()
+        let item = try filedLetter(f)
+        try f.makeFolder("Apartment/Power")
+        try f.file("Apartment/Power", Self.sortedName.uppercased(), "The owner's own made-up copy")
+        let filer = Filer(folder: f.folder)
+
+        #expect(throws: FilerError.nameTaken) {
+            try filer.renameAndMove(item, to: FolderPath(path: "Apartment/Power")!, name: Self.sortedName)
+        }
+        #expect(try f.names(in: "Car") == ["Old name.pdf"])
+        #expect(try String(contentsOf: f.url("Apartment/Power", Self.sortedName.uppercased()), encoding: .utf8) == "The owner's own made-up copy")
+        #expect(try f.store.read(#require(item.details).id)?.folder == "Car")
+
+        try Data().write(to: CloudPlaceholder.placeholderURL(for: f.url("Work", Self.sortedName)))
+        #expect(throws: FilerError.nameTaken) { try filer.renameAndMove(item, to: FolderPath(path: "Work")!, name: Self.sortedName) }
+        #expect(try f.names(in: "Car") == ["Old name.pdf"])
+    }
+
+    @Test func renameAndMoveOnlyMovesFiledDomLetters() throws {
+        let f = try DomFixture()
+        try f.document("Inbox", DomFixture.billName)
+        try f.file("Car", "My own notes.pdf")
+        let filer = Filer(folder: f.folder)
+        for item in try f.library().items {
+            #expect(throws: FilerError.notADomDocument) { try filer.renameAndMove(item, to: FolderPath(path: "Car")!, name: "New.pdf") }
+        }
+    }
+
+    @Test func undoPutsTheLetterBackUnderItsOldName() throws {
+        let f = try DomFixture()
+        let item = try filedLetter(f)
+        let filer = Filer(folder: f.folder)
+        let filing = try filer.renameAndMove(item, to: FolderPath(path: "Apartment")!, name: Self.sortedName)
+
+        try filer.undo([filing])
+        #expect(try f.names(in: "Car") == ["Old name.pdf"])
+        #expect(try f.names(in: "Apartment").isEmpty)
+        let details = try #require(try f.store.read(filing.id))
+        #expect(details.folder == "Car")
+        #expect(details.fileName == "Old name.pdf")
+        #expect(details.state == .filed)
+    }
+
+    @Test func undoAfterALaterChangeDoesNothing() throws {
+        let f = try DomFixture()
+        let item = try filedLetter(f)
+        let filer = Filer(folder: f.folder)
+        let filing = try filer.renameAndMove(item, to: FolderPath(path: "Apartment")!, name: Self.sortedName)
+        let moved = try #require(try f.library().items.first { $0.details?.id == filing.id })
+        _ = try filer.file(moved, in: FolderPath(path: "Work")!)
+
+        try filer.undo([filing])
+        #expect(try f.names(in: "Work") == [Self.sortedName])
+        #expect(try f.names(in: "Car").isEmpty)
+    }
 }
