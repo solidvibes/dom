@@ -1,6 +1,6 @@
 # Screens
 
-The screens in the Warm Studio look (`direction.md`, `system.md`). Mockups: the "Dom Screens" page made with the plan `docs/plans/2026-11-29-app-redesign.md`. All letters shown are made up.
+The screens, moving from Warm Studio to the new look (`direction.md`, `system.md`) round by round: every screen has the new colours; layouts and type move one screen at a time, in the order of `direction.md`, Next rounds. Mockups: the "Dom Screens" page made with the plan `docs/plans/2026-11-29-app-redesign.md`. All letters shown are made up.
 
 Folder paths, labels and filing behave as `docs/plans/2026-11-29-subfolders-and-labels.md` says; this file only says where they sit and how they look.
 
