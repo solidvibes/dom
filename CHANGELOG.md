@@ -6,6 +6,7 @@ One plain sentence per entry.
 ## Unreleased
 
 - The website's download buttons open Dom's App Store page for iPhone and Mac.
+- A letter that still isn't read after 15 minutes says why in plain words and offers Read again.
 - On the Mac, the first window opens tall enough that the welcome screens fit without scrolling.
 - Dom now suggests Gemma 4 12B as the model that reads, and reads with it when installed unless you chose another.
 - Folders you made yourself, like a company's Steuer folder, are places Dom may pick, and a top folder without topics keeps letters in itself instead of inventing topics named after companies.

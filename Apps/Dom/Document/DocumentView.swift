@@ -166,7 +166,7 @@ struct DocumentView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Read again", systemImage: "arrow.clockwise") { readAgain(details.id) }
-                        .disabled(!Self.canReadAgain(details) || isAsking)
+                        .disabled(!canReadAgain(details) || isAsking)
                     if details.forYou == .no {
                         Button("It's for me", systemImage: "person.crop.circle.badge.checkmark") {
                             Task { await model.details.answerForYou(.yes, for: details.id) }
@@ -198,7 +198,7 @@ struct DocumentView: View {
             fileTitle: item.folder == DomFolder.inboxName ? FilingSection.fileTitle(folder, model: model) : nil,
             canFile: folder != nil && !isFiling && edit == nil,
             file: { file(item, in: folder) },
-            canReadAgain: Self.canReadAgain(details) && !isAsking && edit == nil,
+            canReadAgain: canReadAgain(details) && !isAsking && edit == nil,
             readAgain: { readAgain(details.id) }
         )
     }
@@ -244,9 +244,9 @@ struct DocumentView: View {
         }
     }
 
-    /// Not while it is first being read or a request is already waiting for the Mac.
-    static func canReadAgain(_ details: DocumentDetails) -> Bool {
-        details.state != .reading && details.readAgain == nil
+    /// Not while it is first being read or a request is already waiting for the Mac, unless that has taken 15 minutes.
+    private func canReadAgain(_ details: DocumentDetails) -> Bool {
+        ReadAgainStatus.canAsk(details, heartbeat: model.heartbeat, now: .now)
     }
 
     private func readAgain(_ id: DocumentID) {
