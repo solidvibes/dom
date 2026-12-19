@@ -92,7 +92,7 @@ extension ReaderModel {
         return switch activity {
         case .allSorted, .paused: "tray.and.arrow.down"
         case .reading: "tray.and.arrow.down.fill"
-        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .otherReader, .oldSorterReading, .cannotOpenFolder:
+        case .waitingForOllama, .chooseModel, .modelNotInstalled, .cloudModel, .needsKey, .noLocalReader, .otherReader, .oldSorterReading, .cannotOpenFolder:
             "exclamationmark.triangle"
         }
     }
@@ -107,6 +107,8 @@ extension SorterActivity {
         case .chooseModel: "Get a model in Settings › Reading."
         case let .modelNotInstalled(name): "The model \(name) isn't installed on this Mac."
         case .cloudModel: "This model runs on ollama.com, not on this Mac. Choose a model that runs here."
+        case .needsKey: "The chosen AI needs your key. Add it in Settings › Reading."
+        case .noLocalReader: "Nothing on this Mac can read now. Set it up in Settings › Reading."
         case let .otherReader(name): "\(name) reads your letters now."
         case .oldSorterReading: ReaderModel.oldSorterWords
         case .paused: "Paused"

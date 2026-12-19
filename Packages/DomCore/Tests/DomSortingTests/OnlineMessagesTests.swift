@@ -203,6 +203,7 @@ struct OnlineReaderTests {
         #expect(FakeServer.requests.isEmpty)
         #expect(try await MistralReader(key: { .none }, session: FakeServer.session).installedModels().isEmpty)
         #expect(try await ClaudeReader(key: { .key(Self.key) }, session: FakeServer.session).installedModels() == [ClaudeReader.id])
+        #expect(try await MistralReader(key: { .locked }, session: FakeServer.session).installedModels() == [MistralReader.id])
     }
 
     @Test func aRejectedKeyComesBackWithoutTheServersWords() async {

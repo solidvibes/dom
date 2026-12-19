@@ -61,7 +61,7 @@ struct ReadAgainFeedbackTests {
 
     func sorter(_ h: Harness, clock: TestClock) -> Sorter {
         Sorter(
-            settings: h.settings, documentReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: h.model, localReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now }
         )
     }

@@ -14,13 +14,19 @@ public actor Sorter {
     static let longestOllamaWait = Duration.seconds(60)
     static let upkeepInterval: TimeInterval = 10 * 60
     static let tidyInterval: TimeInterval = 10 * 60
+    /// While an iPhone reads (an online AI or Apple's AI), the Mac leaves an unclaimed new letter alone this long from
+    /// when this run first saw it, so a claim still syncing arrives first.
+    static let claimGrace: TimeInterval = 2 * 60
 
     public nonisolated let statusUpdates: AsyncStream<SorterStatus>
     public private(set) var status: SorterStatus
 
     private let continuation: AsyncStream<SorterStatus>.Continuation
     private let textReader: TextReading
+    /// The household's reader, online ones included: only the first read and Read again ask it, after the gate.
     private let documentReader: DocumentReading
+    /// Never online (a local-only `ModelRouter`): numbers, cards, tidy guesses and topic questions ask only it.
+    private let localReader: DocumentReading
     private let toDoWriter: ToDoWriting
     private let readiness: FileReadiness
     private let now: @Sendable () -> Date
@@ -74,10 +80,13 @@ public actor Sorter {
     private var readAgainWait = ReadAgainWait()
     /// The fingerprint of the rules last applied to ready Inbox letters; `nil` after a restart, so the first pass checks them.
     private var appliedRules: String?
+    /// When this run first saw an unclaimed new letter, for the claim grace period.
+    private var firstSeen: [DocumentID: Date] = [:]
 
     public init(
         settings: SorterSettings,
         documentReader: DocumentReading,
+        localReader: DocumentReading,
         toDoWriter: ToDoWriting,
         textReader: TextReading = TextReader(),
         readiness: FileReadiness = FileReadiness(),
@@ -89,6 +98,7 @@ public actor Sorter {
     ) {
         self.settings = settings
         self.documentReader = documentReader
+        self.localReader = localReader
         self.toDoWriter = toDoWriter
         self.textReader = textReader
         self.readiness = readiness
@@ -211,14 +221,14 @@ public actor Sorter {
 
     // MARK: Tidy guesses
 
-    /// After the pass, only when nothing waits and Ollama answers: guesses where account numbers and To rules put filed
+    /// After the pass, only when nothing waits and the local model answers: guesses where account numbers and To rules put filed
     /// letters and topics for letters in old folders (numbers without the model), the model asked about at most 20
     /// letters per 10 minutes. Moves nothing. Stops between letters as soon as a new scan is asked for or the sorter is
     /// paused.
     private func tidyIfIdle() async {
         guard !paused, !passRequested, passBlock == nil, !filesWaiting, !queue.contains(where: isWaiting),
               !known.values.contains(where: waitsForCards),
-              let model = settings.model, !model.isEmpty
+              let localModel = settings.localModel, !localModel.isEmpty
         else { return }
         let now = now()
         if let lastTidy, now.timeIntervalSince(lastTidy) < Self.tidyInterval { return }
@@ -226,10 +236,10 @@ public actor Sorter {
         lastTidy = now
         var failed = tidyFailed
         var checked = tidyNumbers
-        let upkeep = TidyUpkeep(folder: folder, store: store, reader: documentReader)
+        let upkeep = TidyUpkeep(folder: folder, store: store, reader: localReader)
         do {
             let outcome = try await upkeep.run(
-                model: { try? await self.requireModel() }, timeout: settings.answerTimeout, failed: &failed, checked: &checked,
+                model: { try? await self.localModel() }, timeout: settings.answerTimeout, failed: &failed, checked: &checked,
                 shouldStop: { await self.tidyShouldStop() }
             )
             tidyFailed = failed
@@ -297,6 +307,7 @@ public actor Sorter {
             unreadable = []
             syncing = []
             readAgainWait = ReadAgainWait()
+            firstSeen = [:]
         }
         settings = next
     }
@@ -456,8 +467,7 @@ public actor Sorter {
         if let made = earlier.first(where: { exists(recordedURL($0)) }) {
             return try moveToOriginals(url, details: made)
         }
-        guard !hasUnreadableDetails(hash, at: url) else { return }
-        _ = try await requireModel()
+        guard !hasUnreadableDetails(hash, at: url), try await requireModel() != nil else { return }
 
         let fileManager = FileManager.default
         let scratch = try fileManager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder.inbox, create: true)
@@ -501,7 +511,7 @@ public actor Sorter {
     }
 
     private func read(_ url: URL, details: DocumentDetails) async throws {
-        let model = try await requireModel()
+        guard try await requireModel() != nil, try mayRead(details.id) else { return }
         let saved = store.savedText(for: details.id)
         let savedSecond = saved == .none ? .none : store.savedSecondText(for: details.id)
         if saved == .downloading || savedSecond == .downloading {
@@ -533,6 +543,7 @@ public actor Sorter {
         log.info("\(details.id.short, privacy: .public) first step: \(step.rawValue, privacy: .public)")
         let fileCreated = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
         let result: ReadResult
+        var answeredBy: String?
         if let asIs = first.path.asIs {
             result = AsIsReading.result(
                 asIs, path: first.path, text: text.text, second: text.second, number: first.number, doors: doors,
@@ -540,15 +551,18 @@ public actor Sorter {
                 addedAt: details.addedAt
             )
         } else {
-            guard let answered = try await ask(
-                model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
-                doors: doors, within: first.path.folder, giveUp: { try recordFailure(details, $0, at: url) }
-            ) else { return }
+            guard let model = try await plannedModel(details.id, text: text.text, knownFolder: nil, certainFolder: first.path.folder),
+                  let answered = try await ask(
+                      model, text: text.text, second: text.second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
+                      doors: doors, within: first.path.folder, giveUp: { try recordFailure(details, $0, at: url) }
+                  )
+            else { return }
             let linked = await numbered(
-                answered.result, text: text.text, id: details.id, inInbox: true, model: model,
+                answered.result, text: text.text, id: details.id, inInbox: true, model: try await localModel(),
                 firstStep: first.path.cardDoor == nil ? nil : first.number
             )
             result = RuleUpkeep.labelled(linked, by: answered.path)
+            answeredBy = model
         }
 
         var ready = details
@@ -562,7 +576,7 @@ public actor Sorter {
         ready.apply(result)
         if result.reminderOff { ready.reminderOff = true }
         if result.readByRule == nil {
-            ready.readWith = ReadWith(model: model, ocr: text.usedOCR)
+            ready.readWith = answeredBy.map { ReadWith(model: $0, ocr: text.usedOCR, place: settings.place) }
             askIfNotForYou(&ready)
         } else {
             // Named by the rule: no card step and no "Not for you?".
@@ -616,7 +630,9 @@ public actor Sorter {
 
     /// The model's checked answer, asked inside `within` (the folder the doors reached before the model), with the
     /// doors walked on it; an invalid one is sent back once with what was wrong. `nil` when there is none this time:
-    /// `giveUp` hears each failure and says whether to stop asking.
+    /// `giveUp` hears each failure and says whether to stop asking. A reader that can't be asked now (no working key,
+    /// the device locked, busy, offline, Apple's AI not ready) blocks the queue without counting an attempt; a refusal
+    /// or an answer that isn't one counts as a failed answer.
     private func ask(
         _ model: String, text: String, second: SecondReading?, id: DocumentID, fileCreated: Date?, addedAt: Date,
         doors: Doors, within: FolderPath?, giveUp: (NeedsLookReason) throws -> Bool
@@ -642,9 +658,13 @@ public actor Sorter {
                 )
             } catch OllamaError.unreachable {
                 throw SorterBlocked(activity: .waitingForOllama)
-            } catch OllamaError.timeout {
+            } catch OllamaError.timeout, OnlineReaderError.timeout {
                 _ = try giveUp(.modelTimeout)
                 return nil
+            } catch OnlineReaderError.noKey, OnlineReaderError.keyRejected, OnlineReaderError.noCredit {
+                throw SorterBlocked(activity: .needsKey)
+            } catch OnlineReaderError.keyLocked, OnlineReaderError.busy, OnlineReaderError.offline, AppleReaderError.notReady {
+                throw SorterBlocked(activity: .waitingForOllama)
             } catch {
                 log.error("\(id.short, privacy: .public) model call failed: \(Self.kind(error), privacy: .public)")
                 _ = try giveUp(.modelAnswer)
@@ -666,7 +686,7 @@ public actor Sorter {
                 isRetry = true
                 continue
             }
-            return await rulesUpkeep.apply(doors, to: result, text: text, model: model)
+            return await rulesUpkeep.apply(doors, to: result, text: text, model: try await localModel())
         }
     }
 
@@ -679,7 +699,7 @@ public actor Sorter {
     /// The number step after the model's answer, with the number of a card door the first step passed taken as is;
     /// only its outcome is logged.
     private func numbered(
-        _ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String, firstStep: (shown: String, slot: NumberSlot)? = nil
+        _ result: ReadResult, text: String, id: DocumentID, inInbox: Bool, model: String?, firstStep: (shown: String, slot: NumberSlot)? = nil
     ) async -> ReadResult {
         let read = await numberReader.read(
             result, text: text, letters: Array(known.values), inInbox: inInbox, model: model, today: Day(date: now()), firstStep: firstStep
@@ -710,7 +730,7 @@ public actor Sorter {
     // MARK: Rules
 
     private var rulesUpkeep: RuleUpkeep {
-        RuleUpkeep(folder: folder, store: store, reader: documentReader, timeout: settings.answerTimeout, recordedURL: recordedURL)
+        RuleUpkeep(folder: folder, store: store, reader: localReader, timeout: settings.answerTimeout, recordedURL: recordedURL)
     }
 
     /// When the doors (the owner's or the cards') changed since they were last applied, each ready letter in Inbox is
@@ -724,7 +744,7 @@ public actor Sorter {
             .sorted { ($0.addedAt, $0.id.hex) < ($1.addedAt, $1.id.hex) }
         let outcome = await rulesUpkeep.run(
             doors, letters: letters, isPaused: { await self.paused },
-            mayAskTopic: { await !self.passRequested }, model: { try? await self.requireModel() }
+            mayAskTopic: { await !self.passRequested }, model: { try? await self.localModel() }
         )
         for details in outcome.written {
             known[details.id] = details
@@ -820,8 +840,7 @@ public actor Sorter {
     /// read. Any other letter is never renamed or moved and gets no reminder or event added, changed or removed.
     /// A payment mark the owner switched, and the to-do with it, stay as they are.
     private func readAgain(_ details: DocumentDetails, at url: URL) async throws {
-        guard let asked = details.readAgain else { return }
-        let model = try await requireModel()
+        guard let asked = details.readAgain, try await requireModel() != nil else { return }
         passPosition += 1
         publish(.reading(current: passPosition, total: max(passTotal, passPosition)))
         startReading(details.id)
@@ -854,6 +873,9 @@ public actor Sorter {
         var lastFailure = ReadAgainFailure.noAnswer
         let doors = try doors()
         let first = doors.certain(text: text)
+        guard let model = try await plannedModel(
+            details.id, text: text, knownFolder: Self.knownFolder(details), certainFolder: first.path.folder
+        ) else { return }
         guard let answered = try await ask(
             model, text: text, second: second, id: details.id, fileCreated: fileCreated, addedAt: details.addedAt,
             doors: doors, within: first.path.folder, giveUp: { reason in
@@ -866,7 +888,7 @@ public actor Sorter {
             return try failReadAgain(details.id, asked: asked, because: lastFailure)
         }
         let linked = await numbered(
-            answered.result, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: model,
+            answered.result, text: text, id: details.id, inInbox: details.folder == DomFolder.inboxName, model: try await localModel(),
             firstStep: first.path.cardDoor == nil ? nil : first.number
         )
         let result = RuleUpkeep.labelled(linked, by: answered.path)
@@ -874,7 +896,8 @@ public actor Sorter {
         guard let before = try store.read(details.id) else { return }
         let oldSuggestion = before.suggestedFolder
         let update = ReadAgainUpdate(
-            result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now(), cards: cardStore.cards()
+            result: result, asked: asked, model: model, pageCount: pageCount, usedOCR: usedOCR, now: now(), place: settings.place,
+            cards: cardStore.cards()
         ).applied(to: before)
         var current = update.details
         if update.firstRead {
@@ -920,7 +943,7 @@ public actor Sorter {
 
     private var cardReader: CardReader {
         CardReader(
-            folder: folder, store: store, cards: cardStore, reader: documentReader, textReader: textReader,
+            folder: folder, store: store, cards: cardStore, reader: localReader, textReader: textReader,
             timeout: settings.answerTimeout, recordedURL: recordedURL
         )
     }
@@ -942,6 +965,7 @@ public actor Sorter {
 
     /// Filed letters not yet read for cards, oldest first, after Inbox and full Read again requests.
     private func readFiledForCards() async {
+        guard (try? await localModel()) != nil else { return }
         let since = cardsSince
         let waiting = known.values
             .filter { isFiled($0) && $0.readCardsAgain == nil && $0.cardsRead == nil && $0.addedAt >= since }
@@ -954,6 +978,7 @@ public actor Sorter {
     /// Letters with `readCardsAgain`, oldest letter first, at most 3 per pass, after new filed letters, so new scans
     /// and a single Read again never wait behind a whole folder.
     private func readCardsAgainAsked() async {
+        guard (try? await localModel()) != nil else { return }
         let asked = known.values
             .filter { isFiled($0) && $0.readCardsAgain != nil }
             .sorted { CardLetter(details: $0) < CardLetter(details: $1) }
@@ -984,12 +1009,11 @@ public actor Sorter {
     }
 
     /// Question 1 picks the card and section, question 2 its values; the card is filled, or a question for the owner
-    /// saved on the letter. Ollama away throws `SorterBlocked`; a letter not here yet waits for a later pass. Returns
-    /// whether it took a turn.
+    /// saved on the letter. Ollama away throws `SorterBlocked`; a letter not here yet, or no local model now, waits
+    /// for a later pass. Returns whether it took a turn.
     @discardableResult
     private func cardStep(_ id: DocumentID) async throws -> Bool {
-        guard let details = known[id], isFiled(details) else { return false }
-        let model = try await requireModel()
+        guard let details = known[id], isFiled(details), let model = try await localModel() else { return false }
         let ended = try await cardReader.read(details, model: model, today: Day(date: now()), now: now())
         for error in ended.failedCalls {
             log.error("\(id.short, privacy: .public) card call failed: \(Self.kind(error), privacy: .public)")
@@ -1183,11 +1207,24 @@ public actor Sorter {
         }
     }
 
-    /// Ollama reachable and the chosen model installed and running on this Mac; otherwise the whole queue waits, files untouched.
-    private func requireModel() async throws -> String {
+    /// The reader for a letter with this gate verdict, from the list of what is ready (no letter is sent); `nil` when
+    /// another device reads it. With no household choice: the chosen model, local, installed and running on this Mac.
+    /// Nothing to read with: the whole queue waits, files untouched.
+    private func requireModel(_ verdict: OnlineGate.Verdict = .allowed) async throws -> String? {
         if let passBlock { throw SorterBlocked(activity: passBlock) }
+        if let choice = settings.choice {
+            let ready = ReadingPlan.Ready(installed: (try? await documentReader.installedModels()) ?? [], ollamaChosen: choice.ollamaModel)
+            switch ReadingPlan.reader(choice: choice.reader, place: settings.place, ready: ready, gate: verdict) {
+            case .read(let model): return model
+            case .leave: return nil
+            case .wait(.ollama): throw SorterBlocked(activity: .waitingForOllama)
+            case .wait: throw SorterBlocked(activity: .noLocalReader)
+            }
+        }
         guard let model = settings.model, !model.isEmpty else { throw SorterBlocked(activity: .chooseModel) }
         guard !LocalModel.isCloud(model) else { throw SorterBlocked(activity: .cloudModel(model)) }
+        // Online reading needs the household's choice: its exclusions are what the gate checks.
+        guard !ReaderKind(model: model).isOnline else { throw SorterBlocked(activity: .chooseModel) }
         let installed: [String]
         do {
             installed = try await documentReader.installedModels()
@@ -1198,6 +1235,87 @@ public actor Sorter {
             throw SorterBlocked(activity: .modelNotInstalled(model))
         }
         return model
+    }
+
+    /// The local model for the steps that never go online, when `localReader` has it now; `nil`: they skip this pass.
+    /// Never an online or cloud model.
+    private func localModel() async throws -> String? {
+        if let passBlock { throw SorterBlocked(activity: passBlock) }
+        guard let model = settings.localModel, !model.isEmpty, !LocalModel.isCloud(model), !ReaderKind(model: model).isOnline,
+              let installed = try? await localReader.installedModels(),
+              installed.contains(model) || installed.contains("\(model):latest")
+        else { return nil }
+        return model
+    }
+
+    // MARK: Gate and claims
+
+    /// The reader for this letter now: the gate first (the folder it is in or was suggested, the certain walk's folder,
+    /// then the word stems, with the household's exclusions), then `ReadingPlan`. `nil`: another device reads it. Only
+    /// the gate's reason is logged, with the short ID.
+    private func plannedModel(_ id: DocumentID, text: String, knownFolder: FolderPath?, certainFolder: FolderPath?) async throws -> String? {
+        guard let choice = settings.choice else { return try await requireModel() }
+        let excluded = exclusions(choice)
+        let verdict = OnlineGate.check(
+            knownFolder: knownFolder, certainFolder: certainFolder, text: text, excluded: excluded.folders, mePapers: excluded.mePapers
+        )
+        if case .local(let reason) = verdict, choice.reader?.isOnline == true {
+            log.info("\(id.short, privacy: .public) local: \(reason.rawValue, privacy: .public)")
+        }
+        return try await requireModel(verdict)
+    }
+
+    /// The settings' exclusions joined with those in `reading.json` now, so a folder kept offline on another device
+    /// counts before this one's settings catch up.
+    private func exclusions(_ choice: ReadingChoice) -> (folders: [String], mePapers: Bool) {
+        let choices = [choice, ReadingChoiceStore(folder: folder).read()].compactMap { $0 }
+        return (choices.flatMap(\.excludedFolders), choices.contains(where: \.mePapersExcluded))
+    }
+
+    /// Where a letter read again is, for the gate: its folder, or in Inbox the folder it was suggested for.
+    static func knownFolder(_ details: DocumentDetails) -> FolderPath? {
+        (details.folder == DomFolder.inboxName ? details.suggestedFolder : details.folder).flatMap(FolderPath.init(path:))
+    }
+
+    /// Before a first read, when the household has a choice: whether this device may read the letter. A fresh claim of
+    /// another device, one this build can't read, or one still downloading leaves it alone. While an iPhone reads (an
+    /// online AI or Apple's AI), the Mac first waits `claimGrace` from when this run first saw an unclaimed letter. Then
+    /// it writes its own claim; another device that got there first wins. A stale claim lets the named reader read.
+    /// With no reader identity (Dom Sorter) there are no claims. Only the outcome is logged.
+    private func mayRead(_ id: DocumentID) throws -> Bool {
+        guard let choice = settings.choice, let reader else { return true }
+        let claims = ReadClaimStore(folder: folder)
+        func allows(_ found: ReadClaimStore.Found) -> Bool {
+            switch found {
+            case .claim(let claim) where claim.installID != reader.id && claim.isFresh(now: now()):
+                log.notice("\(id.short, privacy: .public) claim: another device reads it")
+                return false
+            case .claim, .none:
+                return true
+            case .downloading:
+                filesWaiting = true
+                log.notice("\(id.short, privacy: .public) claim: downloading")
+                return false
+            case .unreadable:
+                log.notice("\(id.short, privacy: .public) claim: unreadable; left alone")
+                return false
+            }
+        }
+        let found = claims.find(id)
+        guard found == .none else { return allows(found) }
+        if settings.place == .mac, choice.reader == .apple || choice.reader?.isOnline == true {
+            let seen = firstSeen[id] ?? now()
+            firstSeen[id] = seen
+            if now().timeIntervalSince(seen) < Self.claimGrace {
+                filesWaiting = true
+                log.notice("\(id.short, privacy: .public) claim: grace")
+                return false
+            }
+        }
+        firstSeen[id] = nil
+        if try claims.create(ReadClaim(installID: reader.id, device: settings.place, claimedAt: now()), for: id) { return true }
+        // Only a released claim's file blocks `create` and still finds none: no claim, read.
+        return allows(claims.find(id))
     }
 
     /// Counts a failed attempt. On the second, the file goes to "Needs a look" and keeps its name. Returns whether it gave up.
@@ -1326,6 +1444,9 @@ public actor Sorter {
     static func kind(_ error: Error) -> String {
         switch error {
         case let error as OllamaError: return "\(error)"
+        case let error as OnlineReaderError: return "\(error)"
+        case let error as AppleReaderError: return "\(error)"
+        case is OnlineNotAllowed: return "onlineNotAllowed"
         case let error as TextReadingError: return "\(error)"
         case let error as ToDoWriterError: return "\(error)"
         case let error as DecodingError: return decodingKind(error)

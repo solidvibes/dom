@@ -51,6 +51,8 @@ struct ReadAgainUpdate {
     let pageCount: Int?
     let usedOCR: Bool
     let now: Date
+    /// Where it is read.
+    var place: ReadPlace = .mac
     /// Every card, to tell whether an answered link still stands.
     var cards: [Card] = []
 
@@ -68,7 +70,7 @@ struct ReadAgainUpdate {
         current.pageCount = pageCount
         current.readAt = now
         current.rereadAt = now
-        current.readWith = ReadWith(model: model, ocr: usedOCR)
+        current.readWith = ReadWith(model: model, ocr: usedOCR, place: place)
         current.readAgainFailed = nil
         // A newer request made while this one was read stays, for the next pass.
         if current.readAgain == asked { current.readAgain = nil }

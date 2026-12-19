@@ -54,8 +54,8 @@ struct OllamaLiveTests {
             try TextReaderTests.makePDF([.text(letter.lines)], at: folder.inbox.appending(path: letter.name))
         }
         let sorter = Sorter(
-            settings: SorterSettings(folder: folder.root, model: model, answerTimeout: 300),
-            documentReader: OllamaClient(), toDoWriter: FakeToDo(), readiness: FileReadiness(stabilityInterval: .zero)
+            settings: SorterSettings(folder: folder.root, model: model, answerTimeout: 300, localModel: model),
+            documentReader: OllamaClient(), localReader: OllamaClient(), toDoWriter: FakeToDo(), readiness: FileReadiness(stabilityInterval: .zero)
         )
 
         let started = ContinuousClock.now

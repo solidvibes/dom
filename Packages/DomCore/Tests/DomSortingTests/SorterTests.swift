@@ -291,7 +291,7 @@ final class Harness: Sendable {
         temp = try TempFolder()
         folder = DomFolder(root: temp.url.appending(path: "Dom", directoryHint: .isDirectory))
         try folder.setUp()
-        currentSettings = Mutex(SorterSettings(folder: folder.root, model: "mistral", answerTimeout: 5))
+        currentSettings = Mutex(SorterSettings(folder: folder.root, model: "mistral", answerTimeout: 5, localModel: "mistral"))
     }
 
     func sorter(
@@ -299,7 +299,7 @@ final class Harness: Sendable {
         oldSorterRunning: Bool = false
     ) -> Sorter {
         Sorter(
-            settings: settings, documentReader: model, toDoWriter: toDo, textReader: textReader,
+            settings: settings, documentReader: model, localReader: model, toDoWriter: toDo, textReader: textReader,
             readiness: FileReadiness(stabilityInterval: .zero), now: { now }, reader: reader,
             oldSorterRunning: { oldSorterRunning }
         )
@@ -380,7 +380,7 @@ struct SorterTests {
         #expect(details.fileName == Harness.sortedName)
         #expect(details.originalFileName == "Scan 31 Oct.pdf")
         #expect(details.amount == Amount(minor: 8420, currency: "EUR"))
-        #expect(details.readWith == ReadWith(model: "mistral", ocr: false))
+        #expect(details.readWith == ReadWith(model: "mistral", ocr: false, place: .mac))
         #expect(details.reminder == ExternalItem(externalID: "reminder-1"))
         #expect(details.calendarEvent == ExternalItem(externalID: "event-1"))
         #expect(details.labels == ["Lichtwerke"])

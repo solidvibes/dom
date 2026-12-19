@@ -245,8 +245,9 @@ struct ModelRouterTests {
         try h.inboxFile("Scan.pdf", "Made-up electricity bill")
         ollama.reachable = false
         h.settings.model = ReadingEngine.model(for: .builtIn, ollamaModel: nil, chosen: "mistral")
+        h.settings.localModel = h.settings.model
         let sorter = Sorter(
-            settings: h.settings, documentReader: router(builtIn: true), toDoWriter: h.toDo, textReader: FakeTextReader(),
+            settings: h.settings, documentReader: router(builtIn: true), localReader: router(builtIn: true), toDoWriter: h.toDo, textReader: FakeTextReader(),
             readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
         )
 

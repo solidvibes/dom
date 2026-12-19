@@ -56,7 +56,10 @@ public struct ReadClaimStore: Sendable {
         case claim(ReadClaim)
         /// Only iCloud's placeholder or a conflict version not downloaded yet is here; the download has started.
         case downloading
-        /// No claim, only released ones, or none this build can read.
+        /// A claim file or conflict version this build can't read (a newer Dom's, or broken): taken, so the letter is
+        /// left alone, never read as no claim.
+        case unreadable
+        /// No claim, or only released ones.
         case none
     }
 
@@ -74,6 +77,7 @@ public struct ReadClaimStore: Sendable {
             return .downloading
         }
         let claims = [(try? Coordinated.read(url)).flatMap(Self.decode)] + versions.map { (try? Data(contentsOf: $0.url)).flatMap(Self.decode) }
+        guard !claims.contains(nil) else { return .unreadable }
         let winner = claims.compactMap { $0 }.filter { !$0.released }.min(by: ReadClaim.wins)
         return winner.map(Found.claim) ?? .none
     }

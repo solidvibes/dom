@@ -68,8 +68,9 @@ final class SorterModel {
         self.ollama = ollama
         access = toDoWriter.access
         sorter = Sorter(
-            settings: SorterSettings(folder: folder, model: model, answerTimeout: answerTimeout),
+            settings: SorterSettings(folder: folder, model: model, answerTimeout: answerTimeout, localModel: model),
             documentReader: ollama,
+            localReader: ollama,
             toDoWriter: toDoWriter
         )
         watcher = InboxWatcher { [weak self] in self?.rescan() }
@@ -169,7 +170,7 @@ final class SorterModel {
     }
 
     private func applySettings() {
-        let settings = SorterSettings(folder: folder, model: model, answerTimeout: answerTimeout)
+        let settings = SorterSettings(folder: folder, model: model, answerTimeout: answerTimeout, localModel: model)
         Task { await sorter.update(settings) }
     }
 }

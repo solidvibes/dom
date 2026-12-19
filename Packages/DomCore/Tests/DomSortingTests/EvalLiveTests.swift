@@ -266,7 +266,7 @@ struct EvalLiveTests {
             try DetailsStore(folder: h.folder).write(details)
         }
         let sorter = Sorter(
-            settings: SorterSettings(folder: h.folder.root, model: model, answerTimeout: 300), documentReader: OllamaClient(),
+            settings: SorterSettings(folder: h.folder.root, model: model, answerTimeout: 300, localModel: model), documentReader: OllamaClient(), localReader: OllamaClient(),
             toDoWriter: h.toDo, textReader: FakeTextReader(), readiness: FileReadiness(stabilityInterval: .zero), now: { Harness.today }
         )
         for _ in 1...3 { await sorter.sortInbox() }

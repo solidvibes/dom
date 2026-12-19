@@ -333,11 +333,13 @@ final class ReaderModel {
             locals.append(.init(id: BuiltInModel.qwen3.id, ready: { qwen3Files.isComplete }, reader: qwen3.reader))
         }
         let router = ModelRouter(locals: locals, ollama: ollama)
+        let localRouter = ModelRouter.localOnly(locals: locals, ollama: ollama)
         let first = settings(folder)
         appliedModel = first.model
         let sorter = Sorter(
             settings: first,
             documentReader: router,
+            localReader: localRouter,
             toDoWriter: toDoWriter,
             reader: identity,
             oldSorterRunning: { await MainActor.run { Self.oldSorterRunning } },
@@ -437,7 +439,7 @@ final class ReaderModel {
     }
 
     private func settings(_ folder: URL) -> SorterSettings {
-        SorterSettings(folder: folder, model: sorterModel, answerTimeout: answerTimeout)
+        SorterSettings(folder: folder, model: sorterModel, answerTimeout: answerTimeout, localModel: sorterModel)
     }
 
     private var sorterModel: String? {

@@ -30,6 +30,22 @@ struct ReadClaimTests {
         #expect(ReadClaimStore(folder: folder).find(id) == .none)
     }
 
+    @Test func aClaimThisBuildCantReadIsTakenNotNone() throws {
+        let (folder, temp) = try folder()
+        let store = ReadClaimStore(folder: folder)
+        try FileManager.default.createDirectory(at: folder.claimsFolder, withIntermediateDirectories: true)
+        try Data(#"{"installID": "C-new", "device": "watch"}"#.utf8).write(to: folder.claimURL(for: id))
+        #expect(store.find(id) == .unreadable)
+
+        let other = DocumentID(hex: String(repeating: "3f", count: 32))!
+        #expect(try store.create(Self.phone, for: other))
+        let fake = ConflictVersionsTests.FakeVersions()
+        let broken = temp.url.appending(path: "broken.json")
+        try Data("not a claim".utf8).write(to: broken)
+        fake.versions = [.init(url: broken, modified: Self.now, isLocal: true)]
+        #expect(ReadClaimStore(folder: folder, conflicts: fake.seam(currentModified: Self.now)).find(other) == .unreadable)
+    }
+
     @Test func theFirstClaimWinsAndASecondIsRefused() throws {
         let (folder, temp) = try folder()
         _ = temp

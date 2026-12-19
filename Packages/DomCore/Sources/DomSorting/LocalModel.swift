@@ -1,6 +1,8 @@
 import Foundation
 
-/// Ollama can run a model on ollama.com, which would send a letter's text off this Mac. Dom uses only models that run here.
+/// Ollama can run a model on ollama.com, which would send a letter's text off this Mac. Dom uses only models that run here:
+/// cloud models stay refused, as the reader and as `SorterSettings.localModel`. Online reading is only Mistral and Claude
+/// (`OnlineReader.swift`), behind the gate.
 public enum LocalModel {
     /// The model "Get model" asks Ollama to download: its name in Ollama, a name for people and its download size.
     public static let recommended = (name: "gemma4:12b", displayName: "Gemma 4 12B", bytes: Int64(7_714_091_504))

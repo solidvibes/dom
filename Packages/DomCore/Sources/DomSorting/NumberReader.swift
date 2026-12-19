@@ -31,11 +31,12 @@ struct NumberReader {
     // MARK: First read and Read again
 
     /// `letters` are every letter's details (the ignored numbers and the links come from them). Only a letter in
-    /// Inbox gets a question; a filed one only a link. Ollama away: the same-company fallback, the letter still read.
+    /// Inbox gets a question; a filed one only a link. Ollama away, or no local `model`: the same-company fallback,
+    /// the letter still read. `model` is a local one: the card pick never goes online.
     /// `firstStep` is the number of a card door the walk before the model passed: taken as is, never ranked again with
     /// the company.
     func read(
-        _ result: ReadResult, text: String, letters: [DocumentDetails], inInbox: Bool, model: String, today: Day,
+        _ result: ReadResult, text: String, letters: [DocumentDetails], inInbox: Bool, model: String?, today: Day,
         firstStep: (shown: String, slot: NumberSlot)? = nil
     ) async -> Read {
         let allCards = cards.cards()
@@ -71,10 +72,10 @@ struct NumberReader {
 
     /// The card pick question over the cards of the answer's top folder, taken when it picks an existing card and
     /// a section on it that this kind of number may fill; else the first same-company section in that top folder.
-    private func guess(for new: NewNumber, result: ReadResult, cards allCards: [Card], text: String, model: String, today: Day) async -> NumberSlot? {
+    private func guess(for new: NewNumber, result: ReadResult, cards allCards: [Card], text: String, model: String?, today: Day) async -> NumberSlot? {
         if let preset = new.guess { return preset }
         let top = result.suggestedFolder.flatMap(FolderPath.init(path:))?.top
-        if let top, let picked = await picked(new.kind, top: top, cards: allCards, text: text, model: model, today: today) { return picked }
+        if let top, let model, let picked = await picked(new.kind, top: top, cards: allCards, text: text, model: model, today: today) { return picked }
         return new.sameCompany.first { $0.topFolder == top }
     }
 

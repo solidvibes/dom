@@ -90,7 +90,7 @@ struct FileRequestSorterTests {
         #expect(details.state == .ready)
         #expect(reader.reads == 0)
         #expect(details.pageCount == 3)
-        #expect(details.readWith == ReadWith(model: "mistral", ocr: true))
+        #expect(details.readWith == ReadWith(model: "mistral", ocr: true, place: .mac))
         #expect(h.model.calls.first?[1].content.contains("Read on the iPhone") == true)
     }
 
