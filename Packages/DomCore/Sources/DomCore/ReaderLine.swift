@@ -17,6 +17,12 @@ public struct ReaderLine: Equatable, Sendable {
         /// The file is over 30 minutes old.
         case quiet
         case neverSeen
+        /// This iPhone reads a letter now (an online AI or Apple's AI).
+        case readingOnThisIPhone
+        /// This iPhone's chosen online AI has no working key here.
+        case phoneNeedsKey
+        /// This iPhone can't reach the chosen AI now (offline, busy, Apple's AI not ready); it tries again.
+        case phoneCannotReachAI
     }
 
     public let kind: Kind
@@ -29,6 +35,11 @@ public struct ReaderLine: Equatable, Sendable {
     public let readerName: String?
     /// The reader is this Mac, so the words say "this Mac".
     public let isThisMac: Bool
+
+    /// The iPhone's own reading, which wins over the Mac's file while it reads or is stuck.
+    public static func phone(_ kind: Kind) -> ReaderLine {
+        ReaderLine(kind: kind, current: nil, total: nil, since: nil, readerName: nil, isThisMac: false)
+    }
 
     /// `live` is this Mac's own state when it is the named reader, else `nil`; it wins over the file. `waiting` is the
     /// letters being read in Inbox plus read-again requests. A stuck line shows only while letters wait.

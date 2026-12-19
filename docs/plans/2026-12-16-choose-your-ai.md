@@ -259,11 +259,11 @@ Order: **P1 ∥ P4 ∥ (P2 → P3)** (P2 and P3 both edit `ReadingRequest.swift`
 - [ ] 5. Checks: changed (Dom/DomTest iOS Simulator builds); full before merge.
 
 ### P6b — iPhone reading in the app · risk: sends data, secrets, moving people's data
-1. `PhoneReader`; claim through `beforeMove` at scan, import, share drain; resume fresh own claims.
-2. Inbox line, row words, letter page line.
-3. `FakeReader`, `PhoneReadingTests`.
-4. Docs, ui-tests rule, CHANGELOG: "Your iPhone reads a letter right after you scan it, when you use an online AI or Apple's AI."
-5. Checks: changed (`-only-testing:DomUITests/PhoneReadingTests -only-testing:DomUITests/InboxFlowTests`); full before merge.
+- [x] 1. `PhoneReader`; claim through `beforeMove` at scan, import, share drain; resume fresh own claims.
+- [x] 2. Inbox line, row words, letter page line.
+- [x] 3. `FakeReader`, `PhoneReadingTests`.
+- [x] 4. Docs, ui-tests rule, CHANGELOG: "Your iPhone reads a letter right after you scan it, when you use an online AI or Apple's AI."
+- [ ] 5. Checks: changed (`-only-testing:DomUITests/PhoneReadingTests -only-testing:DomUITests/InboxFlowTests`); full before merge.
 
 ### P7 — Settings › Reading · risk: secrets (key entry), sends data (turns it on, sets folders)
 1. `ReadingSettings` per platform; state chips; selection in Dom blue; the "no key here" row.
@@ -385,6 +385,16 @@ P6a (coder's calls):
 - **Carried-forward fix (owner-visible):** with the choice online and nothing local on a Mac, a letter the gate keeps local no longer blocks the queue: it is held for the pass (`heldForLocal`) and the others are read. The pass ends as `SorterActivity.waitingForLocalReader(letters:)` (menu: "1 letter stays off the online AI and waits for an AI on this Mac. Set one up in Settings › Reading."), written as `modelNotInstalled` in `sorter.json` (no file-format change). An allowed letter that can't be read at all still blocks the queue (`noLocalReader`). On the iPhone such a letter is released for the Mac.
 - Review fixes: the iPhone treats details still in iCloud (their placeholder) as details, so a letter another device read is never read again; in the claimed scope with no household choice it reads nothing (no claim, no read); it starts a read on its own claim only while the claim stays fresh for two more answers (`phoneMayResume`), so the Mac never takes over mid-read. A letter the Mac holds for a local reader keeps the Mac's claim on purpose: no other device reads it either way.
 - `SorterGateTests`' privacy test runs the Mac's whole pass in both places (`wholePass:`); `SorterClaimedScopeTests` repeats it in the claimed scope, where the online reader sees only allowed first reads and the card, tidy and Read again steps ask nobody.
+
+P6b (coder's calls):
+- **Share → Dom on the iPhone isn't claimed:** on iOS the share extension writes straight into Inbox (the share queue is the Mac's), and it can't tell whether this iPhone can read. Such a letter is read by the named Mac, or by the iPhone when no Mac reads. A scan claims through `InboxWriter.write(beforeMove:)`; a Files import through a new `InboxWriter.addDropped(beforeCopy:)` (PDFs only; photos are the Mac's).
+- `PhoneReader` (iOS) runs only while the household chose an online AI with a key on this iPhone (saved or locked) or Apple's AI ready here; otherwise its Sorter is paused and nothing is claimed. Its install ID uses the same `readerInstallID` default as the Mac. It passes when the folder is opened, after a scan or import, and on each refresh while Inbox has a letter being read (not while the sample letters are open). Background time only while a letter is read. No Ollama on the iPhone: a stand-in that lists nothing.
+- `SorterStatus.reading` tells the iPhone which letter it reads, for its row. Asking iOS for the host name blocks on the network, so the claimed scope's Sorter skips it (it writes no heartbeat).
+- No new `ReaderState` (no file-format change): the iPhone's Inbox line words follow the household's choice. Only an Ollama household (or none yet) hears "Open Ollama"; otherwise `cannotReachModel` says "Waiting for MacBook Air. It can't reach the AI right now." and `modelNotInstalled` names the letters kept off the online AI. The iPhone's own state wins while it reads or is stuck: "Reading on this iPhone…", "Mistral needs a working key on this iPhone. Check it in Settings › Reading.", "Can't reach the AI right now. Dom tries again in a moment." (`ReaderLine.Kind` gains three cases).
+- Rows: "Reading on this iPhone…" while this iPhone reads the letter or holds its fresh claim; "Waiting for your Mac" when a claim was released. Found by reading the claims of letters being read on each refresh.
+- Letter page: "Read on this iPhone with Mistral." / "Read on your Mac with Gemma 4." under the letter's date, from `ReadWith` (this/your by the device looking). `ReaderKind.name(of:)` is shared with the Mac menu.
+- Review fixes: a refresh starts a pass only while the iPhone isn't reading, waiting for the AI or refused (the Sorter's own 5–60 s wait retries), so a busy or refusing AI isn't sent the letter every 10 seconds; a key added after a refusal starts a pass. No claim while the key is refused or locked, so those letters don't wait 30 minutes for the Mac. The iPhone's stuck lines show only while letters wait and not over the sample letters; a stuck iPhone's rows don't say "Reading on this iPhone…"; "Waiting for your Mac" only for a claim an iPhone released. `FakeReader` also needs `-DomFolderPath`.
+- UI tests write `reading.json` into the fixture copy themselves; `-DomImport <path>` (Dom Test, fixture only) adds a file as the Files picker would.
 
 ## Verification
 - Every phase: fast checks (`solidvibes lint . && scripts/guards.sh && swift test --package-path Packages/DomCore`), then the changed builds and UI test classes in its steps; full set before merging P1, P2, P3, P5a, P6a, P6b and the last phase.

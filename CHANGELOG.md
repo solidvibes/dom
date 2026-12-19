@@ -12,6 +12,7 @@ One plain sentence per entry.
 - Rules read as plain sentences, such as "Letters from Finanzamt".
 - On the Mac, Settings › Sorting › Rules shows every folder on a map from Inbox, with its rules and an Add rule button.
 - The rule sheet reads as a sentence, and Suggest rules on a letter offers rules to tick.
+- Your iPhone reads a letter right after you scan it, when you use an online AI or Apple's AI.
 - Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key.
 - An online AI never sees the names of the folders it may not read.
 - If Gemma 4 can't read on your Mac, Qwen3 4B reads until Gemma 4 has worked once.

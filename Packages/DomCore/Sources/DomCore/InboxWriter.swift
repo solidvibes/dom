@@ -56,7 +56,10 @@ public enum InboxWriter {
     /// Copies dropped or picked PDFs and photos into Inbox, also from inside folders; the originals stay where they are.
     /// Files already in the Dom folder are left alone and not counted, so filed letters aren't read twice.
     /// `skipped` counts files that aren't a PDF or photo up to 100 MB, or that couldn't be copied.
-    public static func addDropped(_ dropped: [URL], into folder: DomFolder) -> (added: Int, skipped: Int) {
+    /// `beforeCopy` sees each accepted file before its copy lands in Inbox (to claim the letter first).
+    public static func addDropped(
+        _ dropped: [URL], into folder: DomFolder, beforeCopy: (URL, Kind) -> Void = { _, _ in }
+    ) -> (added: Int, skipped: Int) {
         let domPath = folder.root.resolvingSymlinksInPath().path(percentEncoded: false)
         let domPrefix = domPath.hasSuffix("/") ? domPath : domPath + "/"
         var added = 0
@@ -66,7 +69,7 @@ public enum InboxWriter {
             defer { if accessing { item.stopAccessingSecurityScopedResource() } }
             for file in files(in: [item]) where !file.resolvingSymlinksInPath().path(percentEncoded: false).hasPrefix(domPrefix) {
                 do {
-                    _ = try kind(of: file)
+                    beforeCopy(file, try kind(of: file))
                     try copy(file, named: file.lastPathComponent, into: folder)
                     added += 1
                 } catch {

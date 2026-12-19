@@ -109,8 +109,14 @@ public actor Sorter {
         self.oldSorterRunning = oldSorterRunning
         self.paused = paused != nil
         self.pauseReason = paused ?? .paused
+        // The iPhone writes no heartbeat, and asking iOS for the host name blocks on the network.
+        let hostName: String = switch scope {
+        case .namedReader(let reader): reader.name
+        case .claimed: ""
+        case .everyLetter: SorterHeartbeat.currentHostName
+        }
         let named: ReaderIdentity? = if case .namedReader(let reader) = scope { reader } else { nil }
-        heartbeat = SorterHeartbeat(hostName: named?.name ?? SorterHeartbeat.currentHostName, reader: named)
+        heartbeat = SorterHeartbeat(hostName: hostName, reader: named)
         folder = DomFolder(root: settings.folder)
         store = DetailsStore(folder: folder)
         cardStore = CardStore(folder: folder)
@@ -481,11 +487,14 @@ public actor Sorter {
     /// Tells the apps which letter is being read now; `stopReading` ends it.
     private func startReading(_ id: DocumentID) {
         reading = id
+        status.reading = id
+        continuation.yield(status)
         beat()
     }
 
     private func stopReading() {
         reading = nil
+        status.reading = nil
         beat()
     }
 

@@ -76,7 +76,28 @@ struct SummaryCard: View {
                     .monospacedDigit()
                     .foregroundStyle(DomTheme.muted)
             }
+            if let readWith = details.readWith, let place = readWith.place {
+                Text(Self.readOn(model: readWith.model, place: place))
+                    .font(.footnote)
+                    .foregroundStyle(DomTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("read-on")
+            }
         }
+    }
+
+    /// "Read on this iPhone with Mistral.", "Read on your Mac with Gemma 4."
+    static func readOn(model: String, place: ReadPlace) -> String {
+        #if os(iOS)
+        let here = ReadPlace.iPhone
+        #else
+        let here = ReadPlace.mac
+        #endif
+        let device = switch place {
+        case .iPhone: place == here ? "this iPhone" : "your iPhone"
+        case .mac: place == here ? "this Mac" : "your Mac"
+        }
+        return "Read on \(device) with \(ReaderKind.name(of: model))."
     }
 
     @ViewBuilder
