@@ -170,8 +170,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         try audit()
         app.buttons["Letters from Finanzamt, Bank & Tax"].tap()
-        XCTAssertTrue(app.navigationBars["Edit Rule"].waitForExistence(timeout: 5))
-        try audit()
+        let save = app.buttons["save-rule"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        try audit(pinnedAbove: save.frame.minY - 12)
         app.buttons["Cancel"].tap()
         let car = reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Car")).firstMatch)
         XCTAssertTrue(car.waitForExistence(timeout: 5))

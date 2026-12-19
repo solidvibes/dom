@@ -1,50 +1,48 @@
 import DomCore
 import SwiftUI
 
-/// Makes or changes one rule: the conditions a letter must all have (ticked), where it goes, and what else happens.
-/// Opened from Settings, a folder page or a letter's "Make this a rule…", prefilled from that letter. The last section
-/// says how many letters the rule fits and what to check; Save works with a flag too. From the Mac scheme's ＋, Go to
-/// offers only the folders one level inside the folder clicked (`limit`).
+/// Makes or changes one rule, read as a sentence on top: "Letters from Kestrel go to Car". Up to three parts (From,
+/// For, Mentions), an older rule's other parts kept, where it goes and what else happens. Opened from Settings, a folder
+/// page, the Mac scheme or a letter (prefilled from it). The last section says how many letters the rule fits and what to
+/// check; the one button works with a flag too.
 struct RuleSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var draft: RuleDraft
     /// The letter the sheet was opened from.
     let letter: DocumentID?
-    let limit: FolderPicker.Limit?
     @State private var labels: String
-    @State private var amount: String
     @State private var choosingFolder = false
     @State private var isSaving = false
     @State private var problem: String?
     @State private var result: DoorCheck.Result?
+    @FocusState private var focused: RuleDraft.Part?
 
-    init(draft: RuleDraft, letter: DocumentID? = nil, limit: FolderPicker.Limit? = nil) {
+    init(draft: RuleDraft, letter: DocumentID? = nil) {
         _draft = State(initialValue: draft)
         self.letter = letter
-        self.limit = limit
         _labels = State(initialValue: draft.labels.joined(separator: ", "))
-        _amount = State(initialValue: draft.amount.map { String(format: "%.2f", Double($0.minor) / 100) } ?? "")
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                conditions
+            List {
+                header
+                parts
                 goTo
-                also
+                andThen
                 fits
                 if !draft.isNew {
-                    Section {
-                        Button("Delete Rule", role: .destructive, action: delete)
-                            .frame(minHeight: 44)
+                    DomSection {
+                        Button("Delete rule", role: .destructive, action: delete)
+                            .foregroundStyle(DomTheme.error)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
-                    .domRows()
                 }
             }
             .domList()
+            .tint(DomTheme.ink)
             .disabled(isSaving)
-            .navigationTitle(draft.isNew ? "New Rule" : "Edit Rule")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -52,13 +50,14 @@ struct RuleSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(draft.rule == nil || isSaving)
-                }
+            }
+            .domActionBar {
+                Button(draft.isNew ? "Add rule" : "Save", action: save)
+                    .disabled(draft.rule == nil || isSaving)
+                    .accessibilityIdentifier("save-rule")
             }
             .sheet(isPresented: $choosingFolder) {
-                FolderPicker(suggestion: nil, selection: $draft.folder, forRule: true, limit: limit)
+                FolderPicker(suggestion: nil, selection: $draft.folder, forRule: true)
             }
             .alert(
                 "Couldn't save the rule",
@@ -76,149 +75,113 @@ struct RuleSheet: View {
         #endif
     }
 
-    // MARK: Conditions
+    // MARK: Sentence
 
-    private var conditions: some View {
-        Section {
-            textRow(.sender, "From", field: "Sender", text: $draft.sender)
-            textRow(.addressee, "To", field: "Name on the address", text: $draft.addressee)
-            textRow(.type, "Type", field: "Type", text: $draft.type)
-            if draft.numbers.isEmpty {
-                textRow(.number, "Has", field: "Number", text: $draft.number)
-            } else {
-                ForEach(draft.numbers, id: \.shown) { number in
-                    row(
-                        Binding(get: { draft.ticked.contains(.number) && draft.number == number.shown }, set: { pickNumber(number.shown, $0) }),
-                        "Has \(number.shown)"
-                    ) {
-                        Text(number.label)
-                            .foregroundStyle(DomTheme.muted)
+    /// "NEW RULE" over the sentence, the part being typed underlined in Dom blue.
+    private var header: some View {
+        SheetHeader(eyebrow: draft.isNew ? "New rule" : "Edit rule", title: sentence)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(selectedValue.map { "selected: \($0)" } ?? "")
+            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 16, trailing: 20))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+
+    private var sentence: Text {
+        let segments = draft.segments
+        guard !segments.isEmpty else {
+            return Text("Add a condition to start.").foregroundStyle(DomTheme.muted)
+        }
+        var text = Text(verbatim: "")
+        for (offset, segment) in segments.enumerated() {
+            let words = offset == 0 ? segment.text : " \(segment.text)"
+            let piece = segment.part != nil && segment.part == focused
+                ? Text(verbatim: words).underline(color: DomTheme.accent)
+                : Text(verbatim: words)
+            text = Text("\(text)\(piece)")
+        }
+        guard let folder = draft.folder else { return text }
+        return Text("\(text) go to \(folder.display)")
+    }
+
+    /// The words of the part being typed, for VoiceOver.
+    private var selectedValue: String? {
+        focused.flatMap { draft.value(of: $0) }.flatMap { SortingRule.cleanName($0).isEmpty ? nil : $0 }
+    }
+
+    // MARK: Parts
+
+    private var parts: some View {
+        DomSection("Letters") {
+            ForEach(RuleDraft.Part.allCases.filter { draft.value(of: $0) != nil }, id: \.self) { part in
+                SentencePartRow(part: part, draft: $draft, focused: $focused)
+            }
+            ForEach(draft.kept.items, id: \.self) { item in
+                KeptPartRow(text: draft.kept.text(item)) { draft.kept.remove(item) }
+            }
+            let offers = draft.offers
+            if !offers.isEmpty {
+                Menu {
+                    ForEach(offers, id: \.self) { offer in
+                        Button(Self.title(of: offer)) {
+                            draft.add(offer)
+                            if offer.value.isEmpty { focused = offer.part }
+                        }
                     }
+                } label: {
+                    DomRow("Add a condition", systemImage: "plus.circle")
                 }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("add-condition")
             }
-            textRow(.words, "Words", field: "Words in the letter", text: $draft.words)
-            row(tick(.amount), "Amount") {
-                Picker("Over or under", selection: $draft.amountSide) {
-                    Text("Over").tag(SortingRule.AmountBound.Side.over)
-                    Text("Under").tag(SortingRule.AmountBound.Side.under)
-                }
-                .labelsHidden()
-                .fixedSize()
-                TextField("Amount", text: $amount, prompt: Text("0.00"))
-                    .labelsHidden()
-                    .accessibilityLabel("Amount")
-                    .multilineTextAlignment(.trailing)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
-                    .onChange(of: amount) {
-                        draft.amount = AmountField.amount(from: amount, currency: draft.amount?.currency ?? "EUR")
-                        setTick(.amount, draft.amount != nil)
-                    }
-            }
-            row(tick(.payment), "Payment") {
-                Picker("Payment", selection: $draft.payment) {
-                    Text("To pay").tag(SortingRule.Payment.toPay)
-                    Text("Paid").tag(SortingRule.Payment.paid)
-                    Text("No payment").tag(SortingRule.Payment.none)
-                }
-                .labelsHidden()
-                .fixedSize()
-            }
-        } header: {
-            SectionHeader(title: "Letters that match all ticked")
         } footer: {
-            if isTooShort {
-                Label("Use at least 2 letters or numbers.", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(DomTheme.ink)
+            let isTooShort = RuleDraft.Part.allCases.contains(where: draft.isTooShort)
+            if isTooShort || !draft.kept.items.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    if isTooShort {
+                        Label("Use at least 2 letters or numbers.", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(DomTheme.ink)
+                    }
+                    if !draft.kept.items.isEmpty {
+                        Text("Older rule parts still work. You can remove them, not add them.")
+                    }
+                }
             }
         }
-        .domRows()
     }
 
-    /// A ticked text that no letter could fit.
-    private var isTooShort: Bool {
-        [(RuleDraft.Condition.sender, draft.sender), (.addressee, draft.addressee), (.type, draft.type), (.words, draft.words)]
-            .contains { condition, text in
-                let name = SortingRule.cleanName(text)
-                return draft.ticked.contains(condition) && !name.isEmpty && name.filter { $0.isLetter || $0.isNumber }.count < 2
-            }
-    }
-
-    /// Typing ticks the row; emptying it unticks it.
-    private func textRow(_ condition: RuleDraft.Condition, _ title: String, field: String, text: Binding<String>) -> some View {
-        row(tick(condition), title) {
-            TextField(field, text: text, prompt: Text(field))
-                .labelsHidden()
-                .accessibilityLabel(field)
-                .multilineTextAlignment(.trailing)
-                .autocorrectionDisabled()
-                .onChange(of: text.wrappedValue) { setTick(condition, draft.has(condition)) }
-        }
-    }
-
-    private func row(_ isOn: Binding<Bool>, _ title: String, @ViewBuilder value: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            Toggle(title, isOn: isOn)
-                .toggleStyle(TickStyle())
-            Spacer(minLength: 8)
-            value()
-        }
-        .frame(minHeight: 44)
-    }
-
-    private func tick(_ condition: RuleDraft.Condition) -> Binding<Bool> {
-        Binding(get: { draft.ticked.contains(condition) }, set: { setTick(condition, $0) })
-    }
-
-    private func setTick(_ condition: RuleDraft.Condition, _ isOn: Bool) {
-        if isOn { draft.ticked.insert(condition) } else { draft.ticked.remove(condition) }
-    }
-
-    /// One number per rule: ticking one unticks the other.
-    private func pickNumber(_ shown: String, _ isOn: Bool) {
-        if isOn {
-            draft.number = shown
-            draft.ticked.insert(.number)
-        } else if draft.number == shown {
-            draft.ticked.remove(.number)
+    /// "from Kestrel", "mention 40112993"; an empty part: "From (sender)".
+    private static func title(of offer: RuleDraft.Offer) -> String {
+        guard offer.value.isEmpty else { return "\(SentencePartRow.verb(offer.part)) \(offer.value)" }
+        return switch offer.part {
+        case .from: "From (sender)"
+        case .for: "For (name on the address)"
+        case .mentions: "Mentions (words or a number)"
         }
     }
 
     // MARK: Go to
 
     private var goTo: some View {
-        Section {
+        DomSection("Go to", footer: "The rule only sets the suggestion. Nothing is filed until you tap File.") {
             Button {
                 choosingFolder = true
             } label: {
-                LabeledContent {
-                    Text(draft.folder?.display ?? "Choose")
-                        .foregroundStyle(DomTheme.muted)
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    Label("Folder", systemImage: "folder")
-                        .foregroundStyle(DomTheme.ink)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                DomRow("Folder", value: draft.folder?.display ?? "Choose", systemImage: "folder", showsChevron: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Folder")
             .accessibilityValue(draft.folder.map { $0.components.joined(separator: ", ") } ?? "None chosen")
-        } header: {
-            SectionHeader(title: "Go to")
-        } footer: {
-            Text("The rule only sets the suggestion. Nothing is filed until you tap File.")
-                .foregroundStyle(DomTheme.muted)
         }
-        .domRows()
     }
 
-    // MARK: Also
+    // MARK: And then
 
-    private var also: some View {
-        Section {
+    private var andThen: some View {
+        DomSection("And then") {
             LabeledContent {
                 TextField("None", text: $labels)
                     .accessibilityLabel("Labels")
@@ -243,8 +206,6 @@ struct RuleSheet: View {
                     asIsField("Sender", text: $draft.asIsSender)
                 }
             }
-        } header: {
-            SectionHeader(title: "Also")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Up to \(LabelRules.maxCount) labels, separated by commas.")
@@ -252,9 +213,7 @@ struct RuleSheet: View {
                     Text("Dom won't read it with the AI. It still finds a total, pay-by or objection date printed on the letter.")
                 }
             }
-            .foregroundStyle(DomTheme.muted)
         }
-        .domRows()
     }
 
     private func asIsField(_ title: String, text: Binding<String>) -> some View {
@@ -272,9 +231,8 @@ struct RuleSheet: View {
     // MARK: Fits
 
     /// "Fits this letter and 4 you already have.", then each flag; an overlap lists its letters.
-    @ViewBuilder
     private var fits: some View {
-        Section {
+        DomSection {
             if draft.rule == nil {
                 Text(missing)
                     .foregroundStyle(DomTheme.muted)
@@ -291,14 +249,13 @@ struct RuleSheet: View {
                 }
             }
         }
-        .domRows()
     }
 
     /// Why Save is off.
     private var missing: String {
         if draft.folder == nil { return "Choose where these letters go." }
         if draft.conditions.isValid { return "File as-is needs a type and a sender." }
-        return "Tick what a letter must have."
+        return draft.conditions.count == 0 ? "Add a condition to start." : "Use at least 2 letters or numbers."
     }
 
     @ViewBuilder
@@ -364,29 +321,6 @@ struct RuleSheet: View {
                 dismiss()
             }
             isSaving = false
-        }
-    }
-}
-
-/// A square that is ticked (Dom blue, as a selection) or empty, before the row's title; reads as a switch.
-private struct TickStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(configuration.isOn ? DomTheme.accent : DomTheme.muted)
-                    .accessibilityHidden(true)
-                configuration.label
-                    .foregroundStyle(DomTheme.ink)
-            }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityRepresentation {
-            Toggle(isOn: configuration.$isOn) { configuration.label }
         }
     }
 }
