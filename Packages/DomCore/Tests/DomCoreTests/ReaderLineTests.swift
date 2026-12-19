@@ -32,6 +32,7 @@ struct ReaderLineTests {
         (.chooseModel, .chooseModel),
         (.modelNotInstalled, .modelNotInstalled),
         (.onlineModel, .onlineModel),
+        (.needsKey, .needsKey),
         (.paused, .paused),
         (.off, .off),
     ])
@@ -114,6 +115,7 @@ struct ModelAnswersTests {
         #expect(answers(file(.chooseModel)) == .no(.chooseModel))
         #expect(answers(file(.modelNotInstalled)) == .no(.modelNotInstalled))
         #expect(answers(file(.onlineModel)) == .no(.onlineModel))
+        #expect(answers(file(.needsKey)) == .no(.needsKey))
     }
 
     @Test func staleFilesPausedOffAndNoStateAreNotKnown() {

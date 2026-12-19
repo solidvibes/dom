@@ -385,6 +385,7 @@ struct SettingsView: View {
         case .no(.chooseModel): "No: no model chosen"
         case .no(.modelNotInstalled): "No: model not installed"
         case .no(.onlineModel): "No: runs online"
+        case .no(.needsKey): "No: needs your key"
         case .no, .notKnown: "Not known"
         }
     }
