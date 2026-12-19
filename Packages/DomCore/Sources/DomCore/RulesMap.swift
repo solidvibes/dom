@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The Mac's rules map, pure: every folder as a tree in the folder list's order, each with its doors in the order the
@@ -25,6 +26,32 @@ public struct RulesMap: Equatable, Sendable {
         public let children: [Node]
 
         public var id: String { RulesMap.key(folder) }
+
+        /// Up to 2 sentences joined with " · ", then "and 3 more"; "No rule · the AI decides" without a door.
+        public var rulesLine: String {
+            guard !doors.isEmpty else { return "No rule · the AI decides" }
+            let shown = SortingRule.joined(doors.prefix(2).map(\.door))
+            return doors.count > 2 ? "\(shown) · and \(doors.count - 2) more" : shown
+        }
+
+        /// The flags listed under Things to check for this folder's doors: an overlap only on the door that loses it.
+        public var toCheck: Int {
+            doors.reduce(0) { sum, block in
+                sum + block.flags.filter { if case .overlap(_, _, wins: true) = $0 { false } else { true } }.count
+            }
+        }
+
+        /// "Folder Insurance, in Car, 2 rules: Letters from HKV; Letters that mention 40112993"
+        public var spokenLabel: String {
+            let place = folder.depth > 1 ? ", in \(FolderPath.display(of: folder.prefix(folder.depth - 1).path))" : ""
+            let state = isGone ? ", gone" : isUnmade ? ", not made yet" : ""
+            let rules = switch doors.count {
+            case 0: "no rule, the AI decides"
+            case 1: "1 rule: \(doors[0].door.summary)"
+            default: "\(doors.count) rules: \(doors.map(\.door.summary).joined(separator: "; "))"
+            }
+            return "Folder \(folder.name)\(place)\(state), \(rules)"
+        }
     }
 
     /// A flag to check, on the door it belongs to. An overlap is listed once, on the door that loses it.
@@ -86,6 +113,35 @@ public struct RulesMap: Equatable, Sendable {
         }
         nodes.forEach(collect)
         self.things = things
+    }
+
+    /// No door on any folder.
+    public var isEmpty: Bool {
+        func hasDoor(_ node: Node) -> Bool { !node.doors.isEmpty || node.children.contains(where: hasDoor) }
+        return !nodes.contains(where: hasDoor)
+    }
+
+    /// Every line to draw: from a folder's parent (`nil` for Inbox) to the folder, top down.
+    public var links: [(from: String?, to: String)] {
+        var links: [(from: String?, to: String)] = []
+        func walk(_ level: [Node], from parent: String?) {
+            for node in level {
+                links.append((parent, node.id))
+                walk(node.children, from: node.id)
+            }
+        }
+        walk(nodes, from: nil)
+        return links
+    }
+
+    /// An elbow line from a box to one of the boxes it leads to: out of the right edge, across at the middle of the gap,
+    /// into the left edge. Both ends sit `inset` below the top of their box (or at the middle of a shorter one), so a
+    /// line to the first box beside it runs straight.
+    public static func elbow(from start: CGRect, to end: CGRect, inset: CGFloat = 22) -> [CGPoint] {
+        let fromY = start.minY + min(inset, start.height / 2)
+        let toY = end.minY + min(inset, end.height / 2)
+        let midX = (start.maxX + end.minX) / 2
+        return [CGPoint(x: start.maxX, y: fromY), CGPoint(x: midX, y: fromY), CGPoint(x: midX, y: toY), CGPoint(x: end.minX, y: toY)]
     }
 
     /// The node for a folder, ignoring case.

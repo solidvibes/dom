@@ -93,4 +93,62 @@ struct RulesMapTests {
         #expect(travel.folder.path == "Travel" && travel.isUnmade)
         #expect(travel.children.map(\.folder.path) == ["Travel/Visa"])
     }
+
+    @Test func aCardReadsUpToTwoSentencesThenHowManyMore() throws {
+        let claims = try #require(Self.map().node(for: FolderPath(path: "Car/Claims")!))
+        #expect(claims.rulesLine == "Letters from HKV · letters from Kestrel")
+        let more = [DoorCheckTests.door("a", "Car", .init(sender: "A1")), DoorCheckTests.door("b", "Car", .init(sender: "B1")),
+                    DoorCheckTests.door("c", "Car", .init(sender: "C1")), DoorCheckTests.door("d", "Car", .init(sender: "D1"))]
+        let car = try #require(Self.map(more).node(for: FolderPath(path: "Car")!))
+        #expect(car.rulesLine.hasSuffix(" · and 2 more"))
+        #expect(car.rulesLine.components(separatedBy: " · ").count == 3)
+        #expect(Self.map([]).nodes[0].rulesLine == "No rule · the AI decides")
+    }
+
+    @Test func voiceOverNamesTheFolderWhereItSitsAndItsRules() throws {
+        let map = Self.map()
+        #expect(map.node(for: FolderPath(path: "Car/Claims")!)?.spokenLabel
+            == "Folder Claims, in Car, 2 rules: Letters from HKV; Letters from Kestrel")
+        #expect(map.node(for: FolderPath(path: "Example Ventures")!)?.spokenLabel
+            == "Folder Example Ventures, 1 rule: Letters for Example Ventures")
+        #expect(map.node(for: FolderPath(path: "Apartment")!)?.spokenLabel == "Folder Apartment, no rule, the AI decides")
+        #expect(map.node(for: FolderPath(path: "Car/Fines")!)?.spokenLabel.hasPrefix("Folder Fines, in Car, gone, 1 rule") == true)
+        #expect(map.node(for: FolderPath(path: "Health/Pension")!)?.spokenLabel.hasPrefix("Folder Pension, in Health, not made yet") == true)
+    }
+
+    @Test func toCheckCountsWhatThingsToCheckLists() {
+        let letters = [FactsSample.id(1)]
+        let results = [
+            Self.card.id: DoorCheck.Result(letters: letters, flags: [.overlap(with: Self.kestrel, letters: letters, wins: true)]),
+            "k": DoorCheck.Result(letters: letters, flags: [.overlap(with: Self.card, letters: letters, wins: false), .neverFires(by: Self.older)]),
+        ]
+        let map = Self.map(results: results)
+        #expect(map.node(for: FolderPath(path: "Car/Insurance")!)?.toCheck == 0)
+        #expect(map.node(for: FolderPath(path: "Car/Claims")!)?.toCheck == 2)
+    }
+
+    @Test func emptyOnlyWithoutAnyDoor() {
+        #expect(Self.map([]).isEmpty)
+        #expect(!Self.map([Self.kestrel]).isEmpty, "A door on a subfolder counts")
+    }
+
+    @Test func linksRunFromInboxToEveryFolderTopDown() {
+        let links = Self.map([]).links
+        #expect(links.count == Self.folders.count)
+        #expect(links.first.map { $0.from == nil && $0.to == "apartment" } == true)
+        #expect(links.contains { $0.from == "car/insurance" && $0.to == "car/insurance/kestrel" })
+        #expect(links.filter { $0.from == nil }.count == 5)
+    }
+
+    @Test func anElbowLeavesTheRightEdgeTurnsMidGapAndEntersTheLeftEdge() {
+        let inbox = CGRect(x: 0, y: 0, width: 100, height: 60)
+        let beside = CGRect(x: 148, y: 0, width: 200, height: 90)
+        let below = CGRect(x: 148, y: 110, width: 200, height: 30)
+        #expect(RulesMap.elbow(from: inbox, to: beside) == [
+            CGPoint(x: 100, y: 22), CGPoint(x: 124, y: 22), CGPoint(x: 124, y: 22), CGPoint(x: 148, y: 22),
+        ])
+        #expect(RulesMap.elbow(from: inbox, to: below) == [
+            CGPoint(x: 100, y: 22), CGPoint(x: 124, y: 22), CGPoint(x: 124, y: 125), CGPoint(x: 148, y: 125),
+        ])
+    }
 }

@@ -10,6 +10,7 @@ One plain sentence per entry.
 - Dom has a new neutral look: white and black with soft greys.
 - Settings is cleaner: Apple's grouped lists, bigger title.
 - Rules read as plain sentences, such as "Letters from Finanzamt".
+- On the Mac, Settings › Sorting › Rules shows every folder on a map from Inbox, with its rules and an Add rule button.
 - On the Mac, the first window opens tall enough that the welcome screens fit without scrolling.
 - Dom now suggests Gemma 4 12B as the model that reads, and reads with it when installed unless you chose another.
 - Folders you made yourself, like a company's Steuer folder, are places Dom may pick, and a top folder without topics keeps letters in itself instead of inventing topics named after companies.
