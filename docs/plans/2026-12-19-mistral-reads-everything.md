@@ -1,10 +1,10 @@
 ---
-status: in-progress
+status: implemented
 ---
 
 # Mistral reads every field; you correct fields under the scan; "Sort this folder"
 **Date**: 2026-12-19
-**Status**: Approved
+**Status**: Implemented 2026-12-19
 **Touches**: `docs/how-it-works/choosing-the-ai.md` (online reading reads every field; first open), `docs/how-it-works/sorter.md` (what an online answer must pass), `docs/how-it-works/inbox-and-filing.md` (fields on the letter page), `docs/how-it-works/capture.md` (fields after a scan), `docs/how-it-works/dom-folder.md` (`.dom/corrections/`), `docs/how-it-works/folders-and-search.md` (Sort this folder), `docs/how-it-works/settings.md` (key page line), `docs/how-it-works/website.md` (privacy words), `.agents/skills/sorter/SKILL.md`, `.agents/skills/dom-folder/SKILL.md`
 
 ## TL;DR
