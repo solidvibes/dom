@@ -13,10 +13,13 @@ One plain sentence per entry.
 - On the Mac, Settings › Sorting › Rules shows every folder on a map from Inbox, with its rules and an Add rule button.
 - The rule sheet reads as a sentence, and Suggest rules on a letter offers rules to tick.
 - Your iPhone reads a letter right after you scan it, when you use an online AI or Apple's AI.
+- Settings › Reading lists every AI with its state, takes your Mistral or Claude key and sets which folders online AIs may read.
 - Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key.
 - An online AI never sees the names of the folders it may not read.
 - If Gemma 4 can't read on your Mac, Qwen3 4B reads until Gemma 4 has worked once.
 - On Macs with more than 8 GB of memory, the AI built into Dom is now Gemma 4, and it replaces Qwen3 4B once it has read a letter.
+- Dom has a new neutral look: white and black with soft greys.
+- Settings is cleaner: Apple's grouped lists, bigger title.
 - On the Mac, the first window opens tall enough that the welcome screens fit without scrolling.
 - Dom now suggests Gemma 4 12B as the model that reads, and reads with it when installed unless you chose another.
 - Folders you made yourself, like a company's Steuer folder, are places Dom may pick, and a top folder without topics keeps letters in itself instead of inventing topics named after companies.

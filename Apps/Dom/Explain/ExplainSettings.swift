@@ -31,7 +31,7 @@ struct ExplainSettings: View {
                         .confirmationDialog("Remove your Claude key?", isPresented: $isRemoving, titleVisibility: .visible) {
                             Button("Remove Key", role: .destructive) { explain.removeKey() }
                         } message: {
-                            Text("It's removed from all your devices. You can paste it again any time.")
+                            Text(removeMessage)
                         }
                 } else {
                     keyField
@@ -85,6 +85,9 @@ struct ExplainSettings: View {
             if isOn {
                 if !model.explain.hasKey {
                     Text("You pay Anthropic for what you use, with prepaid credit. A few cents a letter.")
+                    if model.readingChoice.choice?.reader == .claude {
+                        Text("Claude reads your household's letters too, so this key also sends their text to Claude for reading. See Settings › Reading.")
+                    }
                 }
                 Text("Your scans never leave. Names, addresses, IBANs, tax, ID and customer numbers, phone numbers, emails and birth dates are replaced before anything is sent. By default Anthropic deletes it after a short time and doesn't train on it.")
                 Link("Anthropic's privacy policy", destination: Self.retentionPage)
@@ -93,6 +96,12 @@ struct ExplainSettings: View {
                 Text("Sends one letter's text to Claude (Anthropic) when you tap Send. Your details are taken out first.")
             }
         }
+    }
+
+    /// The same key reads letters while Claude is the household's AI.
+    private var removeMessage: String {
+        let removed = "It's removed from all your devices. You can paste it again any time."
+        return model.readingChoice.choice?.reader == .claude ? "\(removed) Online reading with Claude stops." : removed
     }
 
     private func save() {

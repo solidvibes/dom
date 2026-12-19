@@ -16,14 +16,23 @@ final class ReadingChoiceModel {
     @ObservationIgnored let claudeKey: ProviderKey
     @ObservationIgnored let mistralKey: ProviderKey
     @ObservationIgnored private var folder: DomFolder?
+    /// The last change still being written; the next one waits for it, so quick changes never read the same file.
+    @ObservationIgnored private var lastWrite: Task<Void, Never>?
 
     init() {
         #if DOM_TEST
-        claudeKey = FakeExplainer.isOn ? .fakeClaude : .claude
+        if FakeExplainer.isOn {
+            claudeKey = .fakeClaude
+            mistralKey = .fakeMistral
+            Self.prepareFakeKeys(claude: claudeKey, mistral: mistralKey)
+        } else {
+            claudeKey = .claude
+            mistralKey = .mistral
+        }
         #else
         claudeKey = .claude
-        #endif
         mistralKey = .mistral
+        #endif
         keys = currentKeys
     }
 
@@ -53,16 +62,35 @@ final class ReadingChoiceModel {
         show(read)
     }
 
-    /// The household's choice, for every device that uses this Dom folder.
+    /// The household's choice, for every device that uses this Dom folder. Dom's own AI and Ollama are also kept as the
+    /// Mac's own reader, so "Your Mac" on the iPhone picks the same one again.
     func choose(_ reader: ReaderKind) {
-        update { $0.reader = reader }
+        update {
+            $0.reader = reader
+            if reader == .builtIn || reader == .ollama { $0.macReader = reader }
+        }
     }
 
     func chooseOllama(_ model: String?) {
         update {
             $0.reader = .ollama
+            $0.macReader = .ollama
             $0.ollamaModel = model
         }
+    }
+
+    /// Online AIs may not read letters of this top folder.
+    func exclude(_ folder: String) {
+        update { if !$0.excludedFolders.contains(folder) { $0.excludedFolders.append(folder) } }
+    }
+
+    /// Online AIs may read this top folder again.
+    func include(_ folder: String) {
+        update { $0.excludedFolders.removeAll { $0 == folder } }
+    }
+
+    func excludeMePapers(_ excluded: Bool) {
+        update { $0.mePapersExcluded = excluded }
     }
 
     /// Writes the first `reading.json`, only when none is there, so another device's file is never replaced.
@@ -93,6 +121,16 @@ final class ReadingChoiceModel {
         show(choice)
     }
 
+    #if DOM_TEST
+    /// UI tests: a fake Claude key unless `-DomExplainNoKey YES`; a fake Mistral key only with `-DomMistralKey YES`.
+    /// Both are device-only items of Dom Test, never a real key.
+    private static func prepareFakeKeys(claude: ProviderKey, mistral: ProviderKey) {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "DomExplainNoKey") { claude.remove() } else { try? claude.save(FakeExplainer.key) }
+        if defaults.bool(forKey: "DomMistralKey") { try? mistral.save(FakeExplainer.mistralKey) } else { mistral.remove() }
+    }
+    #endif
+
     private var currentKeys: [ReaderKind: ProviderKey.State] {
         [.claude: claudeKey.state, .mistral: mistralKey.state]
     }
@@ -101,7 +139,9 @@ final class ReadingChoiceModel {
     /// replaced by what this device read earlier. A file still coming from iCloud, broken or newer is left as it is.
     private func update(_ change: @escaping @Sendable (inout ReadingChoice) -> Void) {
         guard let folder else { return }
-        Task {
+        let previous = lastWrite
+        lastWrite = Task {
+            await previous?.value
             let written = await Task.detached { () -> ReadingChoice? in
                 let store = ReadingChoiceStore(folder: folder)
                 let current = store.read() ?? ReadingChoice()

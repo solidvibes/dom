@@ -38,7 +38,8 @@ final class ExplainModel {
     var language: ExplainLanguage {
         didSet { app.defaults.set(language.rawValue, forKey: Self.languageKey) }
     }
-    private(set) var hasKey: Bool
+    /// The same Claude key as reading's, so removing it in Settings › Reading shows here too.
+    var hasKey: Bool { app.readingChoice.keyState(.claude) != .none }
     private(set) var answers: [DocumentID: Answer] = [:]
     private(set) var isSending = false
     @ObservationIgnored private let explainer: any LetterExplaining
@@ -55,27 +56,22 @@ final class ExplainModel {
         #if DOM_TEST
         if FakeExplainer.isOn {
             explainer = FakeExplainer()
-            if UserDefaults.standard.bool(forKey: "DomExplainNoKey") { key.remove() } else { try? key.save(FakeExplainer.key) }
         } else {
             explainer = ClaudeClient()
         }
         #else
         explainer = ClaudeClient()
         #endif
-        hasKey = key.hasKey
     }
 
     /// The same key reads letters when Claude is the household's AI.
     func saveKey(_ typed: String) -> ProviderKey.Problem? {
-        if let problem = app.readingChoice.addKey(typed, for: .claude) { return problem }
-        hasKey = true
-        return nil
+        app.readingChoice.addKey(typed, for: .claude)
     }
 
     /// When Claude reads the household's letters, another AI takes over (`ReadingChoiceModel.removeKey`).
     func removeKey() {
         app.readingChoice.removeKey(for: .claude)
-        hasKey = key.hasKey
     }
 
     func textState(of id: DocumentID) async -> TextState {
