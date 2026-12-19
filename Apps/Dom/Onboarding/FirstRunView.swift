@@ -21,7 +21,7 @@ struct FirstRunView: View {
             #endif
         case .reading:
             #if os(macOS)
-            ReadingSetupView(reader: model.reading)
+            ReadingSetupView(reader: model.reading) { model.continueFirstRun() }
             #else
             EmptyView()
             #endif

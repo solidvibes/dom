@@ -8,7 +8,7 @@ Folder paths, labels and filing behave as `docs/plans/2026-11-29-subfolders-and-
 
 ```mermaid
 flowchart LR
-  First["First open: Welcome, Built on, Your folder, (Mac: Send files to Dom, Sort on this Mac), Due dates, Birthdays"] --> Inbox
+  First["First open: Welcome, Built on, Your folder, (Mac: Send files to Dom, How should Dom read), Due dates, Birthdays"] --> Inbox
   subgraph Tabs["iPhone tab bar · Mac sidebar"]
     Inbox
     Upcoming
@@ -179,7 +179,7 @@ Four places in the main navigation (Inbox, Upcoming, Folders, Search) plus +. Ba
 - **Built on what you already have** (`lock`): Your own iCloud · Apple's own apps · Open source and free; "Built with Solid Vibes" (link, underlined). **Continue**.
 - **Where your documents live** (`folder`): one sentence, a Surface card "iCloud Drive › Documents › Dom" with the seven starter folders muted under it. **Choose Folder**, **Try with Sample Letters**. States: first time; refused (`exclamationmark.circle` in Error and the reason in ink, announced); lost ("Dom lost access to your folder. Choose it again.").
 - **Send files to Dom** (Mac, `square.and.arrow.down`): one muted sentence ("From Finder, Mail, Preview or a browser."), two Surface cards, each a headline and a muted callout: "Right-click › Open With › Dom" / "Or drop files and folders on Dom in the Dock. Works now." and "Share › Dom" / "Tick Dom once in System Settings. Drag it to the top while you're there." **Open Share Settings** (ink), **Later**. Shown once.
-- **Sort on this Mac** (Mac, `laptopcomputer`): one sentence, the Model card, the Open at login card. **Read New Letters on This Mac** (or Read Here Instead), **Not Now**.
+- **How should Dom read your letters?** (Mac; new look, a grouped list on Paper): TEST badge, `SheetHeader` "DOM" over the question, a muted sentence; one `DomSection` of `OptionRow`s with plain chips ("Recommended", "Instant", "Your key"; Ollama's "Found" is `.good`; Apple's state chip when it isn't ready, dimmed when not on this Mac); a section with the Open at login switch (another Mac's or Dom Sorter's words as its footer). a secondary **Not Now** (Escape) at the end; **Continue** on the `.domActionBar`. Next, for Dom's own AI: `SheetHeader` "Getting Dom's AI", an ink progress bar with "2.7 of 6.8 GB. You can close this window; it carries on.", the muted meanwhile line, a secondary **Cancel Download**, **Continue** on the bar. For online: the key page (Settings bits) with secondary **Use Claude Instead**, **Back** and **Not Now** under its lines. The same pages as a 560 × 680 sheet over the Mac window, once per Mac, for installs from before.
 - **Never miss a due date** (`calendar.badge.clock`): one sentence. **Allow Reminders and Calendar**, **Not Now**.
 - **Birthdays in Upcoming** (`gift`): one sentence. **Allow Contacts**, **Not Now**.
 

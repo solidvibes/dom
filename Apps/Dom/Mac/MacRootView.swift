@@ -16,6 +16,7 @@ enum SidebarItem: Hashable {
 struct MacRootView: View {
     @Environment(AppModel.self) private var model
     @State private var isEditingFolders = false
+    @State private var asksReadingChoice = false
     @AppStorage("sidebarLabelsExpanded") private var labelsExpanded = false
 
     var body: some View {
@@ -51,8 +52,16 @@ struct MacRootView: View {
             .padding()
         }
         .sheet(isPresented: $isEditingFolders) { EditFoldersView() }
+        .sheet(isPresented: $asksReadingChoice) { ReadingChoiceSheet() }
+        .task(id: model.folder) { asksReadingChoice = asksReadingChoice || needsReadingChoice }
         .task { await WindowShots.runIfAsked(model) }
         .task { await PreviewTour.runIfAsked(model) }
+    }
+
+    /// Once per Mac for installs from before the choice, on the owner's folder. Not while Dom Test takes window shots.
+    private var needsReadingChoice: Bool {
+        let shots = UserDefaults.standard.string(forKey: "DomWindowShots") != nil || UserDefaults.standard.string(forKey: "DomPreviewTour") != nil
+        return !model.reading.readingChoiceAsked && model.folder != nil && !model.isSample && !shots
     }
 
     private var sidebar: some View {

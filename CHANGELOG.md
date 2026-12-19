@@ -13,6 +13,7 @@ One plain sentence per entry.
 - On the Mac, Settings › Sorting › Rules shows every folder on a map from Inbox, with its rules and an Add rule button.
 - The rule sheet reads as a sentence, and Suggest rules on a letter offers rules to tick.
 - Your iPhone reads a letter right after you scan it, when you use an online AI or Apple's AI.
+- On the Mac, Dom asks once how it should read your letters: its own AI, Apple's AI, an online AI with your key, or Ollama.
 - Settings › Reading lists every AI with its state, takes your Mistral or Claude key and sets which folders online AIs may read.
 - Dom can read with its own AI, Apple's AI, or Mistral or Claude with your own key.
 - An online AI never sees the names of the folders it may not read.
