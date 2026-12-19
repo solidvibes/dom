@@ -83,6 +83,21 @@ public enum LetterPayment {
         )
     }
 
+    /// The valid IBANs the own text and Vision's reading print, never on the owner's own account line and never from
+    /// the runner-ups: what an online AI's IBAN is checked against.
+    public static func printedIBANs(in text: String, second: SecondReading?) -> (text: [String], vision: [String]) {
+        let lines = lines(of: text)
+        let own = Set(lines.filter { matches(ownAccount, $0) }.flatMap(ibans(on:)))
+        return (ibans(in: lines), ibans(in: Self.lines(of: second?.vision ?? "")).filter { !own.contains($0) })
+    }
+
+    /// Eight or eleven characters: bank, country, place, and an optional branch.
+    public static func isBIC(_ value: String) -> Bool {
+        matches(bicShape, value)
+    }
+
+    private static let bicShape = expression("^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$", caseSensitive: true)
+
     private static func lines(of text: String) -> [String] {
         text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
     }
@@ -232,8 +247,8 @@ public enum LetterPayment {
 /// The GiroCode (EPC069-12, version 002) a banking app scans to fill in a SEPA transfer, as text for a QR code with
 /// error correction M. Dom only shows it; the owner checks and sends the transfer in the banking app.
 public enum GiroCode {
-    static let maxName = 70
-    static let maxReference = 140
+    public static let maxName = 70
+    public static let maxReference = 140
     static let maxAmount: Int64 = 99_999_999_999
 
     /// `nil` without an IBAN or a recipient, or for an amount that isn't in euros.

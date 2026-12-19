@@ -1,5 +1,5 @@
 ---
-status: not-started
+status: in-progress
 ---
 
 # Mistral reads every field; you correct fields under the scan; "Sort this folder"
@@ -208,13 +208,13 @@ New fields, only when `readsEverything`:
 ## Steps
 
 ### P1 — Online answer · risk: sends data to another service · size: ~10 files
-1. Check Mistral's models page for Mistral 5 Flash's dated id and its price; pin it in `MistralMessages.model`; note the id in `docs/stack.md`'s AI row.
-2. `ReadingRequest(readsEverything:)`; prompt lines and schema properties for the table above. Snapshot test: `readsEverything == false` gives today's prompt and schema exactly.
-3. `ModelAnswer.validate(..., readsEverything:)`: required names per shape; each check from the table (letter date only when printed); a failed new field is nil, never a retry; the IBAN falls back to `LetterPayment.find`'s; skip the rest of `LetterPayment.find`, the To-pay `TextFindings.find` fallback and `LetterObjection.period` when true; keep `readingsDiffer`.
-4. `ReadResult`/`DocumentDetails`: `objectBy`, `summary`; `apply(_:)`; old paper drops `objectBy` with the to-do (`forgetStale`).
-5. `Sorter.ask`: `readsEverything: ReaderKind(model: model).isOnline`.
-6. Build-time check of both providers' schema limits; the limits test.
-7. Golden letter and tests; `swift test`.
+- [x] 1. Check Mistral's models page for Mistral 5 Flash's dated id and its price; pin it in `MistralMessages.model`; note the id in `docs/stack.md`'s AI row.
+- [x] 2. `ReadingRequest(readsEverything:)`; prompt lines and schema properties for the table above. Snapshot test: `readsEverything == false` gives today's prompt and schema exactly.
+- [x] 3. `ModelAnswer.validate(..., readsEverything:)`: required names per shape; each check from the table (letter date only when printed); a failed new field is nil, never a retry; the IBAN falls back to `LetterPayment.find`'s; skip the rest of `LetterPayment.find`, the To-pay `TextFindings.find` fallback and `LetterObjection.period` when true; keep `readingsDiffer`.
+- [x] 4. `ReadResult`/`DocumentDetails`: `objectBy`, `summary`; `apply(_:)`; old paper drops `objectBy` with the to-do (`forgetStale`).
+- [x] 5. `Sorter.ask`: `readsEverything: ReaderKind(model: model).isOnline`.
+- [x] 6. Build-time check of both providers' schema limits; the limits test.
+- [x] 7. Golden letter and tests; `swift test`.
 
 ### P2 — Corrections · risk: none new (owner data, local files) · size: ~9 files
 1. `Corrections` and `CorrectionStore` with merge; tests for conflicts, a broken file, `.downloading`.
@@ -282,6 +282,13 @@ New fields, only when `readsEverything`:
 - P3: run Dom Test on the iPhone simulator (`scripts/run-app.sh`): open the fixture bill, correct Pay by, add an IBAN, see "You corrected this".
 - P5: in the iPhone simulator with a fake online reader, on a copy of the made-up letters, Sort a folder: progress "on this iPhone", untick one, Apply, see the files renamed and moved in Files, Undo puts them back.
 - **Owner only:** read one real bill with a Mistral key in Dom Test and compare the fields; read the key page and first open words; update the App Store description and App Privacy answers.
+
+## Deviations
+- P1: Mistral 5 Flash's id is `mistral-5-0-flash`. Mistral's model page (19 Dec) lists `mistral-5-flash` and `mistral-5-0-flash` for v5.0, public preview, $0.21 / $0.60 per million tokens; no dated id exists. The versioned id is pinned; the page doesn't label which is the alias, so that part is unconfirmed.
+- P1: Anthropic allows 16 fields with `anyOf` or a type list and 24 optional ones per schema; Mistral publishes no limits. Instead of merging the payment fields into one object, `summary`, `payTo`, `iban`, `bic` and `reference` are plain strings, empty for none (12 union fields in all). A test keeps the schema within both limits.
+- P1: the new fields are required in the schema but a missing one in the answer is left empty, never a retry (the old fields stay required), so old recorded answers and fakes still read.
+- P1: an online answer's `payTo` isn't defaulted to the sender; a failing one leaves the GiroCode off until P2/P3 let the owner add it. Payment details are kept when any of IBAN, BIC, pay to, reference or direct debit checks out.
+- P1: the made-up register fee bill lives in `GoldenLetterTests` (not the live eval list), and the local request snapshot is `GoldenAnswers/local request.txt` (already excluded from the test target).
 
 ## Rule gaps
 - After P2 (applied when the code lands): `.agents/skills/dom-folder/SKILL.md` — "`.dom/corrections/<id>.json` goes only through `CorrectionStore`, written by the apps only, never deleted; the reader only reads it and applies it before writing details."

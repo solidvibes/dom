@@ -255,6 +255,10 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
     public var forYou: ForYou?
     /// The start and end time printed next to the due date; written by the reader, cleared when the due date is edited.
     public var appointment: Appointment?
+    /// The last day to object, printed or counted by Dom from the scan day; only an online AI's read writes it.
+    public var objectBy: Day?
+    /// What the letter says and wants, one or two short sentences; only an online AI's read writes it.
+    public var summary: String?
 
     public init(
         id: DocumentID,
@@ -349,6 +353,8 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
         paymentDetails = optional(.paymentDetails)
         forYou = optional(.forYou)
         appointment = optional(.appointment)
+        objectBy = optional(.objectBy)
+        summary = optional(.summary)
         if !dropped.isEmpty {
             let short = id.short
             Self.log.notice("\(short, privacy: .public) details: left out \(dropped.joined(separator: " "), privacy: .public)")
@@ -364,7 +370,7 @@ public struct DocumentDetails: Codable, Equatable, Sendable {
              reminderOff, eventOff, labels, labelTags, readAgain, rereadAt,
              readAgainFailed, payment, paymentByOwner, facts, factsEdited,
              deadlineReminder, addressee, suggestedByRule, cardsRead, readCardsAgain, cardQuestion, accountNumber,
-             fileRequestDone, paymentDetails, forYou, appointment, readByRule
+             fileRequestDone, paymentDetails, forYou, appointment, readByRule, objectBy, summary
     }
 
     static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))

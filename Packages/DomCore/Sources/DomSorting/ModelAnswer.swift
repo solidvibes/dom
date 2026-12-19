@@ -31,6 +31,10 @@ public struct ReadResult: Equatable, Sendable {
     public var readByRule: String? = nil
     /// A rule on the letter's way says no reminder: a first read sets `reminderOff`.
     public var reminderOff = false
+    /// The last day to object; only an online read has it.
+    public var objectBy: Day? = nil
+    /// What the letter says and wants; only an online read has it.
+    public var summary: String? = nil
 }
 
 public struct ModelAnswerError: Error, Equatable, CustomStringConvertible {
@@ -48,6 +52,9 @@ public enum ModelAnswer {
     ]
     /// Asked for, but an answer without them still counts (`appointment`).
     static let appointmentNames = ["appointmentStart", "appointmentEnd"]
+    /// Asked only of an online reader (`ReadingRequest.readsEverything`); an answer without them still counts.
+    static let everythingNames = ["summary", "objectBy", "objectWithin", "payTo", "iban", "bic", "reference", "directDebit"]
+    static let maxSummary = 200
     static let paymentValues = ["toPay", "paid", "none"]
     static let earliestDay = Day(year: 1950, month: 1, day: 1)!
     static let maxAmount = 10_000_000.0
@@ -66,10 +73,13 @@ public enum ModelAnswer {
     ///   - second: the letter's second reading; its Vision lines also confirm a value, its runner-ups only fix an IBAN.
     ///   - localCurrency: used when neither the text nor the model names a currency.
     ///   - isRetry: the model was already asked again; a type that is a folder's name then takes the subject's place.
+    ///   - readsEverything: an online reader's answer (`ReadingRequest.readsEverything`): its extra fields are checked
+    ///     against the letter, a missing or failing one is left empty (never asked again), the letter's date counts
+    ///     only when printed, and Dom's own labelled values fill no gaps.
     public static func validate(
         _ json: String, places: [String], topicAreas: Set<String>, employerArea: String, folders: [String], labels inUse: [String] = [],
         today: Day, fallbackDate: Day, scanDay: (_ letterDate: Day) -> Day, text letter: String, second: SecondReading? = nil,
-        localCurrency: String = Locale.current.currency?.identifier ?? "USD", isRetry: Bool = false
+        localCurrency: String = Locale.current.currency?.identifier ?? "USD", isRetry: Bool = false, readsEverything: Bool = false
     ) throws -> ReadResult {
         guard let fields = try? JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8)) else {
             throw ModelAnswerError(problem: "the answer is not a JSON object")
@@ -120,7 +130,8 @@ public enum ModelAnswer {
             employerArea: employerArea, folders: folders
         )
         let amount = try amount(fields["amount"], letter: letter, second: second, localCurrency: localCurrency)
-        let modelDate = try day("documentDate")
+        var modelDate = try day("documentDate")
+        if readsEverything, let date = modelDate, !TextFindings.mentions(date, in: letter, second: second) { modelDate = nil }
         let documentDate = modelDate ?? fallbackDate
         let isOld = OldPaper.isOld(OldPaper.letterDate(model: modelDate, text: letter, second: second, fallback: fallbackDate), today: today)
         // A due date only when the letter prints it, or prints a time to act counted from its date.
@@ -144,15 +155,28 @@ public enum ModelAnswer {
             suggestedFolder: suggestedFolder,
             labels: LabelRules.cleaned([KnownCompanies.match(sender: sender, full: senderFull)?.short ?? sender], folders: folders, inUse: inUse),
             payment: try payment(fields["payment"]),
-            paymentDetails: LetterPayment.find(in: letter, second: second, sender: senderFull ?? sender)
+            paymentDetails: readsEverything
+                ? paymentDetails(fields, letter: letter, second: second)
+                : LetterPayment.find(in: letter, second: second, sender: senderFull ?? sender)
         )
         let amountDropped = amount == nil && fields["amount"] != .null
         if amount?.corrected == true || amountDropped, let toDo = result.toDo, toDo.lowercased().hasPrefix("pay ") {
             result.toDo = PaymentMark.toDo(sender: sender, amount: result.amount)
         }
         applyPaymentRules(&result, employerArea: employerArea)
+        if readsEverything {
+            if case .string(let summary) = fields["summary"], !clean(summary).isEmpty {
+                result.summary = String(clean(summary).prefix(maxSummary)).trimmingCharacters(in: .whitespaces)
+            }
+            result.objectBy = objectBy(fields, isOld: isOld, scanDay: scanDay(documentDate), latestDay: latestDay, letter: letter, second: second)
+            // One reminder per letter: a decision with nothing to pay is reminded of its last day to object.
+            if result.payment != .toPay, result.dueDate == nil, let objectBy = result.objectBy, objectBy >= today {
+                result.dueDate = objectBy
+                result.toDo = LetterObjection.toDo
+            }
+        }
         // A bill to pay without a checked due date or amount takes the letter's labelled one; the model's checked value wins.
-        if result.payment == .toPay {
+        if !readsEverything, result.payment == .toPay {
             let findings = TextFindings.find(text: letter, second: second, scanDay: nil, today: today)
             if result.dueDate == nil, let payBy = findings.payBy, payBy >= earliestDay {
                 result.dueDate = payBy
@@ -166,7 +190,7 @@ public enum ModelAnswer {
         }
         // A decision's time to object counts from the scan day, not the letter's date; a bill to pay keeps its to-do.
         // An old paper has none: the time isn't printed against a day, so it would make a stale to-do.
-        if !isOld, result.payment != .toPay,
+        if !readsEverything, !isOld, result.payment != .toPay,
            let period = LetterObjection.period(in: letter) ?? second.flatMap({ LetterObjection.period(in: $0.vision) }) {
             let deadline = scanDay(documentDate).adding(period)
             if deadline >= today, deadline <= latestDay {
@@ -184,6 +208,7 @@ public enum ModelAnswer {
     static func forgetStale(_ result: inout ReadResult, today: Day) {
         guard !OldPaper.keepsDeadline(result.dueDate, today: today) else { return }
         result.toDo = nil
+        result.objectBy = nil
         result.appointment = nil
         if result.payment == .toPay { result.payment = nil }
     }
@@ -200,6 +225,66 @@ public enum ModelAnswer {
               TextFindings.mentions(start: start, end: end, near: day, in: letter, second: second)
         else { return nil }
         return appointment
+    }
+
+    /// A printed last day to object, or a printed time to object counted from the scan day; none for an old paper,
+    /// whose time isn't printed against a day. A value that doesn't check out is left out, never asked again.
+    private static func objectBy(
+        _ fields: [String: JSONValue], isOld: Bool, scanDay: Day, latestDay: Day, letter: String, second: SecondReading?
+    ) -> Day? {
+        if case .string(let value) = fields["objectBy"], let day = Day(string: value.trimmingCharacters(in: .whitespaces)),
+           day >= earliestDay, day <= latestDay, TextFindings.mentions(day, in: letter, second: second) {
+            return day
+        }
+        guard !isOld, let period = try? period(fields["objectWithin"]),
+              LetterDates.mentions(period, in: letter) || second.map({ LetterDates.mentions(period, in: $0.vision) }) == true
+        else { return nil }
+        let day = scanDay.adding(period)
+        return day <= latestDay ? day : nil
+    }
+
+    /// How to pay, from an online answer: each field only when the letter prints it (own text or Vision's reading,
+    /// never the runner-ups), else left empty. An IBAN that is missing or fails its checks is Dom's own reading's
+    /// (`LetterPayment.find`, which may fix a one-character slip from the runner-ups), and only the IBAN.
+    private static func paymentDetails(_ fields: [String: JSONValue], letter: String, second: SecondReading?) -> PaymentDetails? {
+        func string(_ name: String, cap: Int) -> String? {
+            guard case .string(let value) = fields[name] else { return nil }
+            let cleaned = clean(value)
+            return cleaned.isEmpty || cleaned.count > cap ? nil : cleaned
+        }
+        func cut(_ value: String) -> String { String(value.prefix(GiroCode.maxName)).trimmingCharacters(in: .whitespaces) }
+        let printed = LetterPayment.printedIBANs(in: letter, second: second)
+        let compact = { (text: String) in text.filter { !$0.isWhitespace } }
+        let iban = string("iban", cap: 50).map { compact($0).uppercased() }.flatMap { iban in
+            LetterPayment.isValidIBAN(iban) && (printed.text.contains(iban) || printed.vision.contains(iban)) ? iban : nil
+        } ?? LetterPayment.find(in: letter, second: second, sender: nil)?.iban
+        let texts = [letter, second?.vision].compactMap { $0 }
+        let looseTexts = texts.map { compact($0).lowercased() }
+        let bic = string("bic", cap: 20).map { compact($0).uppercased() }.flatMap { bic in
+            LetterPayment.isBIC(bic) && texts.contains { compact($0).contains(bic) } ? bic : nil
+        }
+        let recipient = string("payTo", cap: .max).map(cut).flatMap { name in
+            looseTexts.contains { $0.contains(compact(name).lowercased()) } ? name : nil
+        }
+        let reference = string("reference", cap: GiroCode.maxReference).flatMap { reference in
+            numbers(in: reference).allSatisfy { number in looseTexts.contains { $0.contains(number.lowercased()) } } ? reference : nil
+        }
+        let directDebit = fields["directDebit"] == .bool(true)
+        let readingsDiffer = iban.map { iban in
+            printed.text.contains(iban)
+                ? !printed.vision.isEmpty && !printed.vision.contains(iban)
+                : printed.vision.contains(iban) && !printed.text.isEmpty
+        } ?? false
+        guard iban != nil || bic != nil || recipient != nil || reference != nil || directDebit else { return nil }
+        return PaymentDetails(
+            iban: iban, bic: bic, recipient: recipient, reference: reference, directDebit: directDebit ? true : nil,
+            readingsDiffer: readingsDiffer ? true : nil
+        )
+    }
+
+    /// Every run of four or more digits, or letters and digits mixed, in a reference: each must be printed.
+    private static func numbers(in reference: String) -> [String] {
+        reference.split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 4 && $0.contains(where: \.isNumber) }
     }
 
     /// The answer with another suggested folder (a rule's or a number's); the labels stay, and the payment rules are

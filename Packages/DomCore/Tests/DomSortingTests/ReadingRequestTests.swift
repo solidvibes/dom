@@ -207,4 +207,42 @@ struct ReadingRequestTests {
         #expect(choices(request).contains("Work/Norvik GmbH/Payroll"))
         #expect(!choices(request).contains { $0.hasSuffix(ReadingRequest.newEmployer) || $0.hasSuffix(ReadingRequest.newTopic) })
     }
+
+    // MARK: Online reader
+
+    static let snapshotFolders = ["Apartment", "Car", "Car/Insurance", "Work", "Work/Norvik GmbH", "Holidays", "Other"]
+
+    static func snapshot(_ request: ReadingRequest) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+        return request.systemPrompt + "\n---\n" + String(decoding: try encoder.encode(request.schema), as: UTF8.self) + "\n"
+    }
+
+    /// A local reader's prompt and schema, byte for byte as before online reading read every field.
+    @Test func aLocalReadersRequestIsUnchanged() throws {
+        let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "GoldenAnswers/local request.txt")
+        let request = ReadingRequest(topics: .starter, folders: Self.snapshotFolders, labels: ["Lichtwerke"], today: Day(year: 2026, month: 12, day: 19)!)
+        #expect(try Self.snapshot(request) == String(contentsOf: url, encoding: .utf8))
+    }
+
+    @Test func anOnlineReaderIsAskedForEveryField() throws {
+        let local = ReadingRequest(topics: .starter, folders: Self.snapshotFolders, today: today)
+        let online = ReadingRequest(topics: .starter, folders: Self.snapshotFolders, today: today, readsEverything: true)
+        guard case .object(let schema) = online.schema, case .array(let required) = schema["required"],
+              case .object(let properties) = schema["properties"] else { Issue.record("schema shape"); return }
+        let added = ["summary", "objectBy", "objectWithin", "payTo", "iban", "bic", "reference", "directDebit"]
+        #expect(required.count == 23)
+        #expect(added.allSatisfy { required.contains(.string($0)) && properties[$0] != nil })
+        #expect(properties["iban"] == .object(["type": .string("string")]), "Empty for none, not nullable")
+        #expect(properties["directDebit"] == .object(["type": .string("boolean")]))
+        #expect(properties["objectWithin"] == properties["dueWithin"])
+        for name in added {
+            #expect(online.systemPrompt.contains("\n- \(name): "), "\(name)")
+            #expect(!local.systemPrompt.contains("- \(name): "), "\(name)")
+        }
+        #expect(online.systemPrompt.contains("the total to pay with VAT (gross), never the net amount"))
+        #expect(online.systemPrompt.contains("at most 6 words"))
+        #expect(online.systemPrompt.contains("- directDebit: true when the letter says the amount is or will be taken by direct debit (Lastschrift), else false.\n- suggestedFolder:"))
+        #expect(online.userMessage(text: "Brief") == local.userMessage(text: "Brief"), "The same text goes out")
+    }
 }

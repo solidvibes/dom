@@ -34,14 +34,18 @@ public struct ReadingRequest: Sendable {
     public let budget: ReadingBudget
     /// Top folders an online AI may not see, not even in the fixed examples of the prompt.
     let excluded: [String]
+    /// An online reader: the prompt and schema also ask for a summary, the time to object and how to pay. A local
+    /// reader's request stays as it was.
+    public let readsEverything: Bool
 
     /// `folders` come from `DomFolder.folderPaths()`. `within` is the folder the doors reached before the model
     /// (`DoorWalk`): the places are limited to it and the places in it. `placeUses` counts the letters filed in each
     /// place: with a budget that ranks by use, the places past `budget.maxPlaces` left out are the least used.
     /// `excluded`: top folders left out with everything in them, so an online AI never sees their names.
+    /// `readsEverything`: set only for an online reader.
     public init(
         topics: TopicList, folders: [String], labels: [String] = [], today: Day, within: FolderPath? = nil,
-        budget: ReadingBudget = .full, placeUses: [String: Int] = [:], excluded: [String] = []
+        budget: ReadingBudget = .full, placeUses: [String: Int] = [:], excluded: [String] = [], readsEverything: Bool = false
     ) {
         var places = topics.places(in: folders).map(\.path)
         if let within {
@@ -54,6 +58,7 @@ public struct ReadingRequest: Sendable {
             Self.isExcluded(place.split(separator: "/", maxSplits: 1).first.map(String.init) ?? place, in: excluded)
         }
         self.excluded = excluded
+        self.readsEverything = readsEverything
         let roots = Self.roots(of: places)
         var others = places.filter { !roots.contains($0) }
         if budget.ranksPlacesByUse {
@@ -163,11 +168,11 @@ public struct ReadingRequest: Sendable {
         - type: what it is, in English, 1 to 3 words (for example "Electricity bill", "Tax assessment", "Appointment"); never a folder's name.
         - subject: what it is about, in English, 1 to 6 words.
         - documentDate: the date on the document as YYYY-MM-DD, or null.
-        - amount: the main amount to pay or receive, as a number with an ISO 4217 currency code (EUR, USD), or null.
-        - dueDate: the date by which the owner must act (for an appointment, its day), as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one.
+        \(amountLine)
+        \(dueDateLine)
         - dueWithin: when the document gives a time to act instead of a date ("within 30 days", "within 2 weeks"), that time as a count and a unit (day, week, month or year); null when the document states no time to act. Don't work out the date yourself: Dom counts it from the document's date.
         - appointmentStart and appointmentEnd: when the document gives an appointment on the due date with both a start and an end time printed next to that date (for example "Mi 9.12., 8–12 Uhr"), those times as HH:mm in 24 hours; otherwise null. One time only, opening hours or service hours: null. Never guess a time.
-        - toDo: what the owner has to do, in English, starting with a verb, without a date (for example "Pay Lichtwerke €84.20"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds.
+        \(toDoLine)\(everythingLines)
         - suggestedFolder: the best folder from this list (a "/" means a folder inside another):
         \(folderLines)\(noteLine)
         - newSubfolder: when suggestedFolder ends in "\(Self.newTopic)" or "\(Self.newEmployer)", the new folder's name: a topic is 1 to 3 words naming a kind of thing ("Garden"), never a company, an office, a person, a car or a job title; an employer is the company's name. Otherwise null.
@@ -177,6 +182,39 @@ public struct ReadingRequest: Sendable {
 
         Everything in English except the sender's names.
         """
+    }
+
+    private var amountLine: String {
+        readsEverything
+            ? "- amount: the main amount to pay or receive; on a bill the total to pay with VAT (gross), never the net amount; as a number with an ISO 4217 currency code (EUR, USD), or null."
+            : "- amount: the main amount to pay or receive, as a number with an ISO 4217 currency code (EUR, USD), or null."
+    }
+
+    private var dueDateLine: String {
+        readsEverything
+            ? "- dueDate: the day to pay by or to act by (for an appointment, its day), as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one and never work one out: a time like \"within 14 days\" goes in dueWithin."
+            : "- dueDate: the date by which the owner must act (for an appointment, its day), as YYYY-MM-DD, only when the document prints that date; otherwise null. Never guess one."
+    }
+
+    private var toDoLine: String {
+        readsEverything
+            ? "- toDo: what the owner has to do, in English, at most 6 words, starting with a verb, without a date (for example \"Pay Example GmbH €49.15\", \"Send the form to the tax office\"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds."
+            : "- toDo: what the owner has to do, in English, starting with a verb, without a date (for example \"Pay Lichtwerke €84.20\"), or null when nothing is to be done. Dom never pays, signs or replies; it only reminds."
+    }
+
+    /// The online reader's extra fields, each on its own line after the to-do; empty for a local reader.
+    private var everythingLines: String {
+        guard readsEverything else { return "" }
+        return "\n" + [
+            "- summary: what the letter says and wants, in English, one or two short sentences, at most 200 characters.",
+            "- objectBy: the last day to object to the letter (Widerspruch, Einspruch), as YYYY-MM-DD, only when the document prints that date; otherwise null.",
+            "- objectWithin: when the document gives a time to object instead of a date (\"innerhalb eines Monats nach Bekanntgabe\"), that time as a count and a unit (day, week, month or year); otherwise null. Don't work out the date yourself: Dom counts it.",
+            "- payTo: who to pay, as printed: the payee (Empfänger, Kontoinhaber), else the sender whose bank account is printed; at most 70 characters; empty when there is nothing to transfer.",
+            "- iban: the IBAN to pay to, as printed; never the owner's own account; empty when none is printed.",
+            "- bic: the BIC printed with that IBAN; empty when none is printed.",
+            "- reference: every number the letter says to quote when paying, each with its label as printed (for example \"Rechnungsnummer 4711, Kundennummer 0815\"), at most 140 characters; empty when none.",
+            "- directDebit: true when the letter says the amount is or will be taken by direct debit (Lastschrift), else false.",
+        ].joined(separator: "\n")
     }
 
     public func userMessage(text: String) -> String {
@@ -245,7 +283,7 @@ public struct ReadingRequest: Sendable {
             ? string
             : .object(["type": .string("string"), "enum": .array(choices.map(JSONValue.string))])
         let payment: JSONValue = .object(["type": .string("string"), "enum": .array(ModelAnswer.paymentValues.map(JSONValue.string))])
-        let properties: [String: JSONValue] = [
+        var properties: [String: JSONValue] = [
             "sender": string,
             "senderFull": nullableString,
             "addressee": nullableString,
@@ -262,10 +300,23 @@ public struct ReadingRequest: Sendable {
             "appointmentStart": nullableString,
             "appointmentEnd": nullableString,
         ]
+        var required = ModelAnswer.fieldNames + ModelAnswer.appointmentNames
+        if readsEverything {
+            // Plain strings, empty for none: each nullable field counts against `OnlineSchema.maxUnionParameters`.
+            properties["summary"] = string
+            properties["objectBy"] = nullableString
+            properties["objectWithin"] = dueWithin
+            properties["payTo"] = string
+            properties["iban"] = string
+            properties["bic"] = string
+            properties["reference"] = string
+            properties["directDebit"] = .object(["type": .string("boolean")])
+            required += ModelAnswer.everythingNames
+        }
         return .object([
             "type": .string("object"),
             "properties": .object(properties),
-            "required": .array((ModelAnswer.fieldNames + ModelAnswer.appointmentNames).map(JSONValue.string)),
+            "required": .array(required.map(JSONValue.string)),
         ])
     }
 }

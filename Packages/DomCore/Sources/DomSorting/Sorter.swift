@@ -690,6 +690,7 @@ public actor Sorter {
         doors: Doors, within: FolderPath?, giveUp: (NeedsLookReason) throws -> Bool
     ) async throws -> (result: ReadResult, path: DoorWalk.Path)? {
         let budget = documentReader.budget(for: model)
+        let isOnline = ReaderKind(model: model).isOnline
         let request = ReadingRequest(
             topics: doors.topics,
             folders: doors.folders,
@@ -698,7 +699,8 @@ public actor Sorter {
             within: within,
             budget: budget,
             placeUses: budget.ranksPlacesByUse ? Dictionary(known.values.map { ($0.folder, 1) }, uniquingKeysWith: +) : [:],
-            excluded: ReaderKind(model: model).isOnline ? settings.choice.map { exclusions($0).folders } ?? [] : []
+            excluded: isOnline ? settings.choice.map { exclusions($0).folders } ?? [] : [],
+            readsEverything: isOnline
         )
         let opening: [ChatMessage] = [.system(request.systemPrompt), .user(await request.fittedUserMessage(text: text))]
         var messages = opening
@@ -736,7 +738,7 @@ public actor Sorter {
                     answer, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: request.folders,
                     labels: request.labels, today: request.today, fallbackDate: Day(date: fileCreated ?? now()),
                     scanDay: { TextFindings.scanDay(fileCreated: fileCreated, letterDate: $0, addedAt: addedAt) },
-                    text: text, second: second, isRetry: isRetry
+                    text: text, second: second, isRetry: isRetry, readsEverything: request.readsEverything
                 )
             } catch let error as ModelAnswerError {
                 if try giveUp(.modelAnswer) { return nil }
@@ -1637,5 +1639,7 @@ extension DocumentDetails {
         accountNumber = result.accountNumber
         paymentDetails = result.paymentDetails
         appointment = result.appointment
+        objectBy = result.objectBy
+        summary = result.summary
     }
 }

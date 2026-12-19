@@ -687,4 +687,130 @@ struct ModelAnswerTests {
         }
         #expect(try validate(answer(["payment": "\"none\"", "toDo": "\"Nonetheless call the bank\""])).toDo == "Nonetheless call the bank")
     }
+
+    // MARK: Online answer
+
+    static let bill = """
+        Stadtwerke Musterstadt GmbH, 28.10.2026
+        Rechnungsnummer: 4711-26, Kundennummer: 0815 4242
+        Rechnungsbetrag: 90,00 €
+        Bitte zahlen Sie 84,20 € bis 15.11.2026.
+        Empfänger: Stadtwerke Musterstadt GmbH, IBAN DE89 3704 0044 0532 0130 00, BIC COBADEFFXXX
+        Gegen diesen Bescheid kann bis zum 30.11.2026 Widerspruch eingelegt werden.
+        """
+
+    func online(_ overrides: [String: String] = [:]) -> String {
+        answer([
+            "summary": "\"Electricity bill for October.\\nPay €84.20 by 15 Nov.\"",
+            "objectBy": "null",
+            "objectWithin": "null",
+            "payTo": "\"Stadtwerke  Musterstadt GmbH\"",
+            "iban": "\"DE89 3704 0044 0532 0130 00\"",
+            "bic": "\"COBADEFFXXX\"",
+            "reference": "\"Rechnungsnummer 4711-26, Kundennummer 08154242\"",
+            "directDebit": "false",
+        ].merging(overrides) { $1 })
+    }
+
+    func validateOnline(_ json: String, text: String = Self.bill, second: SecondReading? = nil, scanDay: Day? = nil) throws -> ReadResult {
+        let request = ReadingRequest(topics: .starter, folders: folders, today: today, readsEverything: true)
+        return try ModelAnswer.validate(
+            json, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: folders,
+            today: today, fallbackDate: fileDay, scanDay: { _ in scanDay ?? fileDay }, text: text, second: second, localCurrency: "EUR",
+            readsEverything: true
+        )
+    }
+
+    @Test func anOnlineAnswerKeepsEveryFieldTheLetterPrints() throws {
+        let result = try validateOnline(online(["objectBy": "\"2026-11-30\""]))
+        #expect(result.paymentDetails == PaymentDetails(
+            iban: "DE89370400440532013000", bic: "COBADEFFXXX", recipient: "Stadtwerke Musterstadt GmbH",
+            reference: "Rechnungsnummer 4711-26, Kundennummer 08154242"
+        ))
+        #expect(result.objectBy == Day(year: 2026, month: 11, day: 30))
+        #expect(result.dueDate == Day(year: 2026, month: 11, day: 15), "A bill is reminded of its pay-by day")
+        #expect(result.summary == "Electricity bill for October. Pay €84.20 by 15 Nov.")
+        #expect(result.amount?.minor == 8_420)
+    }
+
+    @Test func aFieldTheLetterDoesNotPrintIsLeftEmptyWithoutAskingAgain() throws {
+        let result = try validateOnline(online([
+            "payTo": "\"Example Bank AG\"", "bic": "\"DEUTDEFFXXX\"", "reference": "\"Rechnungsnummer 4711-26, Kundennummer 9999\"",
+            "objectBy": "\"2026-12-01\"", "objectWithin": "\"a month\"", "summary": "42", "directDebit": "\"yes\"",
+        ]))
+        #expect(result.paymentDetails == PaymentDetails(iban: "DE89370400440532013000"))
+        #expect(result.objectBy == nil)
+        #expect(result.summary == nil)
+        let missing = try validateOnline(answer())
+        #expect(missing.paymentDetails == PaymentDetails(iban: "DE89370400440532013000"), "Only Dom's own IBAN")
+        #expect(missing.summary == nil && missing.objectBy == nil)
+    }
+
+    @Test func aMadeUpOrBrokenIBANFallsBackToDomsOwnReadingOfTheIBANOnly() throws {
+        for iban in ["\"GB82 WEST 1234 5698 7654 32\"", "\"DE89 3704 0044 0532 0130 01\"", "\"\""] {
+            let result = try validateOnline(online(["iban": iban]))
+            #expect(result.paymentDetails?.iban == "DE89370400440532013000", "\(iban)")
+            #expect(result.paymentDetails?.bic == "COBADEFFXXX")
+        }
+        let slip = Self.bill.replacingOccurrences(of: "0130 00", with: "0130 08")
+        let fixed = try validateOnline(online(["iban": "\"DE89 3704 0044 0532 0130 08\""]), text: slip, second: SecondReading(runnerUps: ["IBAN DE89 3704 0044 0532 0130 00"]))
+        #expect(fixed.paymentDetails?.iban == "DE89370400440532013000", "A runner-up fixes Dom's own reading, never the AI's")
+        let noIBAN = try validateOnline(online(["iban": "\"GB82 WEST 1234 5698 7654 32\""]), text: "Bitte zahlen Sie 84,20 € bis 15.11.2026. Stadtwerke Musterstadt GmbH")
+        #expect(noIBAN.paymentDetails?.iban == nil)
+        #expect(noIBAN.paymentDetails?.recipient == "Stadtwerke Musterstadt GmbH")
+    }
+
+    @Test func twoDifferentValidIBANsAreStillMarkedOnline() throws {
+        let differ = try validateOnline(online(), second: SecondReading(vision: "IBAN GB82 WEST 1234 5698 7654 32"))
+        #expect(differ.paymentDetails?.iban == "DE89370400440532013000")
+        #expect(differ.paymentDetails?.readingsDiffer == true)
+        #expect(try validateOnline(online(), second: SecondReading(vision: Self.bill)).paymentDetails?.readingsDiffer == nil)
+    }
+
+    @Test func anOnlineLettersDateCountsOnlyWhenPrinted() throws {
+        let period = ["dueDate": "null", "dueWithin": "{\"count\": 14, \"unit\": \"day\"}"]
+        let text = "Stadtwerke Musterstadt, 28.10.2026. Zahlbar ohne Abzüge innerhalb von 14 Tagen: 84,20 €."
+        let printed = try validateOnline(online(period), text: text)
+        #expect(printed.documentDate == Day(year: 2026, month: 10, day: 28))
+        #expect(printed.dueDate == Day(year: 2026, month: 11, day: 11), "Pay by counts from the letter's date")
+        let madeUp = try validateOnline(online(period.merging(["documentDate": "\"2026-10-01\""]) { $1 }), text: text)
+        #expect(madeUp.documentDate == fileDay)
+        #expect(madeUp.dueDate == Day(year: 2026, month: 11, day: 13))
+        let local = try validate(answer(period.merging(["documentDate": "\"2026-10-01\""]) { $1 }), text: text)
+        #expect(local.documentDate == Day(year: 2026, month: 10, day: 1), "A local reader's date is kept as before")
+    }
+
+    @Test func anOnlineAnswerSkipsDomsOwnLabelledValues() throws {
+        let result = try validateOnline(online(["amount": "null", "dueDate": "null", "toDo": "\"Pay Stadtwerke\""]))
+        #expect(result.amount == nil, "The labelled net total never fills in")
+        #expect(result.dueDate == nil)
+        #expect(result.toDo == "Pay Stadtwerke")
+    }
+
+    @Test func aDecisionWithNothingToPayIsRemindedOfItsLastDayToObject() throws {
+        let decision = "Finanzamt Musterstadt, 02.10.2026. Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden."
+        let fields = [
+            "type": "\"Tax assessment\"", "documentDate": "\"2026-10-02\"", "amount": "null", "dueDate": "null", "toDo": "\"Review tax assessment\"",
+            "payment": "\"none\"", "suggestedFolder": "\"Bank & Tax\"", "payTo": "\"\"", "iban": "\"\"", "bic": "\"\"", "reference": "\"\"",
+        ]
+        let counted = try validateOnline(online(fields.merging(["objectWithin": "{\"count\": 1, \"unit\": \"month\"}"]) { $1 }), text: decision, scanDay: Day(year: 2026, month: 10, day: 30)!)
+        #expect(counted.objectBy == Day(year: 2026, month: 11, day: 30), "Counted from the scan day, not the letter's date")
+        #expect(counted.dueDate == counted.objectBy)
+        #expect(counted.toDo == LetterObjection.toDo)
+        #expect(counted.paymentDetails == nil)
+        let notAsked = try validateOnline(online(fields), text: decision, scanDay: Day(year: 2026, month: 10, day: 30)!)
+        #expect(notAsked.objectBy == nil, "Dom's own objection check doesn't fill in")
+        #expect(notAsked.dueDate == nil)
+        #expect(notAsked.toDo == "Review tax assessment")
+    }
+
+    @Test func anOldPaperKeepsNoLastDayToObject() throws {
+        let decision = "Finanzamt Musterstadt, 02.10.2024. Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Einspruch eingelegt werden."
+        let result = try validateOnline(online([
+            "documentDate": "\"2024-10-02\"", "amount": "null", "dueDate": "null", "toDo": "null", "payment": "\"none\"",
+            "objectWithin": "{\"count\": 1, \"unit\": \"month\"}",
+        ]), text: decision, scanDay: Day(year: 2026, month: 10, day: 30)!)
+        #expect(result.objectBy == nil)
+        #expect(result.toDo == nil)
+    }
 }

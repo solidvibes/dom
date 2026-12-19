@@ -63,13 +63,15 @@ Reading needed Ollama, which most people don't have, and the iPhone didn't read 
 - Picking Mistral or Claude opens its key page first, also when the key is already here, so what leaves, who it reads for and which folders go online are seen before any text does. Details: `settings.md`.
 - A key added in Reading or in Explain is the same key.
 
-### Online reading reads every field; Mistral first
-**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P1 and P4).
-- With Mistral or Claude reading, one call per letter returns every field: sender, addressee, type, subject, letter date, a short summary, the amount to pay with VAT, pay by, pay to, IBAN, BIC, every number the letter says to quote (each with its label, at most 140 characters), direct debit, last day to object, an appointment, one short to-do and the folder. The same saved text goes out as before; only the question grows. Local readers get the same question as today.
+### Online reading reads every field
+**Status:** Built (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P1).
+- With Mistral or Claude reading, one call per letter returns every field: sender, addressee, type, subject, letter date, a short summary, the amount to pay with VAT, pay by, pay to, IBAN, BIC, every number the letter says to quote (each with its label, at most 140 characters), direct debit, last day to object, an appointment, one short to-do (at most 6 words) and the folder. The same saved text goes out as before; only the question grows. Local readers get the same question as before.
 - Dom checks the answer against the letter (`sorter.md`); a field that fails stays empty.
-- Mistral reads with Mistral 5 Flash (pinned id in `docs/stack.md` once built).
+- Mistral reads with Mistral 5 Flash (`mistral-5-0-flash`, `docs/stack.md`). Claude reads every field too.
+
+### Mistral first
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P4).
 - **First open**, on the Mac and now also on the iPhone (after the folder), lists **Online with Mistral** first and selected: "Best results. Needs your Mistral key. Each letter's text goes to Mistral." Dom's own AI, Apple's AI and Ollama are one tap away. Continue opens the key page; nothing is chosen and nothing leaves until a key is saved. Then it sets up a reader for Health and Me papers, which never go online: Apple's AI when this device has it; on an iPhone without it, "Health and Me papers wait for your Mac."; on a Mac without it, "Health and Me papers stay on your Mac" / "Dom's own AI reads them. One download, 6.8 GB." with Download and Later. With Later those letters wait in Inbox ("1 letter stays off the online AI and waits for an AI on this Mac.").
-- Claude reads every field too.
 - The key page adds: "Mistral keeps the text under its own terms. It isn't zero data retention yet."
 
 ## Do / Don't

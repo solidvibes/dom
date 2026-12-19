@@ -194,6 +194,61 @@ struct GoldenLetterTests {
         }
     }
 
+    // MARK: Online answer
+
+    /// A made-up two-page register fee bill with clean text: the net amount and its label on separate lines, a time to
+    /// pay instead of a date, two numbers to quote, no payee label and a "BIC-CODE".
+    static let registerFeeBill = [
+        "Beispiel Verlag GmbH · Musterallee 1 · 50667 Köln", "",
+        "Example Ventures UG (haftungsbeschränkt)", "Lindenstr. 12", "10115 Berlin", "",
+        "Rechnung", "Rechnungsdatum: 04.12.2026",
+        "Bei Zahlungen und Rückfragen bitte angeben:", "Rechnungsnummer: 55512345", "Kundennummer: 700012345", "",
+        "Jahresgebühr Unternehmensregister 2025", "21,50 EUR", "Jahresgebühr Transparenzregister 2026", "19,80 EUR",
+        "Netto-Rechnungsbetrag", "41,30 EUR", "zzgl. 19 % USt", "7,85 EUR", "Rechnungsbetrag brutto", "49,15 EUR", "",
+        "Zahlbar ohne Abzüge innerhalb von 14 Tagen.",
+        "Bankverbindung: Postbank · IBAN DE08 3701 0050 0000 1234 56 · BIC-CODE PBNKDEFFXXX", "",
+        "Seite 2",
+        "Rechtsbehelfsbelehrung zur Gebühr Transparenzregister: Gegen diesen Gebührenbescheid kann innerhalb eines Monats nach Bekanntgabe Widerspruch erhoben werden.",
+    ]
+
+    static func validateOnline(_ answer: String, today: Day) throws -> ReadResult {
+        let request = ReadingRequest(topics: TopicList.starter, folders: Self.folders, today: today, readsEverything: true)
+        return try ModelAnswer.validate(
+            answer, places: request.places, topicAreas: request.topicAreas, employerArea: request.employerArea, folders: Self.folders,
+            labels: request.labels, today: today, fallbackDate: today, scanDay: { _ in today }, text: registerFeeBill.joined(separator: "\n"),
+            localCurrency: "EUR", readsEverything: true
+        )
+    }
+
+    @Test func anOnlineAnswerReadsTheRegisterFeeBillRight() throws {
+        let today = Day(year: 2026, month: 12, day: 7)!
+        let result = try Self.validateOnline(try Self.recordedAnswer("30 register fee bill.online"), today: today)
+        #expect(result.amount == Amount(minor: 4_915, currency: "EUR"), "The gross total, not the net")
+        #expect(result.documentDate == Day(year: 2026, month: 12, day: 4))
+        #expect(result.dueDate == Day(year: 2026, month: 12, day: 18), "Counted by Dom from the letter's date")
+        #expect(result.objectBy == Day(year: 2027, month: 1, day: 7), "Counted from the scan day; the AI's own sum is dropped")
+        #expect(result.paymentDetails == PaymentDetails(
+            iban: "DE08370100500000123456", bic: "PBNKDEFFXXX", recipient: "Beispiel Verlag GmbH",
+            reference: "Rechnungsnummer: 55512345, Kundennummer: 700012345"
+        ))
+        #expect(result.toDo == "Pay Beispiel Verlag €49.15")
+        #expect(result.payment == .toPay)
+        #expect(result.summary?.hasPrefix("Invoice for the yearly register") == true)
+
+        let local = try Self.validate("30 register fee bill.online", text: Self.registerFeeBill.joined(separator: "\n"), second: nil)
+        #expect(local.paymentDetails?.reference == "55512345", "Dom's own reading keeps one number only")
+    }
+
+    @Test func aMadeUpAmountOrIBANInTheOnlineAnswerIsNotKept() throws {
+        let answer = try Self.recordedAnswer("30 register fee bill.online")
+            .replacingOccurrences(of: "\"value\":49.15", with: "\"value\":52.00")
+            .replacingOccurrences(of: "DE08 3701 0050 0000 1234 56", with: "GB82 WEST 1234 5698 7654 32")
+        let result = try Self.validateOnline(answer, today: Day(year: 2026, month: 12, day: 7)!)
+        #expect(result.amount == nil)
+        #expect(result.toDo == "Pay Beispiel Verlag")
+        #expect(result.paymentDetails?.iban == "DE08370100500000123456", "Dom's own IBAN reading, never the made-up one")
+    }
+
     // MARK: Card step
 
     /// Other's Me card as made before Address and Number, in a fresh folder.
