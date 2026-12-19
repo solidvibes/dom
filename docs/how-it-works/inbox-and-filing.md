@@ -92,6 +92,13 @@ Capture now, sort later, in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase
 - **It's for me** saves at once and turns the reminder and calendar event on, as the switches do, on the device you tap (none without a to-do or due date, or once the due date has passed). Undo (8 seconds, "Marked as yours") asks again and removes what it made. Dom on the Mac then reads it for cards once it is filed, and its addressee counts as you from then on.
 - **Not mine, keep it** saves at once: the letter stays and files like any other, with no reminder, never read for cards. It shows one muted line "For Jamie Muster", and its letter page's ⋯ menu has **It's for me**.
 
+### What Dom read, under the letter
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P2 and P3).
+- The letter page (iPhone and Mac) shows a block of what Dom read: From, Amount, Pay by ("Due" when there is nothing to pay), Pay to, IBAN (in groups of four), Reference, Object by, Appointment. A field Dom didn't find says "Not found" with **Add**. A field you changed says "You corrected this".
+- Tap a field to correct it in a small sheet (Save, Cancel). A changed Pay by, Due or Object by moves Dom's reminder when it is the date that reminder is for, and says "Reminder moved to 18 Dec". A changed appointment moves Dom's calendar event. A changed From renames the file, as Edit did. An IBAN that doesn't check out is refused: "This IBAN doesn't check out. Check it against the letter."
+- Your corrections are kept apart from what Dom reads and always win: Read again or another AI never undoes them, and a correction made on the iPhone shows at once, before the Mac has it. From, Amount and Due date leave Edit for this block; Edit keeps Type, Subject, Date and To do.
+- The summary card shows the letter's one-line summary under type · subject, when there is one. Search finds its words.
+
 ## Do / Don't
 - Never move a file without your tap (on the iPhone, File is that tap, carried out by the Mac). Never replace a file.
 - Never touch your own documents that Dom didn't bring in.

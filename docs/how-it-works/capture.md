@@ -32,6 +32,10 @@ The backlog of old mail needs to go fast; nothing should end up in Photos. Plan:
 - Right after the text, the iPhone saves the same read's second reading in `.dom/text/<id>.second.json` (only when it made the text, only when none is there). Cut off between the two, the letter has no second reading; checks then use the text alone.
 - From the saved texts it works out, with no model, a bill's labelled total and pay-by day, its payment details, and an official decision's last day to object (counted from the scan's creation day, only within 14 days). Worked out on each device (Dom on the Mac too, from saved texts), never stored. Shown on the Being read card: see `inbox-and-filing.md`.
 
+### What Dom read, right after the scan
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P3).
+- When this iPhone reads the letter itself (Mistral, Claude or Apple's AI chosen), "Letter saved · 2 pages" shows "Reading with Mistral…" and then the same block of fields as the letter page (`inbox-and-filing.md`), to check and correct before Next letter or Done. Otherwise it says "Your Mac reads it."
+
 ## Do / Don't
 - Never save to Photos.
 - Write only into Inbox, and never replace a file there: a taken name gets " (2)". All writes go through `InboxWriter` in DomCore.

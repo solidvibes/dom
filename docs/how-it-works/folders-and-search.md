@@ -46,6 +46,14 @@ Find any document in seconds. Plan: `docs/plans/2026-10-31-app.md` (Phase 5).
 - At the tap, Dom checks each letter again (still filed there, file there, guess unchanged, the cards still know the same numbers, the section still puts it in that folder) and moves only those, never replacing a file.
 - A letter with a number link gets no rule or old-folder card: a number outranks rules.
 
+### Sort this folder
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P5a and P5b).
+- A folder's ⋯ menu has **Sort this folder…** (iPhone and Mac). It reads on the device you tap it on: with an online AI and its key there, or a local reader there (Apple's AI; on the Mac its own AI or Ollama). When this device can't read, a Mac reader seen in the last 30 minutes reads them as Read again. Otherwise it is off: "Add your Mistral key on this iPhone, or open Dom on your Mac, to sort here."
+- It asks first: "Sort Car?" / "Dom reads 24 letters again and suggests a name and a place for each. 20 go to Mistral; 4 stay on your devices. Nothing moves until you tap Apply." (**Read 24 Letters**, Cancel). Letters read again in the last 24 hours aren't read again. Subfolders count; your own files Dom didn't bring in stay as they are.
+- "Reading 7 of 24 on this iPhone" (or "on this Mac", "on your Mac"), Cancel. Health, Me papers and the other folders kept off the online AI are read by this device's local reader, else not read. It stops after 2 minutes with no letter done or 15 minutes in all; letters not read again by then stay as they are ("4 letters weren't read again and stay as they are.").
+- Then one list of the letters whose name or place would change: old name muted, new name, "Car › Kestrel → Car › Insurance" ("New" for a folder not made yet), each ticked. "18 letters already fit. 3 of your own files stay as they are." **Apply 6**.
+- Apply, on the same device, checks each letter again, renames and moves it, never replacing a file: a letter whose new name is taken stays, and the message says so. "Sorted 6 letters" with Undo for 8 seconds puts them back.
+
 ## Do / Don't
 - No deleting folders from Dom.
 - Nothing searched leaves the device.

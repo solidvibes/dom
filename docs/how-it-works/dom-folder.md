@@ -139,6 +139,11 @@ Documents/Dom/
 - Claim files pile up, one small file per letter read. Clearing old ones is a later idea.
 - Details' `readWith` gains `place` (`iPhone` | `mac`), where the letter was read; missing for letters read before, and a value this build doesn't know reads as missing.
 
+### Your corrections
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P2).
+- `.dom/corrections/<id>.json`: `{"schema":1,"id":"<id>","fields":{"<name>":{"value":<value or null>,"updated":"<ISO>"}}}`; names `sender`, `amount`, `dueDate`, `objectBy`, `recipient`, `iban`, `reference`, `appointment`. `null` means you removed the value.
+- Written only by the apps, on your tap; the reader only reads it. Never deleted. Conflict versions merge per field, the newest wins. A broken or newer file is never rewritten.
+
 ## Do / Don't
 - Never delete or overwrite a document. Moves never replace; a clash, or an iCloud placeholder of a file not yet downloaded with that name, becomes " (2)".
 - Details hold no copy of reminders, events or contacts, only their IDs.

@@ -206,6 +206,14 @@ Dom Sorter asks for Reminders and Calendar access when it opens, and macOS asks 
 - The reminder is made even without a to-do. Its title is the to-do, else what it is and when ("Chimney inspection Wed 8:00–12:00": the subject, else the type, and the short weekday, never "tomorrow"). It is due at 19:00 the evening before, alert then; when that has passed, an hour before the start, or at once when that has passed too. None once the start has passed. A past appointment day makes neither, like any past due date.
 - Read again writes the times again; editing the due date on the letter clears them, so it falls back to an all-day event. Editing the to-do once the appointment has begun keeps the reminder and event already made. A residents' notice ("An alle Bewohner") counts as yours, so "Not for you?" never holds it.
 
+### What an online answer must pass
+**Status:** Planned (decision `2026-12-19-mistral-reads-everything.md`, plan `docs/plans/2026-12-19-mistral-reads-everything.md`, P1 and P2).
+- An online reader's answer carries more fields (`choosing-the-ai.md`). Dom keeps a field only when the letter prints it: the amount, every date, the IBAN (spaces removed, checksum holds), the BIC, every number in the reference and the name to pay to must be in the own text or Vision's reading, never the runner-ups. The letter's date too: one not printed becomes the file's date. When the AI's IBAN is missing or fails, Dom's own IBAN reading is used (it can fix a one-character slip from the runner-ups), and only the IBAN. A field that fails is left empty, never guessed and never retried.
+- A period ("innerhalb von 14 Tagen") is counted by Dom: pay by from the letter's date, object by from the scan day. An old paper keeps no object-by day.
+- With an online answer, Dom's own labelled-value checks don't fill gaps (they took the net amount on a test bill); two different valid IBANs still say "Dom read two different IBANs".
+- One reminder per letter, as before: pay by for a bill; object by only when there is nothing to pay.
+- **Your corrections win.** After the AI answers, right before the reader writes a letter's details and makes its reminder (first read, Read again, the iPhone's read), it reads the owner's corrections (`dom-folder.md`) and lays them over the answer, so one made while the AI was answering still counts. A corrected amount or sender also changes a "Pay …" to-do.
+
 ### Do / Don't
 - Never sends a document anywhere. Dom Sorter's only connection is to Ollama on the same Mac; Dom on the Mac sends a letter's saved text to Mistral or Claude only as above.
 - Never deletes, never overwrites. Only renames inside Inbox; reading a letter again never renames or moves it. Moves a letter only to carry out your tap on File on the iPhone, after its rename.

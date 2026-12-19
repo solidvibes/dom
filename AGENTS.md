@@ -8,9 +8,9 @@ Everything about the project lives in `docs/`. Start at `docs/README.md`. Why it
 
 ## Non-negotiables
 
-- Documents never leave my devices and my own iCloud. No cloud AI, no outside service, except "Explain this letter": one letter's cleaned text to Claude, only on my tap, after I see it (decision 2026-12-05-explain-a-letter-with-claude).
+- Documents stay on my devices and my own iCloud; a photo or PDF never goes to an outside service. Only text leaves, in two ways: "Explain this letter" (one cleaned letter, on my tap, after I see it; decision 2026-12-05-explain-a-letter-with-claude) and reading with an online AI and the person's own key, switched on by adding it, only for folders they allow (decisions 2026-12-16-choose-your-ai, 2026-12-19-mistral-reads-everything).
 - Never delete or overwrite an original scan or document.
-- The sorter renames only inside Inbox, at most once; nothing is deleted or overwritten; moves fail rather than replace.
+- In Inbox, Dom renames a letter once when it reads it; outside Inbox it renames or moves only on my own tap (Edit, File, Move to…, Tidy up) or from a list I approved (decision 2026-12-19-mistral-reads-everything), with Undo. Nothing is deleted or overwritten; moves fail rather than replace.
 - Dom may create and update its own card files in top folders; it never deletes, never overwrites a file it didn't make, and only changes its own lines.
 - Never pay, sign or reply for me; only remind.
 - Apple's apps keep their data (Reminders, Calendar, Contacts); Dom shows and writes, never keeps a copy.
