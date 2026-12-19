@@ -194,11 +194,13 @@ struct RuleUpkeep {
                 current.suggestedByRule = mark
                 try store.write(current)
                 outcome.written.append(current)
+                #if os(macOS)
                 let file = recordedURL(current)
                 if !sameFolder, current.done.tagged, FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
                     if let old { try? SuggestionTag.remove(old, from: file) }
                     if let suggestion { try? SuggestionTag.add(suggestion, to: file) }
                 }
+                #endif
             } catch let waiting as DetailsStore.WaitingForICloud {
                 outcome.waitingForICloud.append(waiting.id)
                 outcome.complete = false

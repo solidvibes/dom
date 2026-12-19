@@ -83,14 +83,16 @@ struct ChoiceSetup {
         )
     }
 
-    func sorter(apple: DocumentReading? = nil) -> Sorter {
+    /// On the iPhone the claimed scope, as Dom runs it there, unless a test asks for the Mac's whole pass.
+    func sorter(apple: DocumentReading? = nil, wholePass: Bool = false) -> Sorter {
         let apple = apple ?? (place == .iPhone ? firstReads : nil)
         let full = ModelRouter(locals: [], apple: apple, mistral: online, claude: online, ollama: h.model)
         let localOnly = ModelRouter.localOnly(locals: [], apple: place == .iPhone ? local : nil, ollama: place == .mac ? local : h.model)
         let clock = clock
         return Sorter(
             settings: h.settings, documentReader: full, localReader: localOnly, toDoWriter: h.toDo, textReader: FakeTextReader(),
-            readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now }, reader: Self.reader
+            readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now },
+            scope: place == .iPhone && !wholePass ? .claimed(installID: Self.reader.id) : .namedReader(Self.reader)
         )
     }
 
@@ -246,14 +248,37 @@ struct SorterGateTests {
         #expect(s.online.calls.isEmpty)
     }
 
-    @Test func nothingLocalWaitsForALocalReader() async throws {
+    @Test func anExcludedLetterWaitsForALocalReaderAndTheOthersAreStillRead() async throws {
         let s = try ChoiceSetup()
         s.h.model.reachable = false
-        try s.h.inboxFile("Scan.pdf", "Made-up appointment at the Zahnarztpraxis Sonnenschein")
+        try s.h.inboxFile("A.pdf", "Made-up appointment at the Zahnarztpraxis Sonnenschein")
+        try s.h.inboxFile("B.pdf", "Made-up electricity bill")
+        let sorter = s.sorter()
+        await s.passes(sorter)
+
+        #expect(await sorter.status.activity == .waitingForLocalReader(letters: 1))
+        #expect(await sorter.status.activity.readerState(pauseReason: .paused) == .modelNotInstalled)
+        #expect(try s.details(named: "A.pdf") == nil, "Left as it was")
+        #expect(try s.details(named: "B.pdf")?.readWith?.model == MistralReader.id)
+        #expect(s.online.calls.count == 1)
+        #expect(!s.online.texts.contains { $0.contains("Zahnarztpraxis") })
+        let written = try #require(ReaderHeartbeat.read(in: s.h.folder))
+        #expect(written.queue == [try DocumentID.of(fileAt: s.h.inboxURL("A.pdf"))], "Still waiting, for the apps")
+
+        s.h.model.reachable = true
+        await s.passes(sorter, at: [4])
+        #expect(try s.details(named: "A.pdf")?.readWith?.model == "mistral:latest", "Read once a local reader is here")
+        #expect(await sorter.status.activity == .allSorted)
+    }
+
+    @Test func withNoReaderAtAllTheQueueWaits() async throws {
+        let s = try ChoiceSetup()
+        s.h.model.reachable = false
+        s.online.listed = []
+        try s.h.inboxFile("Scan.pdf", "Made-up electricity bill")
         let sorter = s.sorter()
         await s.passes(sorter)
         #expect(await sorter.status.activity == .noLocalReader)
-        #expect(s.online.calls.isEmpty)
         #expect(try s.h.details().isEmpty)
     }
 
@@ -357,7 +382,8 @@ struct SorterGateTests {
 
     /// A whole pass and more over every path a letter's text takes to a model: a letter the doors take to Health for
     /// certain, health words, Me papers words, a filed Health letter read again, the card step, a tidy guess, a topic
-    /// question and the number step. The online reader sees only the allowed letters' first reads.
+    /// question and the number step. The online reader sees only the allowed letters' first reads. On the iPhone this runs
+    /// the Mac's whole pass with Apple's AI as the local reader; `SorterClaimedScopeTests` repeats it in the iPhone's scope.
     @Test(arguments: [ReadPlace.mac, .iPhone])
     func theOnlineReaderNeverSeesAnExcludedLetterNorAnyOtherStep(place: ReadPlace) async throws {
         let s = try ChoiceSetup(place: place)
@@ -381,7 +407,7 @@ struct SorterGateTests {
         try FileManager.default.createDirectory(at: folder.root.appending(path: "Car/Kestrel"), withIntermediateDirectories: true)
         try s.filed("A made-up letter about a premium", in: "Car/Kestrel", number: 3)
 
-        await s.passes(s.sorter(), at: [0, 3, 15, 30])
+        await s.passes(s.sorter(wholePass: true), at: [0, 3, 15, 30])
 
         for text in s.online.texts {
             for word in Self.excluded {

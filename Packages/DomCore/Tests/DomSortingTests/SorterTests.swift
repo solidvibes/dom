@@ -300,7 +300,7 @@ final class Harness: Sendable {
     ) -> Sorter {
         Sorter(
             settings: settings, documentReader: model, localReader: model, toDoWriter: toDo, textReader: textReader,
-            readiness: FileReadiness(stabilityInterval: .zero), now: { now }, reader: reader,
+            readiness: FileReadiness(stabilityInterval: .zero), now: { now }, scope: reader.map { .namedReader($0) } ?? .everyLetter,
             oldSorterRunning: { oldSorterRunning }
         )
     }

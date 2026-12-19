@@ -22,7 +22,7 @@ struct ReaderStateTests {
     ) -> Sorter {
         Sorter(
             settings: h.settings, documentReader: h.model, localReader: h.model, toDoWriter: h.toDo, textReader: FakeTextReader(),
-            readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now }, reader: reader, paused: paused
+            readiness: FileReadiness(stabilityInterval: .zero), now: { clock.now }, scope: reader.map { .namedReader($0) } ?? .everyLetter, paused: paused
         )
     }
 

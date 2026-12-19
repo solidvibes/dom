@@ -81,7 +81,6 @@ targetTemplates:
         product: DomCore
       - package: DomCore
         product: DomSorting
-        destinationFilters: [macOS]
       - package: mlx-swift-lm
         product: MLXLLM
         destinationFilters: [macOS]
